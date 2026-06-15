@@ -14,7 +14,7 @@ export async function POST(req: Request) {
 
     const { data, error } = await resend.emails.send({
       from: 'Portfolio Contact <onboarding@resend.dev>', // Resend testing domain
-      to: ['surya@example.com'], // Replace with actual email
+      to: ['work.suryacn@gmail.com'], // Replace with actual email
       subject: `[Portfolio] ${subject}: ${name}`,
       text: `
 Name: ${name}
