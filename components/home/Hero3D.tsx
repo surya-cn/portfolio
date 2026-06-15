@@ -1,0 +1,51 @@
+"use client";
+
+import { useRef } from "react";
+import { Canvas, useFrame } from "@react-three/fiber";
+import { Stars, Float, Edges } from "@react-three/drei";
+import * as THREE from "three";
+
+function Dodecahedron() {
+  const meshRef = useRef<THREE.Mesh>(null);
+
+  useFrame((state, delta) => {
+    if (meshRef.current) {
+      meshRef.current.rotation.x += delta * 0.2;
+      meshRef.current.rotation.y += delta * 0.3;
+    }
+  });
+
+  return (
+    <Float speed={2} rotationIntensity={1.5} floatIntensity={2}>
+      <mesh ref={meshRef}>
+        <dodecahedronGeometry args={[2.5]} />
+        <meshBasicMaterial color="#050508" transparent opacity={0.8} />
+        {/* Neon wireframe edges */}
+        <Edges
+          linewidth={2}
+          threshold={15}
+          color="#00ffcc" // accent-cyan
+        />
+        {/* Inner glow representation using a slightly smaller wireframe */}
+        <Edges
+          scale={0.98}
+          linewidth={1}
+          threshold={15}
+          color="#8b5cf6" // accent-purple
+        />
+      </mesh>
+    </Float>
+  );
+}
+
+export default function Hero3D() {
+  return (
+    <div className="absolute inset-0 z-0 pointer-events-none mix-blend-screen">
+      <Canvas camera={{ position: [0, 0, 8], fov: 45 }} gl={{ antialias: false, powerPreference: "low-power" }}>
+        <fog attach="fog" args={["#050508", 5, 15]} />
+        <Stars radius={50} depth={50} count={2000} factor={4} saturation={1} fade speed={1} />
+        <Dodecahedron />
+      </Canvas>
+    </div>
+  );
+}
