@@ -40,7 +40,7 @@ export default function RootLayout({
             <CommandPalette />
             
             {/* Global Command Hint Pill */}
-            <div className="fixed top-4 right-4 z-50 px-3 py-1.5 rounded-full glass-card border border-[var(--border)] shadow-[0_0_15px_rgba(0,0,0,0.5)] flex items-center justify-center opacity-80 hover:opacity-100 transition-opacity">
+            <div className="hidden md:flex fixed top-4 right-4 z-50 px-3 py-1.5 rounded-full glass-card border border-[var(--border)] shadow-[0_0_15px_rgba(0,0,0,0.5)] items-center justify-center opacity-80 hover:opacity-100 transition-opacity">
               <span className="font-mono text-xs text-[var(--text-secondary)] flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)] animate-pulse" />
                 [ Ctrl + K ]

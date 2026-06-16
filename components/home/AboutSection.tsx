@@ -15,6 +15,18 @@ export default function AboutSection() {
 
   const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
 
+  const calculateExperience = () => {
+    const startDate = new Date('2022-08-18');
+    const now = new Date();
+    let years = now.getFullYear() - startDate.getFullYear();
+    let months = now.getMonth() - startDate.getMonth();
+    if (months < 0) {
+      years--;
+      months += 12;
+    }
+    return `${years}.${months}+`;
+  };
+
   return (
     <section 
       ref={containerRef}
@@ -103,7 +115,9 @@ export default function AboutSection() {
           >
             <div>
               <div className="text-xs font-mono text-[var(--accent-green)] uppercase tracking-wider mb-1">Current Status</div>
-              <div className="text-xl font-bold font-heading text-[var(--text-primary)]">EA Games India</div>
+              <div className="text-xl font-bold font-heading text-[var(--text-primary)]">
+                <a href="https://ea.com" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-400 transition-colors underline decoration-emerald-500/30 underline-offset-4">Electronic Arts Games India Private Limited</a>
+              </div>
               <div className="text-sm text-[var(--text-secondary)]">Anti-Cheat & AdTech Validation</div>
             </div>
             <div className="flex items-center gap-3">
@@ -116,8 +130,8 @@ export default function AboutSection() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
             {[
               { title: "Location", value: "Hyderabad, India", color: "var(--accent-cyan)" },
-              { title: "Experience", value: "3.5+ Years", color: "var(--accent-purple)" },
-              { title: "Specialization", value: "Kernel/Network", color: "var(--accent-red)" },
+              { title: "Experience", value: `${calculateExperience()} Years`, color: "var(--accent-purple)" },
+              { title: "Specialization", value: "AdTech & Anticheat Validation", color: "var(--accent-red)" },
               { title: "Education", value: "B.E. Comp Sci", color: "var(--accent-amber)" },
             ].map((item, i) => (
               <motion.div
@@ -132,7 +146,7 @@ export default function AboutSection() {
                 <div className="text-xs font-mono text-[var(--text-secondary)] uppercase tracking-wider mb-2 group-hover:text-[var(--text-primary)] transition-colors">
                   {item.title}
                 </div>
-                <div className="text-lg font-bold font-heading text-[var(--text-primary)]" style={{ color: item.color }}>
+                <div className="text-lg sm:text-xl lg:text-2xl font-bold font-heading text-[var(--text-primary)]" style={{ color: item.color }}>
                   {item.value}
                 </div>
                 <div className="absolute -bottom-10 -right-10 w-24 h-24 rounded-full opacity-10 filter blur-xl transition-opacity group-hover:opacity-30" style={{ backgroundColor: item.color }} />

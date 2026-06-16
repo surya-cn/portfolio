@@ -97,7 +97,7 @@ export default function CustomCursor() {
         }}
         animate={{
           scale: isClicked ? 0.5 : isPointer ? 0 : 1,
-          backgroundColor: isPointer ? "transparent" : "var(--accent-cyan)",
+          backgroundColor: isPointer ? "rgba(0, 0, 0, 0)" : "var(--accent-cyan)",
         }}
         transition={{ duration: 0.1 }}
       >

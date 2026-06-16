@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { MonitorX } from "lucide-react";
-import { useKonamiCode } from "@/hooks/useKonamiCode";
 import ScrambleText from "@/components/ui/ScrambleText";
 
 interface Obstacle {
@@ -11,6 +10,7 @@ interface Obstacle {
   y: number;
   w: number;
   h: number;
+  speedModifier?: number;
 }
 
 export default function MarioGame() {
@@ -18,13 +18,44 @@ export default function MarioGame() {
   const reqRef = useRef<number>(0);
   const lastTimeRef = useRef<number>(0);
   
-  const { isKonamiActive } = useKonamiCode();
-  
   const [showToast, setShowToast] = useState(false);
   const toastTriggered = useRef(false);
 
   const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
   const [gameStatus, setGameStatus] = useState<'IDLE' | 'PLAYING' | 'GAMEOVER'>('IDLE');
+  const [easterEggStage, setEasterEggStage] = useState<'idle' | 'violation' | 'promo'>('idle');
+
+  useEffect(() => {
+    const konamiCode = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight'];
+    let konamiIndex = 0;
+    
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === konamiCode[konamiIndex]) {
+        konamiIndex++;
+        if (konamiIndex === konamiCode.length) {
+          setEasterEggStage('violation');
+          konamiIndex = 0;
+          const gameElement = document.getElementById('game-terminal');
+          if (gameElement) {
+            gameElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }
+      } else {
+        konamiIndex = 0;
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (easterEggStage === 'violation') {
+      const timer = setTimeout(() => {
+        setEasterEggStage('promo');
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [easterEggStage]);
 
   useEffect(() => {
     const checkDevice = () => {
@@ -41,6 +72,7 @@ export default function MarioGame() {
     score: 0,
     speed: 300, // initial speed pixels/sec
     activeTime: 0,
+    nextSpawnAt: 1000,
   });
 
   const playerRef = useRef({
@@ -56,9 +88,16 @@ export default function MarioGame() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) {
+      console.log("Canvas Ref not found yet...");
+      return;
+    }
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) {
+      console.log("Failed to get 2d context!");
+      return;
+    }
+    console.log("Canvas Context Initialization Successful:", ctx);
 
     const gravity = 2500;
     const jumpForce = -800;
@@ -72,6 +111,7 @@ export default function MarioGame() {
         score: 0,
         speed: 300,
         activeTime: 0,
+        nextSpawnAt: 1000,
       };
       setGameStatus('PLAYING');
       playerRef.current.y = groundY - playerRef.current.h;
@@ -89,12 +129,14 @@ export default function MarioGame() {
       const state = stateRef.current;
       const isFocused = document.activeElement === canvasRef.current;
       
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+        e.preventDefault();
+      }
+
       // Only capture input if canvas is focused or game is actively playing
       if (!isFocused && !state.isPlaying) return;
 
-      if (e.code === "Space" || e.code === "ArrowUp") {
-        e.preventDefault(); // STRICT FIX: prevent browser scroll
-
+      if (e.code === "Space") {
         if (!state.isPlaying && !state.isGameOver) {
           state.isPlaying = true;
           setGameStatus('PLAYING');
@@ -104,8 +146,10 @@ export default function MarioGame() {
           resetGame();
           return;
         }
+      }
 
-        if (playerRef.current.isGrounded && !state.isGameOver && !isKonamiActive) {
+      if (e.code === "Space" || e.code === "ArrowUp") {
+        if (state.isPlaying && playerRef.current.isGrounded && !state.isGameOver) {
           playerRef.current.vy = jumpForce;
           playerRef.current.isGrounded = false;
         }
@@ -116,7 +160,7 @@ export default function MarioGame() {
 
     const update = (dt: number) => {
       const state = stateRef.current;
-      if (!state.isPlaying || state.isGameOver || isKonamiActive) return;
+      if (!state.isPlaying || state.isGameOver) return;
 
       const p = playerRef.current;
 
@@ -143,21 +187,26 @@ export default function MarioGame() {
       }
 
       // Spawn Obstacles
-      if (Math.random() < 0.01 + (state.speed / 10000)) {
-        const lastObstacle = obstaclesRef.current[obstaclesRef.current.length - 1];
-        if (!lastObstacle || canvas.width - lastObstacle.x > 250) {
-          obstaclesRef.current.push({
-            x: canvas.width,
-            y: groundY - 30,
-            w: 30,
-            h: 30
-          });
-        }
+      if (state.activeTime * 1000 >= state.nextSpawnAt) {
+        const baseSpeed = state.speed;
+        const randomSpeed = baseSpeed + (Math.random() * 2.5);
+        const baseSpawnInterval = Math.max(600, 1500 - (state.speed / 2));
+        const nextSpawnDelay = baseSpawnInterval + (Math.random() * 1200 - 600);
+        
+        obstaclesRef.current.push({
+          x: canvas.width,
+          y: groundY - 30,
+          w: 30,
+          h: 30,
+          speedModifier: randomSpeed - baseSpeed
+        });
+        
+        state.nextSpawnAt = state.activeTime * 1000 + nextSpawnDelay;
       }
 
       // Move & Cleanup Obstacles
       obstaclesRef.current.forEach(obs => {
-        obs.x -= state.speed * dt;
+        obs.x -= (state.speed + (obs.speedModifier || 0)) * dt;
       });
       obstaclesRef.current = obstaclesRef.current.filter(obs => obs.x + obs.w > 0);
 
@@ -249,6 +298,10 @@ export default function MarioGame() {
     };
 
     const loop = (time: number) => {
+      if (!lastTimeRef.current) {
+        console.log("Rendering first frame...");
+        lastTimeRef.current = time;
+      }
       const dt = Math.min((time - lastTimeRef.current) / 1000, 0.1);
       lastTimeRef.current = time;
       
@@ -264,11 +317,11 @@ export default function MarioGame() {
       cancelAnimationFrame(reqRef.current);
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isKonamiActive]);
+  }, [isDesktop]);
 
   // Click handler for mobile/mouse jumps
   const handleCanvasClick = () => {
-    canvasRef.current?.focus();
+    setTimeout(() => canvasRef.current?.focus(), 10);
     const state = stateRef.current;
     if (!state.isPlaying && !state.isGameOver) {
       state.isPlaying = true;
@@ -291,21 +344,21 @@ export default function MarioGame() {
       return;
     }
 
-    if (playerRef.current.isGrounded && !state.isGameOver && !isKonamiActive) {
+    if (playerRef.current.isGrounded && !state.isGameOver) {
       playerRef.current.vy = -800; // jumpForce
       playerRef.current.isGrounded = false;
     }
   };
 
   return (
-    <section id="game" className="relative w-full py-24 flex flex-col items-center justify-center bg-[var(--bg-primary)] border-t border-[var(--border)]">
+    <section id="game-terminal" className="relative w-full py-24 flex flex-col items-center justify-center bg-[var(--bg-primary)] border-t border-[var(--border)]">
       <div className="w-full max-w-5xl mx-auto px-6 flex flex-col gap-6">
         <div className="flex flex-col items-center text-center gap-2">
           <div className="text-[var(--accent-purple)] font-mono text-sm uppercase tracking-widest">
-            <ScrambleText text="// QA_INFINITE_RUNNER.exe" />
+            <ScrambleText text="// GAME.exe" />
           </div>
           <h2 className="text-3xl md:text-4xl font-heading font-bold text-[var(--text-primary)]">
-            QA Sandbox Simulator
+            . INFINITE_RUNNER SIMULATOR
           </h2>
         </div>
 
@@ -320,7 +373,70 @@ export default function MarioGame() {
                 exit={{ opacity: 0, y: -20 }}
                 className="absolute top-12 left-1/2 -translate-x-1/2 z-40 px-4 py-2 bg-black border border-[var(--accent-amber)] rounded text-[var(--accent-amber)] font-mono text-xs uppercase tracking-widest shadow-[0_0_15px_var(--accent-amber)] pointer-events-none whitespace-nowrap"
               >
-                SYSTEM OVERRIDE HINT: ↑↑↓↓←→←→BA
+                SYSTEM OVERRIDE HINT: ↑↑↓↓←→←→
+              </motion.div>
+            )}
+            
+            {easterEggStage === 'violation' && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 z-50 bg-red-900/90 backdrop-blur-sm flex flex-col items-center justify-center border-4 border-red-500"
+              >
+                <div className="w-24 h-24 mb-6 rounded-full bg-black flex items-center justify-center border-2 border-red-500 animate-pulse">
+                  <span className="text-red-500 font-bold text-4xl">!</span>
+                </div>
+                <h3 className="text-white font-heading text-3xl font-bold mb-2 uppercase tracking-widest glitch-active" data-text="ANTI-CHEAT VIOLATION">ANTI-CHEAT VIOLATION</h3>
+                <p className="text-red-200 font-mono text-center max-w-md glitch-active" data-text="UNAUTHORIZED KERNEL ACCESS DETECTED. CODE INJECTION BLOCKED.">
+                  UNAUTHORIZED KERNEL ACCESS DETECTED.<br/>
+                  CODE INJECTION BLOCKED.
+                </p>
+                <div className="mt-8 px-6 py-2 bg-black border border-red-500 text-red-500 font-mono text-sm glitch-active" data-text="ERROR_CODE: 0x0000EA04">
+                  ERROR_CODE: 0x0000EA04
+                </div>
+              </motion.div>
+            )}
+
+            {easterEggStage === 'promo' && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.9 }}
+                className="absolute inset-0 z-50 flex items-center justify-center bg-black/90 p-6 text-center backdrop-blur-md"
+              >
+                <div className="relative max-w-lg w-full bg-zinc-950/90 backdrop-blur-xl border border-emerald-500/40 rounded-xl p-8 text-center shadow-[0_0_40px_rgba(16,185,129,0.15)] overflow-hidden">
+                  <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent" />
+                  
+                  <button 
+                    onClick={() => setEasterEggStage('idle')}
+                    className="absolute top-4 right-4 text-zinc-500 hover:text-red-400 font-mono transition-colors text-sm p-1.5 rounded-md hover:bg-white/5"
+                  >
+                    X
+                  </button>
+
+                  <div className="text-xs font-mono tracking-widest text-emerald-400 uppercase mb-3 animate-pulse">
+                    {`// SYSTEM_UNLOCK: SUCCESS`}
+                  </div>
+                  
+                  <h3 className="text-xl font-bold text-zinc-100 font-mono mb-4">
+                    You&apos;ve Discovered an Easter Egg!
+                  </h3>
+                  
+                  <p className="text-sm text-zinc-400 leading-relaxed font-sans bg-zinc-900/50 border border-zinc-800/60 rounded-lg p-4 mb-6">
+                    Check out my new project <span className="text-cyan-400 font-semibold font-mono">&quot;ReflexNet&quot;</span> — An AI aim trainer that analyzes your gameplay and suggests in-game sensitivity.
+                  </p>
+
+                  <a 
+                    href="https://www.reflexnet.thelazygeniusxd.com/" 
+                    target="_blank" 
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center w-full py-3.5 px-6 font-mono font-bold text-sm text-black bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 rounded-lg shadow-[0_4px_20px_rgba(52,211,153,0.3)] hover:shadow-[0_4px_25px_rgba(52,211,153,0.5)] transition-all duration-300 transform hover:-translate-y-0.5 group"
+                  >
+                    TAKE ME THERE
+                    <span className="ml-2 transform group-hover:translate-x-1 transition-transform duration-200">→</span>
+                  </a>
+                </div>
               </motion.div>
             )}
           </AnimatePresence>
@@ -364,29 +480,6 @@ export default function MarioGame() {
                 className="w-full h-full object-contain outline-none focus:ring-2 focus:ring-[var(--accent-cyan)] focus:ring-inset cursor-pointer"
               />
 
-              {/* Anti-Cheat Overlay via Konami */}
-              <AnimatePresence>
-                {isKonamiActive && (
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="absolute inset-0 z-50 bg-red-900/90 backdrop-blur-sm flex flex-col items-center justify-center border-4 border-red-500"
-                  >
-                    <div className="w-24 h-24 mb-6 rounded-full bg-black flex items-center justify-center border-2 border-red-500 animate-pulse">
-                      <span className="text-red-500 font-bold text-4xl">!</span>
-                    </div>
-                    <h3 className="text-white font-heading text-3xl font-bold mb-2 uppercase tracking-widest">Anti-Cheat Violation</h3>
-                    <p className="text-red-200 font-mono text-center max-w-md">
-                      UNAUTHORIZED KERNEL ACCESS DETECTED.<br/>
-                      CODE INJECTION BLOCKED.
-                    </p>
-                    <div className="mt-8 px-6 py-2 bg-black border border-red-500 text-red-500 font-mono text-sm">
-                      ERROR_CODE: 0x0000EA04
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
             </div>
           )}
         </div>

@@ -5,15 +5,14 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, Home, Briefcase, Mail, Moon, Sun, ShieldAlert } from "lucide-react";
 import { useTheme } from "@/components/layout/ThemeProvider";
-import { useKonamiCode } from "@/hooks/useKonamiCode";
 
 export default function CommandPalette() {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [showHint, setShowHint] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
-  const { setIsKonamiActive } = useKonamiCode();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -41,16 +40,19 @@ export default function CommandPalette() {
     { id: "products", title: "View Products & Tools", icon: Briefcase, action: () => router.push("/products") },
     { id: "contact", title: "Contact / Terminal", icon: Mail, action: () => router.push("/contact") },
     { id: "theme", title: `Switch to ${theme === "dark" ? "Light" : "Dark"} Mode`, icon: theme === "dark" ? Sun : Moon, action: () => toggleTheme() },
-    { id: "konami", title: "Execute Anti-Cheat Scan (Easter Egg)", icon: ShieldAlert, action: () => setIsKonamiActive(true) },
+    { id: "konami", title: "Hint, try yourself", icon: ShieldAlert, action: () => setShowHint(true) },
   ];
 
   const filteredCommands = query === "" 
     ? commands 
     : commands.filter(cmd => cmd.title.toLowerCase().includes(query.toLowerCase()));
 
-  const handleCommand = (action: () => void) => {
+  const handleCommand = (action: () => void, id: string) => {
     action();
-    setIsOpen(false);
+    if (id !== "konami") {
+      setIsOpen(false);
+      setShowHint(false);
+    }
   };
 
   return (
@@ -71,6 +73,16 @@ export default function CommandPalette() {
             transition={{ duration: 0.15 }}
             className="fixed inset-x-0 top-[20%] z-50 mx-auto max-w-xl w-[90%] bg-black/60 backdrop-blur-md rounded-xl overflow-hidden border border-green-500/30 shadow-2xl shadow-green-500/10"
           >
+            {showHint && (
+              <div className="absolute top-3 right-4 z-50 bg-[#050508] border border-green-500/50 px-3 py-2 rounded flex items-center gap-4 shadow-[0_0_15px_rgba(0,255,0,0.15)]">
+                <span className="font-mono text-green-400 text-sm tracking-[0.2em]">
+                  ↑ ↑ ↓ ↓ ← → ← →
+                </span>
+                <button onClick={() => setShowHint(false)} className="text-green-500/50 hover:text-green-400 font-mono text-xs">
+                  X
+                </button>
+              </div>
+            )}
             <div className="flex items-center px-4 border-b border-green-500/30">
               <Search className="text-green-500/70 mr-3" size={20} />
               <input
@@ -92,7 +104,7 @@ export default function CommandPalette() {
                 filteredCommands.map((cmd) => (
                   <button
                     key={cmd.id}
-                    onClick={() => handleCommand(cmd.action)}
+                    onClick={() => handleCommand(cmd.action, cmd.id)}
                     className="w-full flex items-center px-4 py-3 hover:bg-green-500/10 transition-colors text-left group"
                   >
                     <cmd.icon className="text-green-500/70 group-hover:text-green-400 transition-colors mr-4" size={18} />
