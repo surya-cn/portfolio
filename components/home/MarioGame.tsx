@@ -428,7 +428,7 @@ export default function MarioGame() {
                   </p>
 
                   <a 
-                    href="https://www.reflexnet.thelazygeniusxd.com/" 
+                    href="https://reflexnet.thelazygeniusxd.com/" 
                     target="_blank" 
                     rel="noopener noreferrer"
                     className="inline-flex items-center justify-center w-full py-3.5 px-6 font-mono font-bold text-sm text-black bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 rounded-lg shadow-[0_4px_20px_rgba(52,211,153,0.3)] hover:shadow-[0_4px_25px_rgba(52,211,153,0.5)] transition-all duration-300 transform hover:-translate-y-0.5 group"
