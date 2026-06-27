@@ -20,11 +20,35 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Surya CN | QA Engineer",
-  description: "Portfolio of Surya CN - Senior QA Engineer & Anti-Cheat Specialist",
+  title: "Surya CN | The Lazy Genius XD — QA Engineer & Anti-Cheat Specialist",
+  description: "Surya CN, also known as The Lazy Genius (XD), is a Senior QA Engineer and Anti-Cheat Specialist specializing in kernel-level security validation and PlayStation compliance for major gaming franchises.",
   icons: {
     icon: "/assets/favicon.ico",
   }
+};
+
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Person",
+  "name": "Surya CN",
+  "alternateName": ["The Lazy Genius", "TheLazyGenius", "LazyGenius", "The Lazy Genius XD", "TheLazyGeniusXD", "Surya C N"],
+  "url": "https://www.thelazygeniusxd.com/",
+  "jobTitle": "Senior QA Engineer & Anti-Cheat Specialist",
+  "worksFor": {
+    "@type": "Organization",
+    "name": "Electronic Arts"
+  },
+  "address": {
+    "@type": "PostalAddress",
+    "addressLocality": "Hyderabad",
+    "addressCountry": "IN"
+  },
+  "sameAs": [
+    "https://www.linkedin.com/in/surya-c-n/",
+    "https://github.com/surya-cn",
+    "https://www.instagram.com/thelazygeniusxd/",
+    "https://steamcommunity.com/id/thelazygeniusxd/"
+  ]
 };
 
 export default function RootLayout({
@@ -37,6 +61,10 @@ export default function RootLayout({
       <body
         className={`${spaceGrotesk.variable} ${jetBrainsMono.variable} bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans antialiased overflow-x-hidden selection:bg-[var(--accent-cyan)] selection:text-black`}
       >
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
         <ThemeProvider>
           <LenisProvider>
             <NoiseTexture />

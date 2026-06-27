@@ -51,6 +51,12 @@ export default function AboutSection() {
 
       <div className="relative z-10 w-full max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
         
+        {/* SEO Hidden Text */}
+        <p className="sr-only">
+          Surya CN — also known online as The Lazy Genius, LazyGenius, and TheLazyGeniusXD —
+          is a Senior QA Engineer and Anti-Cheat Specialist based in Hyderabad, India.
+        </p>
+
         {/* Left: Avatar & Orbits (Pins during scroll) */}
         <div className="lg:col-span-5 lg:sticky lg:top-32 flex flex-col items-center">
           <motion.div 
