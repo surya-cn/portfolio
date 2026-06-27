@@ -7,6 +7,7 @@ import CustomCursor from "@/components/cursor/CustomCursor";
 import CommandPalette from "@/components/ui/CommandPalette";
 import NoiseTexture from "@/components/effects/NoiseTexture";
 import Navbar from "@/components/layout/Navbar";
+import FloatingBadge from "@/components/ui/FloatingBadge";
 
 const spaceGrotesk = Space_Grotesk({ 
   subsets: ["latin"],
@@ -21,6 +22,9 @@ const jetBrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "Surya CN | QA Engineer",
   description: "Portfolio of Surya CN - Senior QA Engineer & Anti-Cheat Specialist",
+  icons: {
+    icon: "/assets/favicon.ico",
+  }
 };
 
 export default function RootLayout({
@@ -29,7 +33,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className="dark">
       <body
         className={`${spaceGrotesk.variable} ${jetBrainsMono.variable} bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans antialiased overflow-x-hidden selection:bg-[var(--accent-cyan)] selection:text-black`}
       >
@@ -39,15 +43,8 @@ export default function RootLayout({
             <CustomCursor />
             <CommandPalette />
             
-            {/* Global Command Hint Pill */}
-            <div className="hidden md:flex fixed top-4 right-4 z-50 px-3 py-1.5 rounded-full glass-card border border-[var(--border)] shadow-[0_0_15px_rgba(0,0,0,0.5)] items-center justify-center opacity-80 hover:opacity-100 transition-opacity">
-              <span className="font-mono text-xs text-[var(--text-secondary)] flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-cyan)] animate-pulse" />
-                [ Ctrl + K ]
-              </span>
-            </div>
-
             <Navbar />
+            <FloatingBadge />
             
             {children}
           </LenisProvider>

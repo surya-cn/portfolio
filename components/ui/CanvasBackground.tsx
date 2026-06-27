@@ -47,7 +47,7 @@ export default function CanvasBackground() {
         if (!ctx) return;
         ctx.beginPath();
         ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(0, 255, 204, 0.6)"; // Neon cyan/green blend to match accent-cyan
+        ctx.fillStyle = "rgba(249, 115, 22, 0.8)"; // Orange blend
         ctx.fill();
       }
     }
@@ -78,7 +78,7 @@ export default function CanvasBackground() {
             ctx.beginPath();
             // Opacity scales with distance
             const opacity = (1 - distance / 150) * 0.5;
-            ctx.strokeStyle = `rgba(0, 255, 128, ${opacity})`; // Neon green connecting lines
+            ctx.strokeStyle = `rgba(239, 68, 68, ${opacity})`; // Red connecting lines
             ctx.lineWidth = 1;
             ctx.moveTo(particles[i].x, particles[i].y);
             ctx.lineTo(particles[j].x, particles[j].y);
@@ -113,7 +113,7 @@ export default function CanvasBackground() {
       <div 
         className="absolute inset-0 opacity-[0.04] dark:opacity-10"
         style={{
-          backgroundImage: `linear-gradient(to right, rgba(0, 255, 128, 1) 1px, transparent 1px), linear-gradient(to bottom, rgba(0, 255, 128, 1) 1px, transparent 1px)`,
+          backgroundImage: `linear-gradient(to right, rgba(239, 68, 68, 0.5) 1px, transparent 1px), linear-gradient(to bottom, rgba(239, 68, 68, 0.5) 1px, transparent 1px)`,
           backgroundSize: '4rem 4rem',
           maskImage: 'radial-gradient(ellipse 100% 100% at 50% 50%, black 10%, transparent 80%)',
           WebkitMaskImage: 'radial-gradient(ellipse 100% 100% at 50% 50%, black 10%, transparent 80%)'
@@ -122,7 +122,7 @@ export default function CanvasBackground() {
       {/* Interactive Network Graph */}
       <canvas
         ref={canvasRef}
-        className="absolute inset-0 w-full h-full opacity-40 mix-blend-screen"
+        className="absolute inset-0 w-full h-full opacity-60"
       />
     </div>
   );

@@ -126,6 +126,10 @@ export default function MarioGame() {
     playerRef.current.y = groundY - playerRef.current.h;
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore key events if the user is typing in an input field (like the Terminal)
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+
       const state = stateRef.current;
       const isFocused = document.activeElement === canvasRef.current;
       

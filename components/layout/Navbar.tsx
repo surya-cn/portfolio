@@ -3,13 +3,14 @@
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Terminal, Mail } from "lucide-react";
+import { Home, Terminal, Mail, User } from "lucide-react";
 
 export default function Navbar() {
   const pathname = usePathname();
 
   const links = [
     { href: "/", icon: Home, label: "Home" },
+    { href: "/about", icon: User, label: "About" },
     { href: "/products", icon: Terminal, label: "Projects" },
     { href: "/contact", icon: Mail, label: "Contact" },
   ];

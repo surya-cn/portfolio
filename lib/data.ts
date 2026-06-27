@@ -1,4 +1,4 @@
-import { Experience, PersonalInfo, Product, Project, SkillCategory } from "./types";
+import { Experience, PersonalInfo, Product, Project, SkillCategory, Interest } from "./types";
 
 export const PERSONAL_INFO: PersonalInfo = {
   name: "Surya CN",
@@ -23,11 +23,11 @@ export const EXPERIENCES: Experience[] = [
       { label: "AAA Titles", value: 16 }
     ],
     bullets: [
-      "Deep technical security analysis on proprietary anti-cheat systems, focusing on kernel-level (Ring 0) disruptions and driver integrity validation",
-      "Bypass Verification: VM detection, compatibility with CPU-Z, HWiNFO, Process Hacker; overlay testing (Discord, Steam, NVIDIA, MSI Afterburner); enforcement validation against Procmon, Cheat Engine, WinDbg",
-      "Launcher & Depot Integration: Validated migration of Javelin anti-cheat into native Steam Depots to replace EA App dependency",
-      "Multi-Title Portfolio: Anti-cheat and security validation across 16 AAA titles — Battlefield (BF6, BF2042, BFV, BF1), EA Sports FC (24/25/26), Madden NFL (24/25/26), F1 (24/25), WRC, Plants vs. Zombies (GW2, BFN), Skate",
-      "AdTech & Privacy: Intercepted iOS/Android mobile network streams via Charles Proxy & ADB; Gzip decompression for payload decryption; GDPR/CCPA/COPPA verification; GORT framework for hardware Ad ID tracking (RevSDK, GluAds, GluAnalytics, GluIAP); ironSource dashboards; Penguin tool",
+      "Deep technical security analysis on proprietary anti-cheat systems, including kernel-level (Ring 0) disruption and driver integrity validation.",
+      "Verified VM detection behavior, tested overlay integrations (Discord, Steam, NVIDIA) for conflicts, and confirmed anti-cheat enforcement against debugging tools.",
+      "Validated migration of the proprietary 'Javelin' anti-cheat system into native Steam Depots, replacing the legacy EA App dependency.",
+      "Supported anti-cheat/security validation across 16 live AAA titles simultaneously, including Battlefield, EA Sports FC, Madden NFL, and F1.",
+      "Audited real-time mobile ad pipelines (iOS/Android) via Charles Proxy and ADB logs, verified GDPR/CCPA compliance, and tracked telemetry across multiple ad SDKs."
     ],
   },
   {
@@ -44,15 +44,75 @@ export const EXPERIENCES: Experience[] = [
       { label: "Test Coverage", value: 95, suffix: "%" },
     ],
     bullets: [
-      "200+ PlayStation TRC certification blockers filed and resolved",
-      "Age rating certification (PMATS): ESRB, PEGI, ACB, CERO",
-      "95% test coverage metrics on major 3D platformer titles",
-      "600+ complex bugs documented in JIRA across gameplay, engine, UI",
-      "Reusable scenario templates → 30% reduction in test-case creation overhead",
-      "Cross-platform: multiplayer, save/load, network progression testing",
-      "Mentored & onboarded 20+ junior engineers",
+      "Directed PlayStation TRC compliance runs on physical hardware, filing 200+ certification blockers to secure platform approval.",
+      "Managed age-rating certification checks against ESRB, PEGI, ACB, and CERO standards via PMATS.",
+      "Owned full QA lifecycles for major 3D platformer titles, driving test coverage up to 95% across multi-platform builds.",
+      "Documented and tracked 600+ gameplay/engine/UI regressions in JIRA; designed reusable test templates that cut script-creation overhead by 30%.",
+      "Mentored and onboarded 20+ junior engineers, standardizing defect-reporting practices."
     ],
+    projects: [
+      {
+        id: "nyx",
+        name: "Project 'NYX'",
+        subtitle: "3D Multiplayer Platformer",
+        duration: "Nov 2024 – Sep 2025",
+        bullets: [
+          "Primary technical point of contact for external clients, aligning testing milestones and running build triage reviews with engineering leads.",
+          "Managed functionality and platform compliance sweeps on physical PlayStation hardware to guarantee build stability."
+        ]
+      },
+      {
+        id: "jacket",
+        name: "Project 'Jacket'",
+        subtitle: "Action-Adventure Title",
+        duration: "Oct 2022 – Oct 2024",
+        bullets: [
+          "Executed cross-platform build validation across PC, Xbox, and PlayStation for a fast-paced action game environment.",
+          "Isolated and logged 600+ unique bugs plus 200+ platform-specific deployment defects."
+        ]
+      }
+    ],
+    awards: [
+      {
+        title: "Guardian of Honor",
+        org: "Side (Formerly Pole to Win)",
+        description: "Awarded for exceptional client management and triage leadership."
+      }
+    ]
   },
+];
+
+export const INTERESTS: Interest[] = [
+  {
+    id: "ethical-hacking",
+    name: "Ethical Hacking",
+    description: "When I'm not breaking anti-cheat systems professionally, I'm breaking them for fun. CTFs, reverse engineering, and figuring out how things fail before someone else does.",
+    icon: "Shield"
+  },
+  {
+    id: "dog-lover",
+    name: "Dog Lover",
+    description: "Firm believer that every good debugging session needs a dog judging you from across the room. Certified good-boy enthusiast.",
+    icon: "Dog"
+  },
+  {
+    id: "basketball",
+    name: "Basketball",
+    description: "Court time is my reset button. Mid-range jumper is more reliable than most of my code on a Friday deploy.",
+    icon: "Target"
+  },
+  {
+    id: "gamer",
+    name: "Gamer",
+    description: "Tested 16+ AAA titles for a living, and somehow still come home to play more games. Occupational hazard, zero regrets.",
+    icon: "Gamepad2"
+  },
+  {
+    id: "vibe-coder",
+    name: "Vibe Coder",
+    description: "Half engineering, half intuition — I build fast, break things faster, and let the late-night flow state do the rest.",
+    icon: "Sparkles"
+  }
 ];
 
 export const SKILL_CATEGORIES: SkillCategory[] = [

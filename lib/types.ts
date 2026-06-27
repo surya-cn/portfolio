@@ -17,6 +17,25 @@ export interface Experience {
     prefix?: string;
     suffix?: string;
   }[];
+  projects?: {
+    id: string;
+    name: string;
+    subtitle: string;
+    duration: string;
+    bullets: string[];
+  }[];
+  awards?: {
+    title: string;
+    org: string;
+    description: string;
+  }[];
+}
+
+export interface Interest {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
 }
 
 export interface SkillCategory {

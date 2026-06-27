@@ -114,7 +114,7 @@ export default function ContactBackground() {
         
         // Draw a glowing head
         ctx.beginPath();
-        ctx.fillStyle = "#fff"; // bright white head
+        ctx.fillStyle = this.color; // Use packet color instead of white for light mode contrast
         ctx.arc(this.x, this.y, 1.5, 0, Math.PI * 2);
         ctx.fill();
         
@@ -186,7 +186,7 @@ export default function ContactBackground() {
       />
       <canvas
         ref={canvasRef}
-        className="absolute inset-0 w-full h-full mix-blend-screen opacity-80"
+        className="absolute inset-0 w-full h-full opacity-80"
       />
     </div>
   );

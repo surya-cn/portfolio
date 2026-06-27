@@ -9,7 +9,9 @@ export default function Home() {
       <HeroSection />
       <AboutSection />
       <SkillsSection />
-      <MarioGame />
+      <div id="game">
+        <MarioGame />
+      </div>
     </main>
   );
 }

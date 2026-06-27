@@ -17,7 +17,7 @@ function Dodecahedron() {
 
   return (
     <Float speed={2} rotationIntensity={1.5} floatIntensity={2}>
-      <mesh ref={meshRef}>
+      <mesh ref={meshRef} position={[2.5, 0, 0]}>
         <dodecahedronGeometry args={[2.5]} />
         <meshBasicMaterial color="#050508" transparent opacity={0.8} />
         {/* Neon wireframe edges */}

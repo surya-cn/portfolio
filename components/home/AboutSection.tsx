@@ -1,12 +1,19 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { User } from "lucide-react";
 import ScrambleText from "@/components/ui/ScrambleText";
+import Image from "next/image";
+import { useTheme } from "@/components/layout/ThemeProvider";
+import profileImg from "@/public/profile.jpg";
+import profileLightImg from "@/public/profile_light.jpg";
 
 export default function AboutSection() {
   const containerRef = useRef<HTMLDivElement>(null);
+  const { theme } = useTheme();
+  const isDark = theme === "dark";
+  const [imgError, setImgError] = useState(false);
   
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -54,28 +61,47 @@ export default function AboutSection() {
             className="relative w-64 h-64 md:w-80 md:h-80 rounded-full border border-[var(--border)] p-4 neon-border"
           >
             {/* Avatar Placeholder */}
-            <div className="w-full h-full rounded-full bg-[var(--bg-secondary)] overflow-hidden flex items-center justify-center border border-[var(--border)] relative">
-              <User size={64} className="text-[var(--accent-cyan)] opacity-50 drop-shadow-[0_0_15px_var(--accent-cyan)]" />
-              {/* Scanline overlay */}
-              <div className="absolute inset-0 bg-[linear-gradient(transparent_50%,rgba(0,0,0,0.25)_50%)] bg-[length:100%_4px] pointer-events-none" />
+            <div className="w-full h-full rounded-full bg-[var(--bg-secondary)] overflow-hidden flex items-center justify-center border border-[var(--border)] relative group">
+              {!imgError ? (
+                <>
+                  {/* Light Mode Image */}
+                  <motion.div 
+                    initial={{ opacity: 1 }}
+                    animate={{ opacity: isDark ? 0 : 1 }}
+                    transition={{ duration: 0.5 }}
+                    className="absolute inset-0 w-full h-full z-10"
+                  >
+                    <Image 
+                      src={profileLightImg} 
+                      alt="Identity Light" 
+                      fill
+                      className="object-cover"
+                      placeholder="blur"
+                      onError={() => setImgError(true)}
+                    />
+                  </motion.div>
+                  {/* Dark Mode Image */}
+                  <motion.div 
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: isDark ? 1 : 0 }}
+                    transition={{ duration: 0.5 }}
+                    className="absolute inset-0 w-full h-full z-10"
+                  >
+                    <Image 
+                      src={profileImg} 
+                      alt="Identity Dark" 
+                      fill
+                      className="object-cover"
+                      placeholder="blur"
+                      onError={() => setImgError(true)}
+                    />
+                  </motion.div>
+                </>
+              ) : null}
+
+              <User size={64} className="text-[var(--accent-cyan)] opacity-50 drop-shadow-[0_0_15px_var(--accent-cyan)] z-0" />
             </div>
 
-            {/* Orbiting Tech Icons */}
-            <motion.div 
-              animate={{ rotate: 360 }}
-              transition={{ repeat: Infinity, duration: 20, ease: "linear", repeatType: "loop" }}
-              className="absolute inset-[-20px] rounded-full border border-dashed border-[var(--border)]"
-            >
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 w-6 h-6 bg-[var(--bg-card)] rounded-full border border-[var(--accent-cyan)] flex items-center justify-center shadow-[0_0_10px_var(--accent-cyan)]">
-                <span className="text-[8px] text-[var(--accent-cyan)]">JIRA</span>
-              </div>
-              <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 w-6 h-6 bg-[var(--bg-card)] rounded-full border border-[var(--accent-purple)] flex items-center justify-center shadow-[0_0_10px_var(--accent-purple)]">
-                <span className="text-[8px] text-[var(--accent-purple)]">PS</span>
-              </div>
-              <div className="absolute top-1/2 -left-3 -translate-y-1/2 w-6 h-6 bg-[var(--bg-card)] rounded-full border border-[var(--accent-red)] flex items-center justify-center shadow-[0_0_10px_var(--accent-red)]">
-                <span className="text-[8px] text-[var(--accent-red)]">EA</span>
-              </div>
-            </motion.div>
           </motion.div>
         </div>
 
