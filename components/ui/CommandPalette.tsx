@@ -246,6 +246,7 @@ export default function CommandPalette() {
       pushLog(<div>GitHub: <a href="https://github.com/surya-cn" target="_blank" className="underline text-blue-400 hover:text-blue-300">github.com/surya-cn</a></div>, "raw");
       pushLog(<div>LinkedIn: <a href="https://www.linkedin.com/in/surya-c-n/" target="_blank" className="underline text-blue-400 hover:text-blue-300">linkedin.com/in/surya-c-n</a></div>, "raw");
       pushLog(<div>Instagram: <a href="https://www.instagram.com/thelazygeniusxd/" target="_blank" className="underline text-blue-400 hover:text-blue-300">instagram.com/thelazygeniusxd</a></div>, "raw");
+      pushLog(<div>Steam: <a href="https://steamcommunity.com/id/thelazygeniusxd/" target="_blank" className="underline text-blue-400 hover:text-blue-300">steamcommunity.com/id/thelazygeniusxd</a></div>, "raw");
     },
     links: () => commands.social([]),
     contact: () => {
@@ -258,6 +259,11 @@ export default function CommandPalette() {
 
     // ---- FUN / WOW ----
     neofetch: () => {
+      const startDate = new Date('2022-08-18');
+      const now = new Date();
+      const diffTime = Math.abs(now.getTime() - startDate.getTime());
+      const diffYears = (diffTime / (1000 * 60 * 60 * 24 * 365.25)).toFixed(1);
+
       const logo = [
         "   \\\\\\\\\\\\   ",
         "  \\\\\\\\\\\\\\\\  ",
@@ -267,12 +273,11 @@ export default function CommandPalette() {
         "   \\\\\\\\\\\\   "
       ];
       const stats = [
-        "OS: ReflexOS",
-        "Shell: suryash",
-        "Uptime: 3 years breaking AAA games",
-        "Packages: 404 (npm)",
+        "OS: LGXD OS",
+        "User: Surya C N",
+        `Uptime: ${diffYears} years breaking AAA games`,
         "Theme: " + (theme === "dark" ? "Dark Mode" : "Light Mode"),
-        "Languages: Python, C, C#"
+        "Languages: Kannada, English, Hindi"
       ];
       pushLog(<div className="flex gap-4">
         <div className="text-[var(--accent-cyan)] whitespace-pre font-mono">{logo.join('\n')}</div>
