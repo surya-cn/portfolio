@@ -31,8 +31,8 @@ export default function ProductGrid() {
         ))}
       </div>
 
-      {/* Grid */}
-      <motion.div layout className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {/* List */}
+      <motion.div layout className="flex flex-col gap-8 max-w-5xl mx-auto w-full">
         {filteredProducts.map((product, index) => (
           <ProductCard key={product.id} product={product} index={index} />
         ))}
@@ -51,7 +51,7 @@ export default function ProductGrid() {
                 CLASSIFIED
               </span>
               <h3 className="text-xl font-heading font-bold text-[var(--text-secondary)]">Project &apos;Chimera&apos;</h3>
-              <p className="text-sm font-mono text-[var(--border)] mt-2">[ REDACTED UNTIL Q4 2026 ]</p>
+              <p className="text-sm font-mono text-[var(--border)] mt-2">[ UNDER DEVELOPMENT ]</p>
             </div>
           </motion.div>
         ) : null}

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Product } from "@/lib/types";
 import { Terminal, Network, ShieldAlert, Database, CheckSquare } from "lucide-react";
@@ -20,6 +21,23 @@ const ICONS = {
 export default function ProductCard({ product, index }: ProductCardProps) {
   const Icon = ICONS[product.iconType] || Terminal;
   
+  const [isGlitching, setIsGlitching] = useState(false);
+
+  useEffect(() => {
+    let timeoutId: NodeJS.Timeout;
+    const runGlitchSequence = () => {
+      setIsGlitching(true);
+      setTimeout(() => {
+        setIsGlitching(false);
+        const nextDelay = Math.random() * 2000 + 1000;
+        timeoutId = setTimeout(runGlitchSequence, nextDelay);
+      }, 600);
+    };
+    
+    timeoutId = setTimeout(runGlitchSequence, Math.random() * 2000 + 500);
+    return () => clearTimeout(timeoutId);
+  }, []);
+  
   const statusColors = {
     released: "var(--accent-green)",
     beta: "var(--accent-amber)",
@@ -30,12 +48,20 @@ export default function ProductCard({ product, index }: ProductCardProps) {
   const glowColor = statusColors[product.statusType];
 
   return (
-    <motion.div
+    <motion.a
+      href={product.url || "#"}
+      target={product.url ? "_blank" : undefined}
+      rel={product.url ? "noopener noreferrer" : undefined}
       initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.5, delay: index * 0.1 }}
-      className={`glass-card p-6 rounded-xl flex flex-col justify-between group relative overflow-hidden transition-all duration-300 hover:-translate-y-2
+      viewport={{ once: true, margin: "-50px" }}
+      transition={{ 
+        opacity: { duration: 0.5, delay: index * 0.1 },
+        y: { duration: 0.5, delay: index * 0.1 },
+        boxShadow: { duration: 0.1 },
+        borderColor: { duration: 0.1 }
+      }}
+      className={`glass-card p-6 rounded-xl flex flex-col justify-between h-full group relative overflow-hidden transition-transform duration-300 hover:-translate-y-2
         ${product.colSpan === 2 ? "md:col-span-2" : ""}
         ${product.colSpan === 3 ? "md:col-span-3" : ""}
       `}
@@ -51,35 +77,42 @@ export default function ProductCard({ product, index }: ProductCardProps) {
         <Icon size={120} color={glowColor} />
       </div>
 
-      <div className="relative z-10 flex flex-col h-full">
-        <div className="flex justify-between items-start mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded bg-[var(--bg-secondary)] flex items-center justify-center border border-[var(--border)]" style={{ borderColor: glowColor }}>
+      <div className="relative z-10 flex flex-col md:flex-row gap-6 md:gap-8 h-full items-start md:items-center">
+        <div className="flex flex-col justify-start md:w-[250px] shrink-0">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded bg-[var(--bg-secondary)] flex items-center justify-center border border-[var(--border)] shrink-0" style={{ borderColor: glowColor }}>
               <Icon size={20} color={glowColor} />
             </div>
             <div>
-              <h3 className="text-xl font-heading font-bold text-[var(--text-primary)]">{product.name}</h3>
+              <h3 
+                className={`text-xl font-heading font-bold text-[var(--text-primary)] ${isGlitching ? 'glitch-active' : ''}`}
+                data-text={product.name}
+              >
+                {product.name}
+              </h3>
               <p className="text-sm font-mono text-[var(--text-secondary)]">{product.type}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)]">
+          <div className="flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] w-max">
             <div className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: glowColor }} />
             <span className="text-[10px] font-mono text-[var(--text-secondary)] uppercase">{product.status}</span>
           </div>
         </div>
 
-        <p className="text-[var(--text-secondary)] text-sm mb-8 leading-relaxed">
-          {product.description}
-        </p>
+        <div className="flex flex-col flex-1 border-t md:border-t-0 md:border-l border-[var(--border)] pt-4 md:pt-0 md:pl-8 md:min-h-[100px] justify-between gap-4 w-full">
+          <p className="text-[var(--text-secondary)] text-sm leading-relaxed max-w-2xl">
+            {product.description}
+          </p>
 
-        <div className="mt-auto pt-4 border-t border-[var(--border)] flex flex-wrap gap-2">
-          {product.tags.map((tag, i) => (
-            <span key={i} className="px-2 py-1 text-[10px] font-mono text-[var(--text-secondary)] border border-[var(--border)] rounded hover:border-[var(--accent-cyan)] hover:text-[var(--accent-cyan)] transition-colors">
-              {tag}
-            </span>
-          ))}
+          <div className="flex flex-wrap gap-2 mt-auto">
+            {product.tags.map((tag, i) => (
+              <span key={i} className="px-2 py-1 text-[10px] font-mono text-[var(--text-secondary)] border border-[var(--border)] rounded hover:border-[var(--accent-cyan)] hover:text-[var(--accent-cyan)] transition-colors">
+                {tag}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
-    </motion.div>
+    </motion.a>
   );
 }

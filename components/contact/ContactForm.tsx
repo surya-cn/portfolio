@@ -4,13 +4,18 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import MatrixRain from "@/components/effects/MatrixRain";
 
-export default function ContactForm() {
+interface ContactFormProps {
+  onStatusChange?: (status: "idle" | "sending" | "success" | "error") => void;
+}
+
+export default function ContactForm({ onStatusChange }: ContactFormProps = {}) {
   const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
   const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "" });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setStatus("sending");
+    onStatusChange?.("sending");
 
     try {
       const res = await fetch("/api/contact", {
@@ -22,10 +27,12 @@ export default function ContactForm() {
       if (!res.ok) throw new Error("Failed to send message");
       
       setStatus("success");
+      onStatusChange?.("success");
       setFormData({ name: "", email: "", subject: "", message: "" });
     } catch (err) {
       console.error(err);
       setStatus("error");
+      onStatusChange?.("error");
     }
   };
 
@@ -49,7 +56,10 @@ export default function ContactForm() {
               <p className="text-[var(--accent-green)] text-xl mb-2">Message sent successfully.</p>
               <p className="text-[var(--text-secondary)] text-sm mb-8">Connection closed. Returning to terminal...</p>
               <button 
-                onClick={() => setStatus("idle")}
+                onClick={() => {
+                  setStatus("idle");
+                  onStatusChange?.("idle");
+                }}
                 className="px-6 py-2 border border-[var(--border)] hover:border-[var(--accent-cyan)] hover:text-[var(--accent-cyan)] transition-colors uppercase text-xs tracking-widest"
               >
                 Reset Connection

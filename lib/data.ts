@@ -125,75 +125,107 @@ export const PROJECTS: Project[] = [
 
 export const PRODUCTS: Product[] = [
   {
-    id: "qa-sentinel",
-    name: "QA-SENTINEL",
-    type: "Python CLI Tool",
-    status: "Personal Tool | v1.0",
+    id: "reflexnet",
+    name: "ReflexNet",
+    type: "AI Aim Trainer",
+    status: "Live Project",
     statusType: "released",
-    colSpan: 2, // Larger emphasis
-    projectType: "automation",
-    iconType: "terminal",
-    tags: ["Python", "JIRA API", "TestRail", "CLI", "Automation"],
-    description: "Automated test case generator and regression tracker built to slash baseline script creation overhead by 30%. Reads JIRA ticket metadata and generates structured test case templates in TestRail-compatible format."
-  },
-  {
-    id: "adwatch",
-    name: "ADWATCH",
-    type: "Python + ADB Tool",
-    status: "Internal Tool | v0.9 Beta",
-    statusType: "beta",
     colSpan: 1,
-    projectType: "automation",
+    projectType: "game-dev",
     iconType: "network",
-    tags: ["Python", "ADB", "Gzip", "Privacy", "AdTech"],
-    description: "Network payload interceptor and decoder for mobile AdTech validation. Automates Gzip payload decompression from ADB logcat streams and parses Ad SDK event chains (RevSDK, GluAds) for GDPR/CCPA compliance flags."
+    tags: ["TypeScript", "AI", "Game Dev"],
+    description: "An AI aim trainer that analyzes your gameplay and suggests in-game sensitivity. AI-driven sensitivity analyzer.",
+    url: "https://github.com/surya-cn/ReflexNet"
   },
   {
-    id: "cheat-radar",
-    name: "CHEAT-RADAR",
-    type: "Python Script",
-    status: "Prototype",
-    statusType: "prototype",
-    colSpan: 1,
-    projectType: "automation",
-    iconType: "shield",
-    tags: ["Python", "WinAPI", "Process Scanning", "Anti-Cheat"],
-    description: "Pre-launch anti-cheat environment validator that scans for running debuggers, overlay hooks, and blacklisted processes before game sessions to reduce false-positive anti-cheat reports during QA testing."
-  },
-  {
-    id: "bug-vault",
-    name: "BUG-VAULT",
-    type: "Web App (Python + HTML)",
-    status: "Concept / WIP",
-    statusType: "wip",
-    colSpan: 1,
-    projectType: "automation",
-    iconType: "database",
-    tags: ["Python", "Flask", "HTML/CSS", "JIRA API"],
-    description: "Lightweight local bug-tracking dashboard with JIRA export. Designed for rapid defect logging during live test sessions without needing JIRA open — syncs on session close."
-  },
-  {
-    id: "trading-bot",
-    name: "PAPER-TRADER",
-    type: "Python Trading Bot",
+    id: "ppm",
+    name: "PPM",
+    type: "Windows App",
     status: "Live Project",
     statusType: "released",
     colSpan: 1,
     projectType: "automation",
     iconType: "terminal",
-    tags: ["Python", "Algorithms", "Indian Stock Market", "GitHub Actions"],
-    description: "Automated paper trading bot tailored for the Indian stock market. Features fully automated data resets and is deployed via GitHub repository for seamless execution."
+    tags: ["C#", ".NET 8"],
+    description: "A lightweight and intuitive Windows desktop application built with .NET 8 that allows users to easily view, switch, and manage their system's power plans. Provides quick access to performance modes like 'Ultimate Performance'.",
+    url: "https://github.com/surya-cn/PPM"
   },
   {
-    id: "trc-matrix",
-    name: "TRC-MATRIX",
-    type: "Excel Macro + Python",
-    status: "Personal Tool | v1.2",
+    id: "autofi",
+    name: "Autofi",
+    type: "CLI Tool",
+    status: "Live Project",
     statusType: "released",
-    colSpan: 2, // Larger emphasis
+    colSpan: 1,
+    projectType: "automation",
+    iconType: "network",
+    tags: ["Shell", "Wireless"],
+    description: "Automate wireless cracking processes.",
+    url: "https://github.com/surya-cn/autofi"
+  },
+  {
+    id: "golmal",
+    name: "Golmal",
+    type: "Security Script",
+    status: "Live Project",
+    statusType: "released",
+    colSpan: 1,
+    projectType: "testing",
+    iconType: "shield",
+    tags: ["Python", "Security"],
+    description: "Advanced phishing technique and testing tool.",
+    url: "https://github.com/surya-cn/golmal"
+  },
+  {
+    id: "openfck",
+    name: "OpenFck",
+    type: "C Exploit",
+    status: "Live Project",
+    statusType: "released",
+    colSpan: 1,
+    projectType: "testing",
+    iconType: "terminal",
+    tags: ["C", "Exploit"],
+    description: "Updated code of OpenFuck.",
+    url: "https://github.com/surya-cn/OpenFck"
+  },
+  {
+    id: "perfaudit",
+    name: "PerfAudit",
+    type: "WinForm App",
+    status: "Live Project",
+    statusType: "released",
+    colSpan: 1,
     projectType: "automation",
     iconType: "checklist",
-    tags: ["Python", "Excel", "PlayStation", "Compliance"],
-    description: "PlayStation TRC compliance tracking matrix with auto-flag logic for certification blockers. Reduces manual certification checklist review time by organizing TRC categories with pass/fail status and blocker severity scoring."
+    tags: ["C#", "Monitoring"],
+    description: "A lightweight WinForm app to monitor an active process and export logs.",
+    url: "https://github.com/surya-cn/PerfAudit"
+  },
+  {
+    id: "keyclean",
+    name: "KeyClean",
+    type: "WinForm App",
+    status: "Live Project",
+    statusType: "released",
+    colSpan: 1,
+    projectType: "automation",
+    iconType: "terminal",
+    tags: ["C#", "Utility"],
+    description: "Simple WinForm App to lock/disable keys in your keyboard so you can clean it without shutting down.",
+    url: "https://github.com/surya-cn/KeyClean"
+  },
+  {
+    id: "passlookup",
+    name: "PassLookUp",
+    type: "Batch Script",
+    status: "Live Project",
+    statusType: "released",
+    colSpan: 1,
+    projectType: "automation",
+    iconType: "database",
+    tags: ["Batchfile", "Utility"],
+    description: "Batch script to lookup for wifi passwords which are logged in before.",
+    url: "https://github.com/surya-cn/PassLookUp"
   }
 ];

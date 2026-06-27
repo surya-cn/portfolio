@@ -54,6 +54,7 @@ export interface Product {
   iconType: "terminal" | "network" | "shield" | "database" | "checklist";
   colSpan: 1 | 2 | 3; // For Bento grid scalable sizing
   projectType: ProjectType;
+  url?: string;
 }
 
 export interface PersonalInfo {
