@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import MatrixRain from "@/components/effects/MatrixRain";
 
@@ -11,6 +11,17 @@ interface ContactFormProps {
 export default function ContactForm({ onStatusChange }: ContactFormProps = {}) {
   const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
   const [formData, setFormData] = useState({ name: "", email: "", subject: "", message: "" });
+
+  useEffect(() => {
+    let timeout: NodeJS.Timeout;
+    if (status === "success") {
+      timeout = setTimeout(() => {
+        setStatus("idle");
+        onStatusChange?.("idle");
+      }, 10000);
+    }
+    return () => clearTimeout(timeout);
+  }, [status, onStatusChange]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -105,7 +116,7 @@ export default function ContactForm({ onStatusChange }: ContactFormProps = {}) {
 
               {status === "error" && (
                 <div className="text-[var(--accent-red)] font-mono text-xs animate-pulse">
-                  Error: Connection refused. Please try again.
+                  Error: Payload rejected. Ensure your email is valid and reachable.
                 </div>
               )}
 
