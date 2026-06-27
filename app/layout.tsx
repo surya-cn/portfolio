@@ -20,8 +20,12 @@ const jetBrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://www.thelazygeniusxd.com'),
   title: "Surya CN | The Lazy Genius XD — QA Engineer & Anti-Cheat Specialist",
   description: "Surya CN, also known as The Lazy Genius (XD), is a Senior QA Engineer and Anti-Cheat Specialist specializing in kernel-level security validation and PlayStation compliance for major gaming franchises.",
+  alternates: {
+    canonical: '/',
+  },
   icons: {
     icon: "/assets/favicon.ico",
   }
