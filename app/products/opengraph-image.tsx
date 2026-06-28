@@ -26,7 +26,7 @@ export default async function Image() {
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
           <div style={{ color: '#0ff', fontSize: 40, fontFamily: 'monospace', letterSpacing: '0.1em', marginBottom: '20px' }}>
-            &gt; LS -LA /PROJECTS
+            &gt; SYSTEMS_ONLINE
           </div>
           <div style={{ color: '#fff', fontSize: 72, fontWeight: 800, textAlign: 'center', marginBottom: '30px' }}>
             Projects & Toolsets

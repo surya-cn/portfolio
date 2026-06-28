@@ -35,14 +35,6 @@ export const metadata: Metadata = {
     description: "Surya CN, also known as The Lazy Genius (XD), is a QA Engineer specializing in functionality and stability testing for Javelin, EA's anti-cheat software, currently working in anti-cheat validation at EA. Experience includes PlayStation compliance testing for major gaming franchises.",
     url: '/',
     siteName: "Surya CN | The Lazy Genius XD",
-    images: [
-      {
-        url: "/assets/og-image.png",
-        width: 1200,
-        height: 630,
-        alt: "Surya CN | The Lazy Genius XD",
-      }
-    ],
     locale: "en_US",
     type: "website",
   },
@@ -50,7 +42,6 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Surya CN | The Lazy Genius XD — QA Engineer & Anti-Cheat Specialist",
     description: "Surya CN, also known as The Lazy Genius (XD), is a QA Engineer specializing in functionality and stability testing for Javelin, EA's anti-cheat software, currently working in anti-cheat validation at EA. Experience includes PlayStation compliance testing for major gaming franchises.",
-    images: ["/assets/og-image.png"],
   },
   robots: {
     index: true,
