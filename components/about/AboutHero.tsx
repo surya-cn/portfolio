@@ -13,10 +13,15 @@ export default function AboutHero() {
         transition={{ duration: 0.8, ease: "easeOut" }}
         className="mb-6"
       >
-        <ScrambleText 
-          text="> ABOUT_ME.exe" 
-          className="text-3xl md:text-5xl font-bold text-[var(--accent-cyan)] font-mono tracking-wider drop-shadow-[0_0_15px_var(--accent-cyan)]"
-        />
+        <h1 className="mb-6 flex flex-col items-center">
+          <span className="sr-only">
+            About Surya CN - QA Engineer & Anti-Cheat Specialist
+          </span>
+          <ScrambleText 
+            text="> ABOUT_ME.exe" 
+            className="text-3xl md:text-5xl font-bold text-[var(--accent-cyan)] font-mono tracking-wider drop-shadow-[0_0_15px_var(--accent-cyan)]"
+          />
+        </h1>
       </motion.div>
 
       <motion.div

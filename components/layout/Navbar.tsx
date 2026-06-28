@@ -16,18 +16,19 @@ export default function Navbar() {
   ];
 
   return (
-    <motion.div
+    <motion.nav
       initial={{ y: 50, opacity: 0, x: "-50%" }}
       animate={{ y: 0, opacity: 1, x: "-50%" }}
       transition={{ duration: 0.8, type: "spring", stiffness: 100 }}
       className="fixed bottom-6 left-1/2 z-50 flex items-center gap-2 p-2 rounded-2xl glass-card border border-[var(--border)] shadow-[0_0_30px_rgba(0,0,0,0.5)]"
+      aria-label="Main Navigation"
     >
       {links.map((link) => {
         const isActive = pathname === link.href;
         const Icon = link.icon;
 
         return (
-          <Link key={link.href} href={link.href} passHref>
+          <Link key={link.href} href={link.href} passHref aria-label={`Navigate to ${link.label}`}>
             <motion.div
               whileHover={{ scale: 1.2, y: -2 }}
               whileTap={{ scale: 0.9 }}
@@ -41,18 +42,18 @@ export default function Navbar() {
               />
               
               {/* Tooltip */}
-              <div className="absolute -top-10 left-1/2 -translate-x-1/2 px-2 py-1 bg-black text-[var(--accent-cyan)] font-mono text-[10px] uppercase tracking-widest rounded border border-[var(--accent-cyan)] opacity-0 group-hover:opacity-100 transition-opacity shadow-[0_0_10px_var(--border-glow)] whitespace-nowrap pointer-events-none">
+              <div className="absolute -top-10 left-1/2 -translate-x-1/2 px-2 py-1 bg-black text-[var(--accent-cyan)] font-mono text-[10px] uppercase tracking-widest rounded border border-[var(--accent-cyan)] opacity-0 group-hover:opacity-100 transition-opacity shadow-[0_0_10px_var(--border-glow)] whitespace-nowrap pointer-events-none" aria-hidden="true">
                 {link.label}
               </div>
               
               {/* Active Indicator Glow */}
               {isActive && (
-                <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-1 bg-[var(--accent-cyan)] rounded-full blur-[2px]" />
+                <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-1 bg-[var(--accent-cyan)] rounded-full blur-[2px]" aria-hidden="true" />
               )}
             </motion.div>
           </Link>
         );
       })}
-    </motion.div>
+    </motion.nav>
   );
 }

@@ -84,12 +84,12 @@ export default function ProductCard({ product, index }: ProductCardProps) {
               <Icon size={20} color={glowColor} />
             </div>
             <div>
-              <h3 
+              <h2 
                 className={`text-xl font-heading font-bold text-[var(--text-primary)] ${isGlitching ? 'glitch-active' : ''}`}
                 data-text={product.name}
               >
                 {product.name}
-              </h3>
+              </h2>
               <p className="text-sm font-mono text-[var(--text-secondary)]">{product.type}</p>
             </div>
           </div>

@@ -50,7 +50,7 @@ export default function ProductGrid() {
               <span className="px-3 py-1 bg-[var(--accent-red)] text-black font-mono text-xs font-bold rounded-sm mb-4 transform -rotate-12 group-hover:rotate-0 transition-transform">
                 CLASSIFIED
               </span>
-              <h3 className="text-xl font-heading font-bold text-[var(--text-secondary)]">Project &apos;Chimera&apos;</h3>
+              <h2 className="text-xl font-heading font-bold text-[var(--text-secondary)]">Project &apos;Chimera&apos;</h2>
               <p className="text-sm font-mono text-[var(--border)] mt-2">[ UNDER DEVELOPMENT ]</p>
             </div>
           </motion.div>

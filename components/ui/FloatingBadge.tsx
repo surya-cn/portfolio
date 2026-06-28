@@ -46,6 +46,8 @@ export default function FloatingBadge() {
       }
       className={`fixed bottom-6 right-6 z-50 cursor-pointer group ${isExpanding ? "pointer-events-none" : ""}`}
       onClick={handleOpenTerminal}
+      aria-label="Open OS Terminal"
+      role="button"
     >
       <motion.div
         animate={{ rotate: 360 }}
@@ -56,6 +58,7 @@ export default function FloatingBadge() {
           src="/assets/logo.png" 
           alt="The Lazy Genius XD Logo" 
           fill 
+          priority
           className="object-cover opacity-80 group-hover:opacity-100 transition-opacity" 
         />
         <div className="absolute inset-0 bg-gradient-to-tr from-transparent to-[var(--accent-cyan)] opacity-10 group-hover:opacity-30 mix-blend-overlay transition-opacity" />
