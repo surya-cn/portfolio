@@ -4,7 +4,16 @@ import { useEffect, useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRetroAudio } from "@/hooks/useRetroAudio";
 
-const STAMPS = [
+interface StampTemplate {
+  name: string;
+  color: string;
+  price: string;
+  country: string;
+  grid: string[];
+  palette: Record<string, string>;
+}
+
+const STAMPS: StampTemplate[] = [
   {
     name: "dog",
     color: "#7dd3fc", // sky blue
