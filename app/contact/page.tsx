@@ -1,19 +1,18 @@
 "use client";
 
 import { useState } from "react";
-
 import { motion } from "framer-motion";
 import ScrambleText from "@/components/ui/ScrambleText";
 import ContactForm from "@/components/contact/ContactForm";
 import ContactInfo from "@/components/contact/ContactInfo";
-import ContactBackground from "@/components/ui/ContactBackground";
+
 
 export default function ContactPage() {
-  const [formStatus, setFormStatus] = useState<string>("idle");
+  const [, setFormStatus] = useState<string>("idle");
 
   return (
     <main className="relative min-h-screen pt-32 pb-24 flex flex-col items-center">
-      {formStatus !== "success" && <ContactBackground />}
+
       <div className="relative z-10 w-full max-w-6xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-2 gap-16 items-start">
         
         {/* Left: Info & Terminal text */}

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTheme } from "@/components/layout/ThemeProvider";
 import DOMPurify from "isomorphic-dompurify";
-import Image from "next/image";
+import { useRetroAudio } from "@/hooks/useRetroAudio";
+import BreakOverlay from "@/components/ui/BreakOverlay";
 
 interface Log {
   text: string | React.ReactNode;
@@ -16,54 +17,137 @@ export default function CommandPalette() {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [showHint, setShowHint] = useState(false);
-  const [logs, setLogs] = useState<Log[]>([
+  const INITIAL_LOGS: Log[] = [
     { 
       text: (
-        <div className="flex items-center gap-4 mb-2">
-          <div className="relative w-12 h-12 rounded-full overflow-hidden border border-[var(--accent-cyan)] shadow-[0_0_10px_var(--accent-cyan)] shrink-0">
-            <Image src="/assets/logo.png" alt="Logo" fill className="object-cover" />
+        <div className="mb-4">
+          <div className="font-heading text-xl mb-2 leading-loose">
+            <span className="text-[var(--accent-yellow)] [text-shadow:2px_2px_0_var(--accent-purple)]">LGXD </span>
+            <span className="text-[var(--accent-purple)] [text-shadow:2px_2px_0_var(--accent-yellow)]">Terminal</span>
           </div>
-          <div>
-            <div className="text-[var(--accent-cyan)] font-bold text-lg">LGXD OS Terminal v1.0</div>
-            <div className="text-xs text-[var(--text-secondary)]">The Lazy Genius XD Interactive Shell</div>
+          <div className="text-[10px] text-green-500/60 font-mono tracking-widest uppercase mt-2">
+            The Lazy Genius XD Interactive Shell
           </div>
         </div>
       ), 
       type: "raw" 
     },
     { text: "Type 'help' to see available commands or 'cd <dir>' to navigate.", type: "info" }
-  ]);
+  ];
+
+  const [logs, setLogs] = useState<Log[]>(INITIAL_LOGS);
   
   // History State
   const [commandHistory, setCommandHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState<number>(-1);
   
+  const [isBroken, setIsBroken] = useState(false);
+  
+  const [isBooting, setIsBooting] = useState(false);
+  const [bootProgress, setBootProgress] = useState(0);
+
   const inputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const intervalsRef = useRef<NodeJS.Timeout[]>([]);
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
 
+  // Audio Engine
+  const {
+    isMuted,
+    toggleMute,
+    playBoot,
+    playBlip,
+    playTick,
+    playConfirm,
+    playError,
+    playShutdown,
+    playBGM,
+    stopBGM,
+    ensureCtxRunning
+  } = useRetroAudio();
+
   const DIRS = ["home", "about", "products", "contact"];
   
+  const triggerBootSequence = useCallback(() => {
+    intervalsRef.current.forEach(clearInterval);
+    intervalsRef.current = [];
+    
+    setIsBooting(true);
+    setBootProgress(0);
+    playBoot();
+    
+    const startTime = performance.now();
+    const bootInterval = setInterval(() => {
+      const elapsed = performance.now() - startTime;
+      
+      if (elapsed < 1000) {
+        // 0 to 1s: 0-25%
+        setBootProgress((elapsed / 1000) * 25);
+      } else if (elapsed < 2500) {
+        // 1s to 2.5s: 25-100%
+        const phase2Elapsed = elapsed - 1000;
+        setBootProgress(25 + (phase2Elapsed / 1500) * 75);
+      } else {
+        // Finished
+        setBootProgress(100);
+        clearInterval(bootInterval);
+        setTimeout(() => {
+          setIsBooting(false);
+        }, 100);
+      }
+    }, 16);
+    
+    intervalsRef.current.push(bootInterval);
+  }, [playBoot]);
+
+  const hasOpenedRef = useRef(false);
+
   // Clean up all running intervals on unmount or close
   useEffect(() => {
     if (!isOpen) {
       intervalsRef.current.forEach(clearInterval);
       intervalsRef.current = [];
+      
+      if (hasOpenedRef.current) {
+        playShutdown();
+      }
+      
+      stopBGM();
+      setIsBooting(false);
+      setBootProgress(0);
+    } else {
+      hasOpenedRef.current = true;
+      triggerBootSequence();
     }
-  }, [isOpen]);
+  }, [isOpen, playShutdown, stopBGM, triggerBootSequence]);
+
+  // Unified BGM manager
+  useEffect(() => {
+    if (isOpen && !isBooting && !isMuted) {
+      playBGM();
+    } else {
+      stopBGM();
+    }
+  }, [isOpen, isBooting, isMuted, playBGM, stopBGM]);
 
   useEffect(() => {
     return () => {
       intervalsRef.current.forEach(clearInterval);
+      stopBGM();
     };
-  }, []);
+  }, [stopBGM]);
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "k") {
         e.preventDefault();
+        
+        // Unlocking the AudioContext requires a synchronous call within a user gesture.
+        // We call this here (ignoring the promise) so ctx.resume() is executed synchronously 
+        // within the browser's trusted event context, before any React state updates.
+        ensureCtxRunning().catch(() => {});
+        
         setIsOpen((prev) => !prev);
       }
       if (e.key === "Escape") {
@@ -77,10 +161,10 @@ export default function CommandPalette() {
   }, []);
 
   useEffect(() => {
-    if (isOpen && inputRef.current) {
+    if (isOpen && !isBooting && inputRef.current) {
       inputRef.current.focus();
     }
-  }, [isOpen]);
+  }, [isOpen, isBooting]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -102,7 +186,7 @@ export default function CommandPalette() {
       pushLog("CORE:      help, clear, history, theme, date, echo, whoami", "info");
       pushLog("FILES:     cd, ls, pwd, cat, vim, nano", "info");
       pushLog("CONTENT:   about, skills, projects, resume, social, contact", "info");
-      pushLog("FUN:       neofetch, sudo, cowsay, ping, hack, konami, game, easter", "info");
+      pushLog("FUN:       neofetch, sudo, cowsay, ping, hack, konami, game, easter, break, meme", "info");
       pushLog("Hint: Use TAB for autocomplete, UP/DOWN for history.", "success");
     },
     clear: () => {
@@ -250,14 +334,28 @@ export default function CommandPalette() {
     },
     links: () => commands.social([]),
     contact: () => {
-      pushLog("Navigating to contact page...", "info");
+      pushLog("Connecting to secure channel...", "info");
       setTimeout(() => {
         router.push("/contact");
         setIsOpen(false);
-      }, 600);
+      }, 500);
     },
 
-    // ---- FUN / WOW ----
+    // ---- FUN & MISC ----
+    break: () => {
+      setIsBroken(true);
+      playError();
+      pushLog("FATAL ERROR: SCREEN INTEGRITY COMPROMISED", "error");
+      setTimeout(() => {
+        setIsBroken(false);
+        pushLog("System recovered.", "success");
+      }, 3000);
+    },
+    meme: () => {
+      pushLog("Meme injection sequence initiated...", "info");
+      window.dispatchEvent(new CustomEvent("trigger-meme"));
+      setTimeout(() => setIsOpen(false), 500);
+    },
     neofetch: () => {
       const startDate = new Date('2022-08-18');
       const now = new Date();
@@ -351,13 +449,20 @@ export default function CommandPalette() {
       pushLog("- hack (Bypass mainframe)", "success");
       pushLog("- game / mario (Load emulator)", "success");
       pushLog("- vim (Try it)", "success");
+      pushLog("- break (Stress test)", "success");
+      pushLog("- meme (Deploy payload)", "success");
     }
   };
 
   const ALL_COMMANDS = Object.keys(commands);
 
   const executeCommand = () => {
-    if (!query.trim()) return;
+    if (isBroken) return;
+    if (!query.trim()) {
+      playBlip(100);
+      if (inputRef.current) inputRef.current.focus();
+      return;
+    }
     
     const cmdStr = query.trim();
     pushLog(`surya@portfolio:~$ ${cmdStr}`, "command");
@@ -370,12 +475,73 @@ export default function CommandPalette() {
 
     if (commands[action]) {
       commands[action](args);
+      playConfirm();
     } else {
       pushLog(`bash: ${escapeHTML(action)}: command not found`, "error");
+      playError();
+    }
+    
+    // Maintain focus on input
+    if (inputRef.current) {
+      inputRef.current.focus();
     }
   };
 
+  const handleBackspace = () => {
+    if (isBroken) return;
+    playBlip(-50);
+    setQuery(prev => prev.slice(0, -1));
+    if (inputRef.current) inputRef.current.focus();
+  };
+
+  const handleReboot = () => {
+    if (isBroken) return;
+    playBlip(100);
+    setLogs(INITIAL_LOGS);
+    setQuery("");
+    setShowHint(false);
+    triggerBootSequence();
+  };
+
+  const handleDpad = (direction: "Up" | "Down" | "Left" | "Right") => {
+    if (isBroken) return;
+    playBlip(50);
+    if (direction === "Up") {
+      if (commandHistory.length > 0) {
+        const nextIndex = historyIndex + 1 < commandHistory.length ? historyIndex + 1 : historyIndex;
+        setHistoryIndex(nextIndex);
+        setQuery(commandHistory[commandHistory.length - 1 - nextIndex]);
+      }
+    } else if (direction === "Down") {
+      if (historyIndex > 0) {
+        const nextIndex = historyIndex - 1;
+        setHistoryIndex(nextIndex);
+        setQuery(commandHistory[commandHistory.length - 1 - nextIndex]);
+      } else if (historyIndex === 0) {
+        setHistoryIndex(-1);
+        setQuery("");
+      }
+    } else if (direction === "Left" || direction === "Right") {
+      if (inputRef.current) {
+        const input = inputRef.current;
+        const currentPos = input.selectionStart || 0;
+        const newPos = direction === "Left" 
+          ? Math.max(0, currentPos - 1) 
+          : Math.min(query.length, currentPos + 1);
+        
+        setTimeout(() => {
+          input.setSelectionRange(newPos, newPos);
+        }, 0);
+      }
+    }
+    if (inputRef.current) inputRef.current.focus();
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isBroken) {
+      e.preventDefault();
+      return;
+    }
     if (e.key === "Enter") {
       executeCommand();
     } else if (e.key === "ArrowUp") {
@@ -426,59 +592,173 @@ export default function CommandPalette() {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: -20 }}
             transition={{ duration: 0.15 }}
-            className="fixed inset-x-0 top-[15%] z-50 mx-auto max-w-3xl w-[90%] bg-[#0a0a0a] backdrop-blur-md rounded-xl overflow-hidden border border-green-500/30 shadow-2xl shadow-green-500/10 font-mono"
+            className="fixed inset-x-0 top-4 md:top-10 z-[60] mx-auto max-w-md w-[95%] bg-[var(--accent-purple)] rounded-t-xl rounded-bl-xl rounded-br-[4rem] border-[6px] border-[rgba(0,0,0,0.5)] shadow-pixel font-mono flex flex-col items-center pt-8 pb-12 px-6"
           >
-            {/* Terminal Header */}
-            <div className="flex items-center px-4 py-2 border-b border-green-500/30 bg-[#111]">
-              <div className="flex gap-2">
-                <div className="w-3 h-3 rounded-full bg-red-500/80 cursor-pointer" onClick={() => setIsOpen(false)} />
-                <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
-                <div className="w-3 h-3 rounded-full bg-green-500/80" />
-              </div>
-              <span className="ml-4 text-xs text-green-500/50">surya@portfolio: ~</span>
-              <span className="ml-auto text-[10px] border border-green-500/30 rounded px-2 py-1 text-green-500/50 cursor-pointer" onClick={() => setIsOpen(false)}>ESC</span>
-            </div>
-            
-            {showHint && (
-              <div className="absolute top-12 right-4 z-50 bg-[#050508] border border-green-500/50 px-3 py-2 rounded flex items-center gap-4 shadow-[0_0_15px_rgba(0,255,0,0.15)]">
-                <span className="font-mono text-green-400 text-sm tracking-[0.2em]">
-                  ↑ ↑ ↓ ↓ ← → ← →
-                </span>
-                <button onClick={() => setShowHint(false)} className="text-green-500/50 hover:text-green-400 font-mono text-xs">
-                  X
+            {/* Screen Bezel */}
+            <div className="w-full bg-[#2a2a2a] rounded-t-lg rounded-bl-lg rounded-br-[3rem] p-4 pb-8 mb-8 border-4 border-[#111] relative">
+              {/* Power LED and Mute Toggle */}
+              <div className="absolute top-1/2 left-4 -translate-y-1/2 flex flex-col items-center gap-1">
+                <div className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_red]"></div>
+                <span className="text-[8px] text-[#888] font-sans tracking-widest uppercase">BATTERY</span>
+                
+                <button 
+                  onClick={toggleMute}
+                  className="mt-6 flex flex-col items-center group cursor-pointer"
+                  title="Toggle Background Music"
+                >
+                  <div className={`relative w-4 h-4 flex items-center justify-center transition-all ${isMuted ? 'opacity-40 grayscale' : 'scale-110 drop-shadow-[0_0_4px_#0f0]'}`}>
+                    {/* Speaker Body Base */}
+                    <div className="w-1 h-2 bg-green-500 absolute left-0 top-1/2 -translate-y-1/2"></div>
+                    {/* Speaker Cone */}
+                    <div className="w-2 h-3 bg-green-500 absolute left-1 top-1/2 -translate-y-1/2 before:content-[''] before:absolute before:w-1 before:h-4 before:bg-green-500 before:-right-1 before:top-1/2 before:-translate-y-1/2"></div>
+                    
+                    {/* Sound Waves */}
+                    {!isMuted && (
+                      <>
+                        <div className="absolute left-4 w-[2px] h-2 bg-green-500 top-1/2 -translate-y-1/2"></div>
+                        <div className="absolute left-5 w-[2px] h-3 bg-green-500 top-1/2 -translate-y-1/2"></div>
+                      </>
+                    )}
+                    {/* Mute Cross */}
+                    {isMuted && (
+                      <div className="absolute left-4 text-[10px] leading-none text-red-500 font-sans font-bold -translate-y-1/2 top-1/2">X</div>
+                    )}
+                  </div>
+                  <span className={`text-[6px] font-sans tracking-widest uppercase mt-2 ${isMuted ? 'text-[#555]' : 'text-green-500'}`}>SOUND</span>
                 </button>
               </div>
-            )}
-            
-            <div 
-              ref={scrollRef}
-              className="h-80 overflow-y-auto p-4 text-sm flex flex-col gap-1 text-green-500/80"
-              data-lenis-prevent="true"
-            >
-              {logs.map((log, i) => (
-                <div key={i} className={`
-                  ${log.type === "command" ? "text-white" : ""}
-                  ${log.type === "success" ? "text-green-400" : ""}
-                  ${log.type === "error" ? "text-red-400" : ""}
-                  ${log.type === "info" ? "text-green-500/60" : ""}
-                  ${log.type === "raw" ? "" : ""}
-                `}>
-                  {log.text}
-                </div>
-              ))}
-              
-              <div className="flex items-center mt-2 text-white">
-                <span className="text-green-500 mr-2">surya@portfolio:~$</span>
-                <input
-                  ref={inputRef}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  spellCheck={false}
-                  autoComplete="off"
-                  className="flex-1 bg-transparent outline-none border-none text-white focus:ring-0"
-                />
+
+              {/* The Actual Terminal Screen */}
+              <div className="ml-14 bg-[#0a0f0a] p-1 border-4 border-black shadow-inner relative h-72">
+                {isBroken && <BreakOverlay />}
+                
+                {isBooting ? (
+                  <div className="w-full h-full flex flex-col items-center justify-center bg-[#0a0f0a]">
+                    <div className="text-[var(--text-primary)] font-heading text-4xl mb-8 opacity-80 tracking-widest">
+                      LGXD
+                    </div>
+                    <div className="w-48 h-2 border-2 border-[#333] p-[1px]">
+                      <div className="h-full bg-[var(--text-primary)] transition-none" style={{ width: `${bootProgress}%` }} />
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    {showHint && (
+                      <div className="absolute top-2 right-2 z-50 bg-[var(--bg-primary)] border-2 border-[var(--border)] px-2 py-1 flex items-center gap-2 shadow-pixel">
+                        <span className="font-mono text-[var(--text-primary)] text-[10px] tracking-widest">
+                          ↑↑↓↓←→←→
+                        </span>
+                        <button onClick={() => setShowHint(false)} className="text-green-500/50 hover:text-green-400 font-mono text-[10px]">
+                          X
+                        </button>
+                      </div>
+                    )}
+                    <div 
+                      ref={scrollRef}
+                      className="h-full overflow-y-auto p-3 text-xs flex flex-col gap-1 text-green-500/80"
+                      data-lenis-prevent="true"
+                      onClick={() => inputRef.current?.focus()}
+                    >
+                  {logs.map((log, i) => (
+                    <div key={i} className={`
+                      ${log.type === "command" ? "text-white" : ""}
+                      ${log.type === "success" ? "text-green-400" : ""}
+                      ${log.type === "error" ? "text-red-400" : ""}
+                      ${log.type === "info" ? "text-green-500/60" : ""}
+                      ${log.type === "raw" ? "" : ""}
+                    `}>
+                      {log.text}
+                    </div>
+                  ))}
+                  
+                  <div className="flex items-center mt-2 text-white">
+                    <span className="text-green-500 mr-2">surya:~$</span>
+                    <input
+                      ref={inputRef}
+                      type="text"
+                      value={query}
+                      onChange={(e) => {
+                        if (isBroken) return;
+                        setQuery(e.target.value);
+                        playTick();
+                      }}
+                      onKeyDown={handleKeyDown}
+                      spellCheck={false}
+                      autoComplete="off"
+                      className="flex-1 bg-transparent outline-none border-none text-white focus:ring-0 text-xs p-0 m-0"
+                    />
+                  </div>
+                    </div>
+                  </>
+                )}
               </div>
+            </div>
+
+            {/* Controls Area */}
+            <div className="w-full flex justify-between items-end px-4">
+              {/* D-Pad */}
+              <div className="relative w-24 h-24">
+                {/* Horizontal bar */}
+                <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-7 bg-[#222] rounded-sm shadow-[2px_2px_0_#000]"></div>
+                {/* Vertical bar */}
+                <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-7 bg-[#222] rounded-sm shadow-[2px_2px_0_#000]"></div>
+                {/* Center indent */}
+                <div className="absolute top-1/2 left-1/2 w-6 h-6 -translate-x-1/2 -translate-y-1/2 bg-[#111] rounded-full pointer-events-none z-10"></div>
+                
+                {/* Clickable Zones */}
+                <button onClick={() => handleDpad("Up")} className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-8 hover:bg-[#333] active:bg-[#111] transition-colors rounded-t-sm z-20"></button>
+                <button onClick={() => handleDpad("Down")} className="absolute bottom-0 left-1/2 -translate-x-1/2 w-7 h-8 hover:bg-[#333] active:bg-[#111] transition-colors rounded-b-sm z-20"></button>
+                <button onClick={() => handleDpad("Left")} className="absolute left-0 top-1/2 -translate-y-1/2 w-8 h-7 hover:bg-[#333] active:bg-[#111] transition-colors rounded-l-sm z-20"></button>
+                <button onClick={() => handleDpad("Right")} className="absolute right-0 top-1/2 -translate-y-1/2 w-8 h-7 hover:bg-[#333] active:bg-[#111] transition-colors rounded-r-sm z-20"></button>
+              </div>
+
+              {/* A/B Buttons */}
+              <div className="flex gap-4 mb-4 -rotate-[25deg]">
+                <div className="flex flex-col items-center gap-1 mt-4">
+                  <button 
+                    onClick={handleBackspace}
+                    className="w-10 h-10 rounded-full bg-red-600 shadow-[2px_4px_0_#600000] border-2 border-black active:translate-y-1 active:shadow-[1px_2px_0_#600000] hover:bg-red-500 transition-colors" 
+                  />
+                  <span className="text-[#381a53] font-sans font-bold text-xs uppercase tracking-widest pointer-events-none">B</span>
+                </div>
+                <div className="flex flex-col items-center gap-1">
+                  <button 
+                    onClick={executeCommand}
+                    className="w-10 h-10 rounded-full bg-red-600 shadow-[2px_4px_0_#600000] border-2 border-black active:translate-y-1 active:shadow-[1px_2px_0_#600000] hover:bg-red-500 transition-colors" 
+                  />
+                  <span className="text-[#381a53] font-sans font-bold text-xs uppercase tracking-widest pointer-events-none">A</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Start / Select (ESC) */}
+            <div className="w-full flex justify-center gap-6 mt-10">
+              <div className="flex flex-col items-center">
+                <button 
+                  onClick={() => {
+                    playBlip(150);
+                    setIsOpen(false);
+                  }}
+                  className="w-14 h-4 bg-[#444] rounded-full shadow-[2px_2px_0_#111] border-2 border-black -rotate-[25deg] hover:translate-y-0.5 hover:shadow-[1px_1px_0_#111] transition-all"
+                />
+                <span className="text-[#381a53] text-[8px] font-bold mt-2 -rotate-[25deg] pointer-events-none">ESC (SELECT)</span>
+              </div>
+              <div className="flex flex-col items-center">
+                <button 
+                  onClick={handleReboot}
+                  className="w-14 h-4 bg-[#444] rounded-full shadow-[2px_2px_0_#111] border-2 border-black -rotate-[25deg] hover:translate-y-0.5 hover:shadow-[1px_1px_0_#111] active:translate-y-1 active:shadow-[0_0_0_#111] transition-all" 
+                />
+                <span className="text-[#381a53] text-[8px] font-bold mt-2 -rotate-[25deg] pointer-events-none">START</span>
+              </div>
+            </div>
+
+            {/* Speaker Grille */}
+            <div className="absolute bottom-6 right-6 flex gap-2 -rotate-[25deg]">
+              <div className="w-2 h-12 rounded-full bg-[#381a53] opacity-60"></div>
+              <div className="w-2 h-12 rounded-full bg-[#381a53] opacity-60"></div>
+              <div className="w-2 h-12 rounded-full bg-[#381a53] opacity-60"></div>
+              <div className="w-2 h-12 rounded-full bg-[#381a53] opacity-60"></div>
+              <div className="w-2 h-12 rounded-full bg-[#381a53] opacity-60"></div>
             </div>
           </motion.div>
         </>

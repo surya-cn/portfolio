@@ -57,13 +57,7 @@ export default function AboutPage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(profileSchema) }} />
-      <main className="min-h-screen relative flex flex-col items-center bg-[var(--bg-primary)] overflow-hidden font-sans pt-12 pb-24">
-      {/* Background gradients inherited from globals or add specific ones if needed */}
-      <div className="fixed inset-0 pointer-events-none z-0">
-        <div className="absolute top-0 left-1/4 w-[50vw] h-[50vw] bg-[var(--accent-cyan)] rounded-full mix-blend-screen filter blur-[100px] opacity-[0.03]" />
-        <div className="absolute bottom-0 right-1/4 w-[50vw] h-[50vw] bg-purple-500 rounded-full mix-blend-screen filter blur-[100px] opacity-[0.03]" />
-      </div>
-
+      <main className="min-h-screen relative flex flex-col items-center overflow-hidden font-sans pt-12 pb-24">
       <AboutHero />
       <Timeline />
       <InterestsGrid />

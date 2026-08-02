@@ -2,14 +2,15 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import { INTERESTS } from "@/lib/data";
-import { Shield, Dog, Target, Gamepad2, Sparkles } from "lucide-react";
+import { Shield, Dog, Target, Gamepad2, Sparkles, Waves } from "lucide-react";
 
 const iconMap: Record<string, React.ElementType> = {
   Shield,
   Dog,
   Target,
   Gamepad2,
-  Sparkles
+  Sparkles,
+  Waves
 };
 
 export default function InterestsGrid() {
@@ -54,10 +55,10 @@ export default function InterestsGrid() {
               key={interest.id}
               variants={itemVariants}
               whileHover={shouldReduceMotion ? {} : { y: -5, scale: 1.02 }}
-              className="glass-card p-6 rounded-2xl border border-[var(--border)] flex flex-col gap-4 group hover:border-[var(--accent-cyan)] transition-colors shadow-[0_0_20px_rgba(0,0,0,0.3)] hover:shadow-[0_0_20px_var(--border-glow)]"
+              className="bg-[var(--bg-secondary)] p-6 border-4 border-[var(--border)] flex flex-col gap-4 group hover:border-[var(--accent-yellow)] transition-all shadow-pixel hover:shadow-pixel-yellow"
             >
-              <div className="w-12 h-12 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border)] flex items-center justify-center group-hover:border-[var(--accent-cyan)] transition-colors">
-                <Icon size={24} className="text-[var(--text-secondary)] group-hover:text-[var(--accent-cyan)] transition-colors" />
+              <div className="w-12 h-12 bg-[var(--bg-primary)] border-2 border-[var(--border)] flex items-center justify-center group-hover:border-[var(--accent-yellow)] transition-colors">
+                <Icon size={24} className="text-[var(--text-secondary)] group-hover:text-[var(--accent-yellow)] transition-colors" />
               </div>
               <div>
                 <h3 className="text-lg font-bold text-[var(--text-primary)] mb-2 font-mono">

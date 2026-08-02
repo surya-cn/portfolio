@@ -47,14 +47,14 @@ export default function ContactForm({ onStatusChange }: ContactFormProps = {}) {
     }
   };
 
-  const inputClasses = "w-full bg-black/50 border border-[var(--border)] rounded px-4 py-3 font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-green)] transition-colors";
-  const labelClasses = "block font-mono text-xs text-[var(--text-secondary)] uppercase tracking-widest mb-2 flex items-center gap-2";
+  const inputClasses = "w-full bg-[var(--bg-primary)] border-2 border-[var(--border)] px-4 py-3 font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-yellow)] transition-colors";
+  const labelClasses = "block font-heading text-xs text-[var(--text-secondary)] uppercase tracking-widest mb-2 flex items-center gap-2";
 
   return (
     <>
       <MatrixRain active={status === "success"} />
       
-      <div className="relative z-10 glass-card p-8 rounded-xl w-full max-w-2xl mx-auto neon-border">
+      <div className="relative z-10 bg-[var(--bg-secondary)] p-8 border-4 border-[var(--border)] shadow-pixel w-full max-w-2xl mx-auto">
         <AnimatePresence mode="wait">
           {status === "success" ? (
             <motion.div 
@@ -71,7 +71,7 @@ export default function ContactForm({ onStatusChange }: ContactFormProps = {}) {
                   setStatus("idle");
                   onStatusChange?.("idle");
                 }}
-                className="px-6 py-2 border border-[var(--border)] hover:border-[var(--accent-cyan)] hover:text-[var(--accent-cyan)] transition-colors uppercase text-xs tracking-widest"
+                className="px-6 py-2 border-2 border-[var(--border)] hover:border-[var(--accent-yellow)] hover:text-[var(--accent-yellow)] transition-colors uppercase text-xs tracking-widest font-heading"
               >
                 Reset Connection
               </button>
@@ -88,13 +88,13 @@ export default function ContactForm({ onStatusChange }: ContactFormProps = {}) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className={labelClasses}>
-                    <span className="text-[var(--accent-cyan)]">{">"}</span> Name
+                    <span className="text-[var(--accent-yellow)]">{">"}</span> Name
                   </label>
                   <input required type="text" className={inputClasses} value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="guest_user" />
                 </div>
                 <div>
                   <label className={labelClasses}>
-                    <span className="text-[var(--accent-cyan)]">{">"}</span> Email
+                    <span className="text-[var(--accent-yellow)]">{">"}</span> Email
                   </label>
                   <input required type="email" className={inputClasses} value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="guest@network.local" />
                 </div>
@@ -102,14 +102,14 @@ export default function ContactForm({ onStatusChange }: ContactFormProps = {}) {
 
               <div>
                 <label className={labelClasses}>
-                  <span className="text-[var(--accent-cyan)]">{">"}</span> Subject
+                  <span className="text-[var(--accent-yellow)]">{">"}</span> Subject
                 </label>
                 <input required type="text" className={inputClasses} value={formData.subject} onChange={e => setFormData({...formData, subject: e.target.value})} placeholder="Specify intent..." />
               </div>
 
               <div>
                 <label className={labelClasses}>
-                  <span className="text-[var(--accent-cyan)]">{">"}</span> Message
+                  <span className="text-[var(--accent-yellow)]">{">"}</span> Message
                 </label>
                 <textarea required rows={5} className={`${inputClasses} resize-none`} value={formData.message} onChange={e => setFormData({...formData, message: e.target.value})} placeholder="Initialize payload..." />
               </div>
@@ -124,10 +124,10 @@ export default function ContactForm({ onStatusChange }: ContactFormProps = {}) {
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 disabled={status === "sending"}
-                className={`w-full py-4 font-mono font-bold uppercase tracking-widest border transition-all
+                className={`w-full py-4 font-heading font-bold uppercase tracking-widest border-4 transition-all
                   ${status === "sending" 
                     ? "bg-[var(--border)] text-[var(--text-secondary)] border-[var(--border)] cursor-wait" 
-                    : "bg-[var(--bg-secondary)] text-[var(--text-primary)] border-[var(--accent-cyan)] hover:bg-[var(--accent-cyan)] hover:text-black shadow-[0_0_15px_var(--border-glow)]"
+                    : "bg-[var(--accent-yellow)] text-[var(--text-primary)] dark:text-[#0a0612] border-[var(--accent-yellow)] hover:-translate-y-1 hover:shadow-pixel-yellow shadow-pixel"
                   }
                 `}
               >

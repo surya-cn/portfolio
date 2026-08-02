@@ -112,6 +112,12 @@ export const INTERESTS: Interest[] = [
     name: "Vibe Coder",
     description: "Half engineering, half intuition — I build fast, break things faster, and let the late-night flow state do the rest.",
     icon: "Sparkles"
+  },
+  {
+    id: "aquascaper",
+    name: "Aquascaper",
+    description: "Building tiny underwater worlds, one tank at a time. There's something about watching plants grow and fish settle in that just quiets everything else down.",
+    icon: "Waves"
   }
 ];
 

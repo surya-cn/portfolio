@@ -1,7 +1,8 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, useMotionValue, useSpring } from "framer-motion";
+import { motion, useMotionValue } from "framer-motion";
 
 export default function CustomCursor() {
   const [isMounted, setIsMounted] = useState(false);
@@ -11,11 +12,6 @@ export default function CustomCursor() {
   // Use motion values to completely bypass React state re-renders for mouse position
   const cursorX = useMotionValue(-100);
   const cursorY = useMotionValue(-100);
-
-  // Springs for smooth tracking (follower only, main cursor should be instantaneous)
-  const springConfig = { damping: 25, stiffness: 700, mass: 0.5 };
-  const smoothX = useSpring(cursorX, springConfig);
-  const smoothY = useSpring(cursorY, springConfig);
 
   useEffect(() => {
     setIsMounted(true);
@@ -64,51 +60,33 @@ export default function CustomCursor() {
 
   if (!isMounted) return null;
 
+  // Pixel Sword from public asset (hotspot at top-left tip)
+  const PixelSword = (
+    <img 
+      src="/cursor-sword.svg"
+      alt="cursor"
+      className={`w-8 h-8 transition-all duration-200 ${isPointer ? "scale-110 drop-shadow-[0_0_8px_var(--accent-yellow)]" : "scale-100"}`}
+      style={{ imageRendering: "pixelated", filter: "drop-shadow(2px 2px 0px rgba(0,0,0,1))" }}
+    />
+  );
+
   return (
     <>
       {/* Follower (Glowing Orb) */}
       <motion.div
-        className="fixed top-0 left-0 w-8 h-8 rounded-full border border-[var(--border-glow)] pointer-events-none z-[9998] mix-blend-screen shadow-[0_0_15px_var(--accent-cyan)]"
-        style={{
-          x: smoothX,
-          y: smoothY,
-          translateX: "-50%",
-          translateY: "-50%",
-        }}
-        animate={{
-          scale: isPointer ? 1.5 : 1,
-          opacity: isClicked ? 0.5 : 1,
-          borderColor: isPointer ? "var(--accent-green)" : "var(--border-glow)",
-          boxShadow: isPointer 
-            ? "0 0 25px var(--accent-green)" 
-            : "0 0 15px var(--accent-cyan)"
-        }}
-        transition={{ duration: 0.15 }}
-      />
-      
-      {/* Main Cursor (Cyberpunk Crosshair - Instant Latency) */}
-      <motion.div
-        className="fixed top-0 left-0 w-2 h-2 rounded-full bg-[var(--accent-cyan)] pointer-events-none z-[9999]"
+        className="fixed top-0 left-0 pointer-events-none z-[9999]"
         style={{
           x: cursorX,
           y: cursorY,
-          translateX: "-50%",
-          translateY: "-50%",
+          translateX: "0%", // Align tip (x=0) to cursor X
+          translateY: "0%", // Align tip (y=0) to cursor Y
         }}
         animate={{
-          scale: isClicked ? 0.5 : isPointer ? 0 : 1,
-          backgroundColor: isPointer ? "rgba(0, 0, 0, 0)" : "var(--accent-cyan)",
+          scale: isClicked ? 0.8 : isPointer ? 1.1 : 1,
         }}
         transition={{ duration: 0.1 }}
       >
-        {!isPointer && (
-          <>
-            <div className="absolute top-1/2 left-[-6px] w-1 h-[1px] bg-[var(--accent-cyan)] -translate-y-1/2" />
-            <div className="absolute top-1/2 right-[-6px] w-1 h-[1px] bg-[var(--accent-cyan)] -translate-y-1/2" />
-            <div className="absolute left-1/2 top-[-6px] w-[1px] h-1 bg-[var(--accent-cyan)] -translate-x-1/2" />
-            <div className="absolute left-1/2 bottom-[-6px] w-[1px] h-1 bg-[var(--accent-cyan)] -translate-x-1/2" />
-          </>
-        )}
+        {PixelSword}
       </motion.div>
     </>
   );

@@ -15,14 +15,14 @@ export default function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <div className="w-10 h-10 rounded-full border border-[var(--border)] bg-[var(--bg-card)] backdrop-blur-md" />
+      <div className="w-10 h-10 border-2 border-[var(--border)] bg-[var(--bg-secondary)] shadow-pixel" />
     );
   }
 
   return (
     <button
       onClick={toggleTheme}
-      className="relative flex items-center justify-center w-10 h-10 rounded-full border border-[var(--border)] bg-[var(--bg-card)] backdrop-blur-md overflow-hidden hover:border-[var(--accent-cyan)] transition-colors"
+      className="relative flex items-center justify-center w-10 h-10 border-2 border-[var(--border)] bg-[var(--bg-secondary)] overflow-hidden shadow-pixel hover:border-[var(--accent-yellow)] hover:-translate-y-1 hover:shadow-pixel-hover transition-all"
       aria-label="Toggle Theme"
     >
       <motion.div

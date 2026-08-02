@@ -1,11 +1,74 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "framer-motion";
+import { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
+
+const HINTS = [
+  "Try 'help' for all commands",
+  "'clear' wipes the screen",
+  "'history' shows past commands",
+  "'theme' toggles dark/light mode",
+  "'whoami' gives a quick bio",
+  "'ls' lists hidden files",
+  "'cat about.txt' tells my story",
+  "Try typing 'vim'... good luck",
+  "'skills' loads my skillset",
+  "'projects' lists my work",
+  "'resume' downloads my CV",
+  "'social' links my profiles",
+  "'contact' opens a secure channel",
+  "'neofetch' shows system specs",
+  "'sudo' won't get you far",
+  "'cowsay' makes a cow talk",
+  "'ping' simulates real latency",
+  "'hack' triggers something dramatic",
+  "A secret code hides somewhere...",
+  "'break' cracks the screen",
+  "'meme' rains stamps everywhere",
+  "A button submits commands",
+  "B button deletes your input",
+  "Start reboots the terminal",
+  "D-pad cycles command history",
+  "The speaker icon mutes music",
+  "Hover 'aquascaping' on About",
+  "Feed the fish once they appear",
+  "Click my photo fast a few times",
+  "Watch the background closely",
+  "There's a game hiding somewhere",
+  "This nav dock likes to hide"
+];
 
 export default function FloatingBadge() {
   const [isExpanding, setIsExpanding] = useState(false);
+  const [hintIndex, setHintIndex] = useState(0);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const startAutoAdvance = () => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => {
+      setHintIndex((prev) => (prev + 1) % HINTS.length);
+    }, 3000);
+  };
+
+  useEffect(() => {
+    startAutoAdvance();
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
+
+  const handleNext = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setHintIndex((prev) => (prev + 1) % HINTS.length);
+    startAutoAdvance();
+  };
+
+  const handlePrev = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setHintIndex((prev) => (prev - 1 + HINTS.length) % HINTS.length);
+    startAutoAdvance();
+  };
 
   const handleOpenTerminal = () => {
     if (isExpanding) return;
@@ -27,47 +90,87 @@ export default function FloatingBadge() {
   };
 
   return (
-    <motion.div
-      initial={{ scale: 0, opacity: 0 }}
-      animate={
-        isExpanding 
-          ? { 
-              scale: [1, 10, 10, 12], 
-              x: [0, "-45vw", "-45vw", "-45vw"], 
-              y: [0, "-40vh", "-40vh", "-40vh"],
-              opacity: [1, 1, 1, 0],
-              transition: { 
-                duration: 2.5, 
-                times: [0, 0.2, 0.8, 1], // Expand, Hold, Hold, Dissolve
-                ease: "easeInOut"
-              } 
-            } 
-          : { scale: 1, x: 0, y: 0, opacity: 1, transition: { delay: 1.5, type: "spring", stiffness: 100 } }
-      }
-      className={`fixed bottom-6 right-6 z-50 cursor-pointer group ${isExpanding ? "pointer-events-none" : ""}`}
-      onClick={handleOpenTerminal}
-      aria-label="Open OS Terminal"
-      role="button"
-    >
+    <>
       <motion.div
-        animate={{ rotate: 360 }}
-        transition={{ repeat: Infinity, duration: 20, ease: "linear" }}
-        className="relative w-16 h-16 md:w-20 md:h-20 rounded-full border border-[var(--border)] overflow-hidden shadow-[0_0_20px_rgba(0,0,0,0.5)] group-hover:shadow-[0_0_30px_var(--accent-cyan)] transition-shadow duration-300"
+        initial={{ scale: 0, opacity: 0 }}
+        animate={
+          isExpanding 
+            ? { 
+                scale: [1, 10, 10, 12], 
+                x: [0, "-45vw", "-45vw", "-45vw"], 
+                y: [0, "-40vh", "-40vh", "-40vh"],
+                opacity: [1, 1, 1, 0],
+                transition: { 
+                  duration: 2.5, 
+                  times: [0, 0.2, 0.8, 1], // Expand, Hold, Hold, Dissolve
+                  ease: "easeInOut"
+                } 
+              } 
+            : { scale: 1, x: 0, y: 0, opacity: 1, transition: { delay: 1.5, type: "spring", stiffness: 100 } }
+        }
+        className={`fixed bottom-6 right-6 z-[60] cursor-pointer group ${isExpanding ? "pointer-events-none" : ""}`}
+        onClick={handleOpenTerminal}
+        aria-label="Open OS Terminal"
+        role="button"
       >
-        <Image 
-          src="/assets/logo.png" 
-          alt="The Lazy Genius XD Logo" 
-          fill 
-          priority
-          className="object-cover opacity-80 group-hover:opacity-100 transition-opacity" 
-        />
-        <div className="absolute inset-0 bg-gradient-to-tr from-transparent to-[var(--accent-cyan)] opacity-10 group-hover:opacity-30 mix-blend-overlay transition-opacity" />
+        <motion.div
+          animate={{ rotate: 360 }}
+          transition={{ repeat: Infinity, duration: 20, ease: "linear" }}
+          className="relative w-16 h-16 md:w-20 md:h-20 overflow-hidden group-hover:-translate-y-1 transition-transform"
+        >
+          <Image 
+            src="/assets/logo.png" 
+            alt="The Lazy Genius XD Logo" 
+            fill 
+            priority
+            className="object-cover opacity-80 group-hover:opacity-100 transition-opacity" 
+          />
+        </motion.div>
       </motion.div>
       
-      {/* Tooltip */}
-      <div className="absolute -top-10 left-1/2 -translate-x-1/2 px-3 py-1.5 bg-black/80 backdrop-blur-md text-[var(--accent-cyan)] font-mono text-[10px] uppercase tracking-widest rounded border border-[var(--accent-cyan)] opacity-0 group-hover:opacity-100 transition-opacity shadow-[0_0_10px_var(--border-glow)] whitespace-nowrap pointer-events-none">
-        Boot Terminal
-      </div>
-    </motion.div>
+      {/* Hint Box Tooltip */}
+      <AnimatePresence>
+        {!isExpanding && (
+          <motion.div 
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 20 }}
+            transition={{ duration: 0.3 }}
+            className="absolute top-6 right-6 bg-[var(--bg-secondary)] border-4 border-[var(--border)] shadow-pixel p-3 flex flex-col gap-2 cursor-default z-[55] w-max max-w-[90vw] md:max-w-none"
+          >
+            {/* Header */}
+            <div className="w-full border-b-2 border-dotted border-[var(--border)] pb-2 text-center">
+              <span className="font-mono font-bold text-[10px] md:text-xs uppercase tracking-widest" style={{ color: "var(--accent-yellow)", textShadow: "1px 1px 0px var(--accent-purple)" }}>
+                LGXD TERMINAL [CTRL+K]
+              </span>
+            </div>
+
+            {/* Hint Carousel */}
+            <div className="flex items-center justify-between w-full">
+              <button 
+                onClick={handlePrev} 
+                className="text-[var(--text-secondary)] hover:text-[var(--accent-yellow)] transition-colors font-mono font-bold px-2 py-1 active:scale-90"
+                aria-label="Previous hint"
+              >
+                &lt;
+              </button>
+              <div className="flex flex-col sm:flex-row items-center gap-1.5 justify-center text-center">
+                <span className="font-mono font-bold text-xs uppercase tracking-widest" style={{ color: "var(--accent-yellow)", textShadow: "1px 1px 0px var(--accent-purple)" }}>TIP:</span>
+                <span className="font-sans text-xs text-[var(--text-primary)] font-medium">
+                  {HINTS[hintIndex]}
+                </span>
+              </div>
+              <button 
+                onClick={handleNext} 
+                className="text-[var(--text-secondary)] hover:text-[var(--accent-yellow)] transition-colors font-mono font-bold px-2 py-1 active:scale-90"
+                aria-label="Next hint"
+              >
+                &gt;
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

@@ -2,36 +2,36 @@
 @tailwind components;
 @tailwind utilities;
 
+* {
+  cursor: none !important;
+}
+
 :root {
-  /* Dark mode (default) */
-  --bg-primary: #050508;
-  --bg-secondary: #0a0a12;
+  /* Retro Dark Mode */
+  --bg-primary: #0a0612;
+  --bg-secondary: rgba(255, 255, 255, 0.04);
   --bg-card: rgba(255, 255, 255, 0.04);
-  --text-primary: #e8e8f0;
-  --text-secondary: #888899;
+  --text-primary: #fdfbd4;
+  --text-secondary: #a59bb5;
   --accent-cyan: #00ffcc;
-  --accent-purple: #8b5cf6;
-  --accent-green: #00ff88;
-  --accent-red: #ff3366;
-  --accent-amber: #ffaa00;
-  --border: rgba(255, 255, 255, 0.08);
-  --border-glow: rgba(0, 255, 204, 0.3);
+  --accent-purple: #7209b7;
+  --accent-yellow: #ffd60a;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-glow: rgba(114, 9, 183, 0.4);
 }
 
 .light {
-  /* High Contrast Light Mode */
-  --bg-primary: #f8f9fa;
-  --bg-secondary: #ffffff;
+  /* Game Boy / Light Retro Mode */
+  --bg-primary: #f2eecb;
+  --bg-secondary: #e3deba;
   --bg-card: rgba(0, 0, 0, 0.05);
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
+  --text-primary: #2c2836;
+  --text-secondary: #787282;
   --accent-cyan: #008f7a;
-  --accent-purple: #6d28d9;
-  --accent-green: #059669;
-  --accent-red: #e11d48;
-  --accent-amber: #d97706;
-  --border: rgba(0, 0, 0, 0.1);
-  --border-glow: rgba(0, 143, 122, 0.3);
+  --accent-purple: #594a73;
+  --accent-yellow: #c9a04a;
+  --border: rgba(0, 0, 0, 0.15);
+  --border-glow: rgba(0, 0, 0, 0); /* No glow in light mode */
 }
 
 @layer base {
@@ -148,7 +148,6 @@
 
 .glitch-active {
   position: relative;
-  display: inline-block;
 }
 
 .glitch-active::before {

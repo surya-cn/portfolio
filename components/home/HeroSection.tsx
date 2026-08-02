@@ -1,14 +1,11 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { useState, useEffect } from "react";
 import ScrambleText from "@/components/ui/ScrambleText";
 import AnimatedText from "@/components/ui/AnimatedText";
-
-// Dynamically import Three.js components with no SSR for performance
-const Hero3D = dynamic(() => import("./Hero3D"), { ssr: false });
+import MarqueeScroll from "@/components/ui/MarqueeScroll";
 
 function StatCard({ stat, i }: { stat: { value: string; label: string; color: string; }, i: number }) {
   const [isGlitching, setIsGlitching] = useState(false);
@@ -35,8 +32,8 @@ function StatCard({ stat, i }: { stat: { value: string; label: string; color: st
       viewport={{ once: true, margin: "-50px" }}
       transition={{ delay: i * 0.15, duration: 0.6, type: "spring" }}
       whileHover={{ scale: 1.05, borderColor: stat.color }}
-      className="glass-card px-6 py-4 rounded-xl w-full text-right border-r-4 shadow-[0_0_15px_rgba(0,0,0,0.3)] transition-colors"
-      style={{ borderRightColor: stat.color }}
+      className="bg-[var(--bg-secondary)] px-6 py-4 w-full text-right border-4 shadow-pixel transition-colors"
+      style={{ borderColor: stat.color }}
     >
       <div 
         className={`text-3xl font-bold font-heading ${isGlitching ? 'glitch-active' : ''}`} 
@@ -78,12 +75,9 @@ export default function HeroSection() {
 
   return (
     <>
-    <section className="relative w-full min-h-screen lg:h-screen flex flex-col items-center justify-center overflow-hidden">
-      {/* 3D Background */}
-      <Hero3D />
-
+    <section className="relative w-full min-h-screen flex flex-col justify-center overflow-hidden pt-32 pb-20 lg:pt-24 lg:pb-0">
       {/* Content Container */}
-      <div className="relative z-10 w-full max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+      <div className="relative z-10 w-full max-w-7xl mx-auto px-6 flex flex-col justify-center">
         {/* Left Side: Typography */}
         <div className="flex flex-col items-start gap-4">
           <div className="flex items-center gap-4 mb-2">
@@ -92,7 +86,7 @@ export default function HeroSection() {
             </span>
           </div>
 
-          <h1 className="text-5xl md:text-7xl font-bold font-heading text-gradient leading-tight">
+          <h1 className="text-5xl md:text-7xl font-bold font-heading text-[var(--accent-yellow)] drop-shadow-[4px_4px_0_var(--accent-purple)] leading-tight">
             SURYA CN
           </h1>
           
@@ -101,53 +95,51 @@ export default function HeroSection() {
             <AnimatedText texts={roles} className="font-semibold" />
           </div>
 
-          <div className="mt-6 text-[var(--text-secondary)] max-w-lg font-mono text-sm leading-relaxed p-6 rounded-xl glass-card border border-[var(--border)] border-l-4 border-l-[var(--border-glow)] shadow-[0_0_30px_rgba(0,0,0,0.5)] bg-black/40 backdrop-blur-md relative z-10">
-            <ScrambleText 
-              text={`Highly analytical Senior QA Engineer with ${calculateExperience()} years of specialized experience driving functionality, PlayStation compliance, and technical security testing across PC, console, and mobile (iOS/Android) ecosystems. Proven track record managing major AAA platform releases, executing kernel-level anti-cheat security audits, and utilizing network proxies to validate critical AdTech pipelines and global data privacy compliance.`}
-              delay={1}
-            />
+          <div className="mt-6 flex flex-col lg:flex-row gap-6 lg:gap-32 lg:items-end w-full relative z-10">
+            <div className="text-[var(--text-primary)] w-full max-w-3xl font-mono p-6 bg-[var(--bg-secondary)] border-4 border-[var(--border)] shadow-pixel">
+              <ScrambleText 
+                text={`Highly analytical Senior QA Engineer with ${calculateExperience()} years of specialized experience driving functionality, PlayStation compliance, and technical security testing across PC, console, and mobile (iOS/Android) ecosystems. Proven track record managing major AAA platform releases, executing kernel-level anti-cheat security audits, and utilizing network proxies to validate critical AdTech pipelines and global data privacy compliance. Off the clock, I channel my meticulous nature into aquascaping and fishkeeping.`}
+                delay={1}
+              />
+            </div>
+            
+            {/* Scroll Indicator */}
+            <motion.div 
+              className="hidden lg:block pb-24"
+              initial={{ opacity: 0, x: -10 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ delay: 2, duration: 1 }}
+            >
+              <MarqueeScroll />
+            </motion.div>
           </div>
 
-          <div className="mt-8 flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-            <Link href="/products" passHref className="w-full sm:w-auto">
-              <motion.button 
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="w-full sm:w-auto px-6 py-3 bg-[var(--bg-card)] border border-[var(--accent-cyan)] text-[var(--accent-cyan)] font-mono font-bold uppercase hover:bg-[var(--accent-cyan)] hover:text-black transition-all shadow-[0_0_15px_var(--border-glow)]"
-              >
-                View My Work
-              </motion.button>
-            </Link>
-            <Link href="/contact" passHref className="w-full sm:w-auto">
-              <motion.button 
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="w-full sm:w-auto px-6 py-3 bg-transparent border border-[var(--border)] text-[var(--text-primary)] font-mono font-bold uppercase hover:border-[var(--accent-purple)] hover:text-[var(--accent-purple)] transition-all"
-              >
-                Contact Me
-              </motion.button>
-            </Link>
+          <div className="mt-8 flex flex-col sm:flex-row gap-8 w-full max-w-3xl justify-between items-center sm:items-start">
+            <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
+              <Link href="/products" passHref className="w-full sm:w-auto">
+                <motion.button 
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="w-full sm:w-auto px-6 py-3 bg-[var(--accent-yellow)] border-4 border-[var(--accent-yellow)] text-[var(--text-primary)] dark:text-[#0a0612] font-heading font-bold uppercase hover:-translate-y-1 hover:shadow-pixel-yellow transition-all shadow-pixel"
+                >
+                  View My Work
+                </motion.button>
+              </Link>
+              <Link href="/contact" passHref className="w-full sm:w-auto">
+                <motion.button 
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  className="w-full sm:w-auto px-6 py-3 bg-transparent border border-[var(--border)] text-[var(--text-primary)] font-mono font-bold uppercase hover:border-[var(--accent-purple)] hover:text-[var(--accent-purple)] transition-all"
+                >
+                  Contact Me
+                </motion.button>
+              </Link>
+            </div>
           </div>
         </div>
 
       </div>
 
-      {/* Scroll Indicator */}
-      <motion.div 
-        className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 2, duration: 1 }}
-      >
-        <span className="text-xs font-mono text-[var(--text-secondary)] uppercase tracking-widest">
-          Scroll to explore
-        </span>
-        <motion.div 
-          animate={{ y: [0, 10, 0] }}
-          transition={{ repeat: Infinity, duration: 2, ease: "easeInOut" }}
-          className="w-[1px] h-12 bg-gradient-to-b from-[var(--accent-cyan)] to-transparent"
-        />
-      </motion.div>
     </section>
 
     {/* Dedicated Stats Section */}

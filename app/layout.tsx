@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Space_Grotesk, JetBrains_Mono } from "next/font/google";
+import { Press_Start_2P, VT323 } from "next/font/google";
 import "./globals.css";
 import LenisProvider from "@/components/layout/LenisProvider";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
@@ -8,15 +8,20 @@ import CommandPalette from "@/components/ui/CommandPalette";
 import NoiseTexture from "@/components/effects/NoiseTexture";
 import Navbar from "@/components/layout/Navbar";
 import FloatingBadge from "@/components/ui/FloatingBadge";
+import GlobalBackground from "@/components/layout/GlobalBackground";
+import AquariumOverlay from "@/components/ui/AquariumOverlay";
+import MemeStamps from "@/components/ui/MemeStamps";
 
-const spaceGrotesk = Space_Grotesk({ 
+const pressStart = Press_Start_2P({ 
+  weight: "400",
   subsets: ["latin"],
-  variable: "--font-space-grotesk",
+  variable: "--font-press-start",
 });
 
-const jetBrainsMono = JetBrains_Mono({
+const vt323 = VT323({
+  weight: "400",
   subsets: ["latin"],
-  variable: "--font-jetbrains-mono",
+  variable: "--font-vt323",
 });
 
 export const viewport: Viewport = {
@@ -91,7 +96,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className="dark">
       <body
-        className={`${spaceGrotesk.variable} ${jetBrainsMono.variable} bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans antialiased overflow-x-hidden selection:bg-[var(--accent-cyan)] selection:text-black`}
+        className={`${pressStart.variable} ${vt323.variable} bg-[var(--bg-primary)] text-[var(--text-primary)] font-mono text-xl leading-loose antialiased overflow-x-hidden selection:bg-[var(--accent-yellow)] selection:text-black`}
       >
         <script
           type="application/ld+json"
@@ -99,12 +104,15 @@ export default function RootLayout({
         />
         <ThemeProvider>
           <LenisProvider>
+            <GlobalBackground />
             <NoiseTexture />
             <CustomCursor />
             <CommandPalette />
             
             <Navbar />
             <FloatingBadge />
+            <AquariumOverlay />
+            <MemeStamps />
             
             {children}
           </LenisProvider>

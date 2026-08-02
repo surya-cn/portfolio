@@ -46,22 +46,21 @@ export default function ContactInfo() {
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.2 + i * 0.1, duration: 0.5 }}
             whileHover={{ scale: 1.02, x: -5 }}
-            className="glass-card p-4 rounded-xl flex items-center gap-4 group cursor-pointer transition-colors relative overflow-hidden"
+            className="bg-[var(--bg-secondary)] p-4 border-4 border-[var(--border)] shadow-pixel flex items-center gap-4 group cursor-pointer transition-all relative overflow-hidden hover:-translate-y-1"
+            style={{ '--hover-color': card.color } as React.CSSProperties}
             onClick={() => {
               if (card.link) window.open(card.link, "_blank");
               else handleCopy(card.value);
             }}
           >
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[var(--bg-secondary)] opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
-            
-            <div className="w-12 h-12 rounded bg-[var(--bg-secondary)] border border-[var(--border)] flex items-center justify-center group-hover:border-current transition-colors" style={{ color: card.color }}>
+            <div className="w-12 h-12 bg-[var(--bg-primary)] border-2 border-[var(--border)] flex items-center justify-center group-hover:border-current transition-colors" style={{ color: card.color }}>
               <Icon size={20} />
             </div>
             
             <div className="flex-1">
               <div className="text-[10px] font-mono text-[var(--text-secondary)] uppercase tracking-wider mb-1 flex items-center gap-2">
                 {card.label}
-                {card.pulse && <span className="w-2 h-2 rounded-full animate-pulse shadow-[0_0_10px_currentColor]" style={{ backgroundColor: card.color }} />}
+                {card.pulse && <span className="w-2 h-2 animate-pulse border border-[var(--bg-primary)]" style={{ backgroundColor: card.color }} />}
               </div>
               <div className="font-mono text-sm text-[var(--text-primary)] group-hover:text-current transition-colors relative" style={{ color: card.color }}>
                 {card.value}

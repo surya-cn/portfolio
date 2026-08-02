@@ -18,16 +18,16 @@ export default function SkillsSection() {
           transition={{ duration: 0.6 }}
           className="flex flex-col items-center text-center gap-2"
         >
-          <div className="text-[var(--accent-cyan)] font-mono text-sm uppercase tracking-widest">
+          <div className="text-[var(--accent-yellow)] font-mono text-sm uppercase tracking-widest">
             <ScrambleText text="// TECHNICAL_ARSENAL.exe" />
           </div>
           <h2 className="text-4xl md:text-5xl font-heading font-bold text-[var(--text-primary)]">
             Core Competencies
           </h2>
-          <div className="w-24 h-1 bg-gradient-to-r from-[var(--accent-cyan)] to-transparent mt-4" />
+          <div className="w-24 h-2 bg-[var(--accent-yellow)] mt-4" />
         </motion.div>
 
-        <div className="w-full mt-12 rounded-xl overflow-hidden glass-card relative">
+        <div className="w-full mt-12 overflow-hidden bg-[var(--bg-primary)] border-4 border-[var(--border)] shadow-pixel relative">
           {/* Subtle noise/grid overlay on the container itself */}
           <div className="absolute inset-0 bg-[url('/assets/grid.svg')] opacity-[0.03] pointer-events-none" />
           

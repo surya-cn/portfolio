@@ -1,12 +1,41 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Terminal, Mail, User } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+
+const PixelArrowRight = () => (
+  <svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor" style={{ shapeRendering: "crispEdges" }}>
+    <path d="M 6,2 v 12 h 2 v -2 h 2 v -2 h 2 v -2 h 2 v -2 h -2 v -2 h -2 v -2 h -2 v -2 z" />
+  </svg>
+);
 
 export default function Navbar() {
   const pathname = usePathname();
+  const [isExpanded, setIsExpanded] = useState(true);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const startAutoCollapse = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      setIsExpanded(false);
+    }, 10000);
+  };
+
+  const expandDock = () => {
+    setIsExpanded(true);
+    startAutoCollapse();
+  };
+
+  useEffect(() => {
+    startAutoCollapse();
+    
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
   const links = [
     { href: "/", icon: Home, label: "Home" },
@@ -16,44 +45,75 @@ export default function Navbar() {
   ];
 
   return (
-    <motion.nav
-      initial={{ y: 50, opacity: 0, x: "-50%" }}
-      animate={{ y: 0, opacity: 1, x: "-50%" }}
-      transition={{ duration: 0.8, type: "spring", stiffness: 100 }}
-      className="fixed bottom-6 left-1/2 z-50 flex items-center gap-2 p-2 rounded-2xl glass-card border border-[var(--border)] shadow-[0_0_30px_rgba(0,0,0,0.5)]"
-      aria-label="Main Navigation"
-    >
-      {links.map((link) => {
-        const isActive = pathname === link.href;
-        const Icon = link.icon;
+    <AnimatePresence>
+      {!isExpanded && (
+        <motion.button
+          key="nav-arrow"
+          layoutId="nav-container"
+          onClick={expandDock}
+          className="fixed bottom-8 left-0 z-50 bg-[var(--bg-primary)] border-y-4 border-r-4 border-[var(--border)] p-3 shadow-pixel text-[var(--accent-yellow)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
+          aria-label="Expand Navigation"
+        >
+          {/* Idle nudge animation */}
+          <motion.div
+            animate={{ x: [0, 4, 0] }}
+            transition={{ repeat: Infinity, duration: 1.5, ease: "easeInOut", repeatDelay: 2 }}
+          >
+            <PixelArrowRight />
+          </motion.div>
+        </motion.button>
+      )}
 
-        return (
-          <Link key={link.href} href={link.href} passHref aria-label={`Navigate to ${link.label}`}>
-            <motion.div
-              whileHover={{ scale: 1.2, y: -2 }}
-              whileTap={{ scale: 0.9 }}
-              className={`relative flex items-center justify-center w-12 h-12 rounded-xl transition-colors group cursor-pointer ${
-                isActive ? "bg-[var(--bg-secondary)]" : "hover:bg-[var(--bg-secondary)]"
-              }`}
-            >
-              <Icon
-                size={20}
-                className={isActive ? "text-[var(--accent-cyan)]" : "text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]"}
-              />
-              
-              {/* Tooltip */}
-              <div className="absolute -top-10 left-1/2 -translate-x-1/2 px-2 py-1 bg-black text-[var(--accent-cyan)] font-mono text-[10px] uppercase tracking-widest rounded border border-[var(--accent-cyan)] opacity-0 group-hover:opacity-100 transition-opacity shadow-[0_0_10px_var(--border-glow)] whitespace-nowrap pointer-events-none" aria-hidden="true">
-                {link.label}
-              </div>
-              
-              {/* Active Indicator Glow */}
-              {isActive && (
-                <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-4 h-1 bg-[var(--accent-cyan)] rounded-full blur-[2px]" aria-hidden="true" />
-              )}
-            </motion.div>
-          </Link>
-        );
-      })}
-    </motion.nav>
+      {isExpanded && (
+        <div className="fixed bottom-6 left-0 right-0 z-50 flex justify-center pointer-events-none">
+          <motion.nav
+            key="nav-dock"
+            layoutId="nav-container"
+            className="flex items-center gap-2 p-2 bg-[var(--bg-primary)] border-4 border-[var(--border)] shadow-pixel pointer-events-auto"
+            aria-label="Main Navigation"
+          >
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex items-center gap-2"
+          >
+            {links.map((link) => {
+              const isActive = pathname === link.href;
+              const Icon = link.icon;
+
+              return (
+                <Link key={link.href} href={link.href} passHref aria-label={`Navigate to ${link.label}`}>
+                  <motion.div
+                    whileHover={{ scale: 1.1, y: -4 }}
+                    whileTap={{ scale: 0.9 }}
+                    className={`relative flex items-center justify-center w-12 h-12 transition-colors group cursor-pointer ${
+                      isActive ? "bg-[var(--bg-secondary)]" : "hover:bg-[var(--bg-secondary)]"
+                    }`}
+                  >
+                    <Icon
+                      size={20}
+                      className={isActive ? "text-[var(--accent-yellow)]" : "text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]"}
+                    />
+                    
+                    {/* Tooltip */}
+                    <div className="absolute -top-12 left-1/2 -translate-x-1/2 px-2 py-1 bg-[var(--bg-primary)] text-[var(--accent-yellow)] font-heading text-[10px] uppercase tracking-widest border-2 border-[var(--accent-yellow)] opacity-0 group-hover:opacity-100 transition-opacity shadow-pixel whitespace-nowrap pointer-events-none" aria-hidden="true">
+                      {link.label}
+                    </div>
+                    
+                    {/* Active Indicator Glow */}
+                    {isActive && (
+                      <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-8 h-1 bg-[var(--accent-yellow)]" aria-hidden="true" />
+                    )}
+                  </motion.div>
+                </Link>
+              );
+            })}
+          </motion.div>
+          </motion.nav>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }

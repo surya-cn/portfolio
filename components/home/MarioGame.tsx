@@ -366,7 +366,7 @@ export default function MarioGame() {
           </h2>
         </div>
 
-        <div className="relative w-full overflow-hidden rounded-xl neon-border bg-black shadow-[0_0_30px_rgba(0,255,204,0.1)]">
+        <div className="relative w-full overflow-hidden bg-[var(--bg-primary)] border-4 border-[var(--border)] shadow-pixel">
           
           {/* Konami Hint Toast */}
           <AnimatePresence>
@@ -388,7 +388,7 @@ export default function MarioGame() {
                 exit={{ opacity: 0 }}
                 className="absolute inset-0 z-50 bg-red-900/90 backdrop-blur-sm flex flex-col items-center justify-center border-4 border-red-500"
               >
-                <div className="w-24 h-24 mb-6 rounded-full bg-black flex items-center justify-center border-2 border-red-500 animate-pulse">
+                <div className="w-24 h-24 mb-6 bg-black flex items-center justify-center border-4 border-red-500 shadow-pixel animate-pulse">
                   <span className="text-red-500 font-bold text-4xl">!</span>
                 </div>
                 <h3 className="text-white font-heading text-3xl font-bold mb-2 uppercase tracking-widest glitch-active" data-text="ANTI-CHEAT VIOLATION">ANTI-CHEAT VIOLATION</h3>
@@ -409,12 +409,12 @@ export default function MarioGame() {
                 exit={{ opacity: 0, scale: 0.9 }}
                 className="absolute inset-0 z-50 flex items-center justify-center bg-black/90 p-6 text-center backdrop-blur-md"
               >
-                <div className="relative max-w-lg w-full bg-zinc-950/90 backdrop-blur-xl border border-emerald-500/40 rounded-xl p-8 text-center shadow-[0_0_40px_rgba(16,185,129,0.15)] overflow-hidden">
+                <div className="relative max-w-lg w-full bg-[var(--bg-secondary)] border-4 border-[var(--border)] p-8 text-center shadow-pixel overflow-hidden">
                   <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent" />
                   
                   <button 
                     onClick={() => setEasterEggStage('idle')}
-                    className="absolute top-4 right-4 text-zinc-500 hover:text-red-400 font-mono transition-colors text-sm p-1.5 rounded-md hover:bg-white/5"
+                    className="absolute top-4 right-4 text-[var(--text-secondary)] hover:text-red-400 font-mono transition-colors text-sm p-1.5 border-2 border-transparent hover:border-red-400 shadow-none hover:shadow-pixel"
                   >
                     X
                   </button>
@@ -427,7 +427,7 @@ export default function MarioGame() {
                     You&apos;ve Discovered an Easter Egg!
                   </h3>
                   
-                  <p className="text-sm text-zinc-400 leading-relaxed font-sans bg-zinc-900/50 border border-zinc-800/60 rounded-lg p-4 mb-6">
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed font-sans bg-[var(--bg-primary)] border-4 border-[var(--border)] p-4 mb-6 shadow-[4px_4px_0_0_rgba(0,0,0,0.5)]">
                     Check out my new project <span className="text-cyan-400 font-semibold font-mono">&quot;ReflexNet&quot;</span> — An AI aim trainer that analyzes your gameplay and suggests in-game sensitivity.
                   </p>
 
@@ -435,7 +435,7 @@ export default function MarioGame() {
                     href="https://reflexnet.thelazygeniusxd.com/" 
                     target="_blank" 
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center w-full py-3.5 px-6 font-mono font-bold text-sm text-black bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 rounded-lg shadow-[0_4px_20px_rgba(52,211,153,0.3)] hover:shadow-[0_4px_25px_rgba(52,211,153,0.5)] transition-all duration-300 transform hover:-translate-y-0.5 group"
+                    className="inline-flex items-center justify-center w-full py-3.5 px-6 font-mono font-bold text-sm text-[var(--bg-primary)] dark:text-[#0a0612] bg-[var(--accent-yellow)] border-4 border-[var(--border)] shadow-pixel transition-all duration-300 transform hover:-translate-y-1 hover:shadow-pixel-hover group"
                   >
                     TAKE ME THERE
                     <span className="ml-2 transform group-hover:translate-x-1 transition-transform duration-200">→</span>

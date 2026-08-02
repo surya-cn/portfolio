@@ -3,12 +3,12 @@
 import { motion } from "framer-motion";
 import ScrambleText from "@/components/ui/ScrambleText";
 import ProductGrid from "@/components/products/ProductGrid";
-import CanvasBackground from "@/components/ui/CanvasBackground";
+
 
 export default function ProductsPage() {
   return (
     <main className="relative min-h-screen pt-32 pb-24">
-      <CanvasBackground />
+
       {/* Header */}
       <div className="w-full max-w-7xl mx-auto px-6">
         <motion.div

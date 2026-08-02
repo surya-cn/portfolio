@@ -61,7 +61,7 @@ export default function ProductCard({ product, index }: ProductCardProps) {
         boxShadow: { duration: 0.1 },
         borderColor: { duration: 0.1 }
       }}
-      className={`glass-card p-6 rounded-xl flex flex-col justify-between h-full group relative overflow-hidden transition-transform duration-300 hover:-translate-y-2
+      className={`bg-[var(--bg-secondary)] p-6 flex flex-col justify-between h-full group relative overflow-hidden transition-all duration-300 hover:-translate-y-2 border-4 border-[var(--border)] shadow-pixel
         ${product.colSpan === 2 ? "md:col-span-2" : ""}
         ${product.colSpan === 3 ? "md:col-span-3" : ""}
       `}
@@ -69,7 +69,7 @@ export default function ProductCard({ product, index }: ProductCardProps) {
         boxShadow: `0 0 0 rgba(0,0,0,0)`, // initial
       }}
       whileHover={{
-        boxShadow: `0 0 20px ${glowColor}40`,
+        boxShadow: `6px 6px 0px 0px ${glowColor}`,
         borderColor: glowColor
       }}
     >
@@ -80,7 +80,7 @@ export default function ProductCard({ product, index }: ProductCardProps) {
       <div className="relative z-10 flex flex-col md:flex-row gap-6 md:gap-8 h-full items-start md:items-center">
         <div className="flex flex-col justify-start md:w-[250px] shrink-0">
           <div className="flex items-center gap-3 mb-4">
-            <div className="w-10 h-10 rounded bg-[var(--bg-secondary)] flex items-center justify-center border border-[var(--border)] shrink-0" style={{ borderColor: glowColor }}>
+            <div className="w-10 h-10 bg-[var(--bg-primary)] flex items-center justify-center border-2 border-[var(--border)] shrink-0" style={{ borderColor: glowColor }}>
               <Icon size={20} color={glowColor} />
             </div>
             <div>
@@ -93,8 +93,8 @@ export default function ProductCard({ product, index }: ProductCardProps) {
               <p className="text-sm font-mono text-[var(--text-secondary)]">{product.type}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--bg-secondary)] w-max">
-            <div className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: glowColor }} />
+          <div className="flex items-center gap-2 px-3 py-1 border-2 border-[var(--border)] bg-[var(--bg-primary)] w-max">
+            <div className="w-2 h-2 animate-pulse" style={{ backgroundColor: glowColor }} />
             <span className="text-[10px] font-mono text-[var(--text-secondary)] uppercase">{product.status}</span>
           </div>
         </div>
@@ -106,7 +106,7 @@ export default function ProductCard({ product, index }: ProductCardProps) {
 
           <div className="flex flex-wrap gap-2 mt-auto">
             {product.tags.map((tag, i) => (
-              <span key={i} className="px-2 py-1 text-[10px] font-mono text-[var(--text-secondary)] border border-[var(--border)] rounded hover:border-[var(--accent-cyan)] hover:text-[var(--accent-cyan)] transition-colors">
+              <span key={i} className="px-2 py-1 text-[10px] font-mono text-[var(--text-secondary)] border-2 border-[var(--border)] hover:border-[var(--accent-yellow)] hover:text-[var(--accent-yellow)] transition-colors">
                 {tag}
               </span>
             ))}

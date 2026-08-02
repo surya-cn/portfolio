@@ -8,12 +8,37 @@ import Image from "next/image";
 import { useTheme } from "@/components/layout/ThemeProvider";
 import profileImg from "@/public/profile.jpg";
 import profileLightImg from "@/public/profile_light.jpg";
+import BreakOverlay from "@/components/ui/BreakOverlay";
+import { useRetroAudio } from "@/hooks/useRetroAudio";
 
 export default function AboutSection() {
   const containerRef = useRef<HTMLDivElement>(null);
   const { theme } = useTheme();
   const isDark = theme === "dark";
   const [imgError, setImgError] = useState(false);
+  
+  const { playError } = useRetroAudio();
+  const clickTimes = useRef<number[]>([]);
+  const [isBroken, setIsBroken] = useState(false);
+  
+  const handleProfileClick = () => {
+    if (isBroken) return;
+    const now = Date.now();
+    clickTimes.current.push(now);
+    
+    // Keep only clicks within the last 2.5 seconds
+    clickTimes.current = clickTimes.current.filter(t => now - t <= 2500);
+    
+    if (clickTimes.current.length >= 5) {
+      setIsBroken(true);
+      clickTimes.current = [];
+      playError();
+      
+      setTimeout(() => {
+        setIsBroken(false);
+      }, 3000);
+    }
+  };
   
   const { scrollYProgress } = useScroll({
     target: containerRef,
@@ -45,8 +70,6 @@ export default function AboutSection() {
         className="absolute inset-0 z-0 bg-[var(--bg-primary)] opacity-50"
         style={{ y: bgY }}
       >
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[var(--accent-purple)] rounded-full mix-blend-screen filter blur-[100px] opacity-20 animate-pulse" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-[var(--accent-cyan)] rounded-full mix-blend-screen filter blur-[100px] opacity-10" />
       </motion.div>
 
       <div className="relative z-10 w-full max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
@@ -64,10 +87,15 @@ export default function AboutSection() {
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8, type: "spring" }}
-            className="relative w-64 h-64 md:w-80 md:h-80 rounded-full border border-[var(--border)] p-4 neon-border"
+            className="relative w-64 h-64 md:w-80 md:h-80 border-4 border-[var(--border)] p-4 shadow-pixel bg-[var(--bg-secondary)]"
           >
             {/* Avatar Placeholder */}
-            <div className="w-full h-full rounded-full bg-[var(--bg-secondary)] overflow-hidden flex items-center justify-center border border-[var(--border)] relative group">
+            <div 
+              className="w-full h-full bg-[var(--bg-primary)] overflow-hidden flex items-center justify-center border-4 border-[var(--border)] relative group cursor-pointer"
+              onClick={handleProfileClick}
+            >
+              {isBroken && <BreakOverlay />}
+              
               {!imgError ? (
                 <>
                   {/* Light Mode Image */}
@@ -134,6 +162,9 @@ export default function AboutSection() {
               <p>
                 Currently operating at Ring 0 to validate kernel-level disruptions and driver integrity for proprietary anti-cheat systems. My mission is to guarantee fair play and bulletproof compliance across the world&apos;s biggest gaming franchises.
               </p>
+              <p>
+                When I&apos;m not auditing kernel-level drivers or blocking critical bugs, you&apos;ll probably find me knee-deep in water. I&apos;m a massive aquascaping and fishkeeping enthusiast—crafting balanced, thriving aquatic ecosystems takes the exact same patience and precision as hunting down a complex software bug.
+              </p>
             </div>
           </motion.div>
 
@@ -143,7 +174,7 @@ export default function AboutSection() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6, delay: 0.2 }}
-            className="glass-card p-6 rounded-xl border-l-4 border-l-[var(--accent-green)] flex items-center justify-between group hover:bg-[rgba(0,255,136,0.05)] transition-colors"
+            className="bg-[var(--bg-secondary)] p-6 border-4 border-[var(--border)] shadow-pixel flex flex-col md:flex-row items-start md:items-center justify-between gap-4 group hover:-translate-y-1 hover:shadow-pixel-yellow hover:border-[var(--accent-yellow)] transition-all"
           >
             <div>
               <div className="text-xs font-mono text-[var(--accent-green)] uppercase tracking-wider mb-1">Current Status</div>
@@ -154,7 +185,7 @@ export default function AboutSection() {
             </div>
             <div className="flex items-center gap-3">
               <span className="text-xs font-mono uppercase text-[var(--text-secondary)]">Active</span>
-              <div className="w-3 h-3 rounded-full bg-[var(--accent-green)] shadow-[0_0_10px_var(--accent-green)] animate-pulse" />
+              <div className="w-3 h-3 bg-[var(--accent-yellow)] animate-pulse border-2 border-[var(--border)]" />
             </div>
           </motion.div>
 
@@ -173,7 +204,7 @@ export default function AboutSection() {
                 viewport={{ once: true }}
                 transition={{ duration: 0.4, delay: 0.3 + i * 0.1 }}
                 whileHover={{ y: -5, borderColor: item.color }}
-                className="glass-card p-6 rounded-xl relative overflow-hidden group"
+                className="bg-[var(--bg-secondary)] p-6 border-4 border-[var(--border)] shadow-pixel relative overflow-hidden group transition-all hover:shadow-pixel-hover"
               >
                 <div className="text-xs font-mono text-[var(--text-secondary)] uppercase tracking-wider mb-2 group-hover:text-[var(--text-primary)] transition-colors">
                   {item.title}
@@ -181,7 +212,6 @@ export default function AboutSection() {
                 <div className="text-lg sm:text-xl lg:text-2xl font-bold font-heading text-[var(--text-primary)]" style={{ color: item.color }}>
                   {item.value}
                 </div>
-                <div className="absolute -bottom-10 -right-10 w-24 h-24 rounded-full opacity-10 filter blur-xl transition-opacity group-hover:opacity-30" style={{ backgroundColor: item.color }} />
               </motion.div>
             ))}
           </div>

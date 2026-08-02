@@ -23,9 +23,7 @@ const config: Config = {
         accent: {
           cyan: "var(--accent-cyan)",
           purple: "var(--accent-purple)",
-          green: "var(--accent-green)",
-          red: "var(--accent-red)",
-          amber: "var(--accent-amber)",
+          yellow: "var(--accent-yellow)",
         },
         border: {
           DEFAULT: "var(--border)",
@@ -33,8 +31,13 @@ const config: Config = {
         },
       },
       fontFamily: {
-        heading: ["Space Grotesk", "sans-serif"],
-        mono: ["JetBrains Mono", "monospace"],
+        heading: ["var(--font-press-start)", "cursive", "sans-serif"],
+        mono: ["var(--font-vt323)", "monospace"],
+      },
+      boxShadow: {
+        'pixel': '4px 4px 0px 0px var(--accent-purple)',
+        'pixel-hover': '6px 6px 0px 0px var(--accent-purple)',
+        'pixel-yellow': '4px 4px 0px 0px var(--accent-yellow)',
       },
       backgroundImage: {
         "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",

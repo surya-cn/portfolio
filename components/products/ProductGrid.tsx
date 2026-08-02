@@ -19,10 +19,10 @@ export default function ProductGrid() {
           <button
             key={f}
             onClick={() => setFilter(f as "all" | "automation" | "testing" | "game-dev")}
-            className={`px-4 py-2 text-xs font-mono uppercase tracking-wider rounded border transition-colors
+            className={`px-4 py-2 text-xs font-mono uppercase tracking-wider border-2 transition-all
               ${filter === f 
-                ? "bg-[var(--accent-cyan)] text-black border-[var(--accent-cyan)] shadow-[0_0_15px_rgba(0,255,204,0.3)]" 
-                : "bg-transparent text-[var(--text-secondary)] border-[var(--border)] hover:border-[var(--accent-cyan)] hover:text-[var(--accent-cyan)]"
+                ? "bg-[var(--accent-yellow)] text-[var(--bg-primary)] border-[var(--accent-yellow)] shadow-pixel-yellow -translate-y-1" 
+                : "bg-[var(--bg-secondary)] text-[var(--text-secondary)] border-[var(--border)] shadow-pixel hover:border-[var(--accent-yellow)] hover:text-[var(--accent-yellow)] hover:shadow-pixel-yellow hover:-translate-y-1"
               }
             `}
           >
@@ -43,11 +43,11 @@ export default function ProductGrid() {
             layout
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="glass-card p-6 rounded-xl flex flex-col items-center justify-center border-dashed border-[var(--border)] relative overflow-hidden group min-h-[300px]"
+            className="bg-[var(--bg-secondary)] p-6 flex flex-col items-center justify-center border-4 border-dashed border-[var(--border)] shadow-pixel relative overflow-hidden group min-h-[300px]"
           >
             <div className="absolute inset-0 bg-[var(--bg-secondary)] filter blur-md opacity-50 group-hover:opacity-10 transition-opacity duration-700" />
             <div className="relative z-10 flex flex-col items-center text-center">
-              <span className="px-3 py-1 bg-[var(--accent-red)] text-black font-mono text-xs font-bold rounded-sm mb-4 transform -rotate-12 group-hover:rotate-0 transition-transform">
+              <span className="px-3 py-1 bg-[var(--accent-red)] text-[var(--bg-primary)] font-heading text-[10px] uppercase font-bold mb-4 transform -rotate-12 group-hover:rotate-0 transition-transform">
                 CLASSIFIED
               </span>
               <h2 className="text-xl font-heading font-bold text-[var(--text-secondary)]">Project &apos;Chimera&apos;</h2>
