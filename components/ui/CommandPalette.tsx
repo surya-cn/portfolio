@@ -20,12 +20,12 @@ export default function CommandPalette() {
   const INITIAL_LOGS: Log[] = [
     { 
       text: (
-        <div className="mb-4">
-          <div className="font-heading text-xl mb-2 leading-loose">
+        <div className="mb-6 mt-2 text-center">
+          <div className="font-heading text-xl md:text-3xl mb-2 leading-loose">
             <span className="text-[var(--accent-yellow)] [text-shadow:2px_2px_0_var(--accent-purple)]">LGXD </span>
             <span className="text-[var(--accent-purple)] [text-shadow:2px_2px_0_var(--accent-yellow)]">Terminal</span>
           </div>
-          <div className="text-[10px] text-green-500/60 font-mono tracking-widest uppercase mt-2">
+          <div className="text-xs text-green-500/60 font-mono tracking-widest uppercase mt-2">
             The Lazy Genius XD Interactive Shell
           </div>
         </div>
@@ -587,49 +587,63 @@ export default function CommandPalette() {
             className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
             onClick={() => setIsOpen(false)}
           />
+          {/* Full-viewport centering wrapper — flex-based to avoid Framer Motion transform conflicts */}
+          <div className="fixed inset-0 z-[60] flex items-start md:items-center justify-center pt-4 md:pt-0 pointer-events-none" onClick={() => setIsOpen(false)}>
           <motion.div
             initial={{ opacity: 0, scale: 0.95, y: -20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: -20 }}
             transition={{ duration: 0.15 }}
-            className="fixed inset-x-0 top-4 md:top-10 z-[60] mx-auto max-w-md w-[95%] bg-[var(--accent-purple)] rounded-t-xl rounded-bl-xl rounded-br-[4rem] border-[6px] border-[rgba(0,0,0,0.5)] shadow-pixel font-mono flex flex-col items-center pt-8 pb-12 px-6"
+            className="max-w-5xl w-[95%] max-h-[95vh] overflow-y-auto bg-[var(--accent-purple)] rounded-t-[2rem] rounded-b-[4rem] md:rounded-t-[4rem] md:rounded-b-[8rem] border-[6px] border-[rgba(0,0,0,0.5)] shadow-pixel font-mono flex flex-col md:flex-row items-center justify-between p-4 md:p-8 gap-4 md:gap-8 pointer-events-auto"
+            onClick={(e) => e.stopPropagation()}
           >
-            {/* Screen Bezel */}
-            <div className="w-full bg-[#2a2a2a] rounded-t-lg rounded-bl-lg rounded-br-[3rem] p-4 pb-8 mb-8 border-4 border-[#111] relative">
-              {/* Power LED and Mute Toggle */}
-              <div className="absolute top-1/2 left-4 -translate-y-1/2 flex flex-col items-center gap-1">
-                <div className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_red]"></div>
-                <span className="text-[8px] text-[#888] font-sans tracking-widest uppercase">BATTERY</span>
+            {/* LEFT WING: D-Pad & Start/Select */}
+            <div className="flex flex-row md:flex-col items-center justify-center gap-6 md:gap-12 shrink-0 order-2 md:order-1 pt-4 md:pt-12 w-full md:w-auto">
+              {/* D-Pad */}
+              <div className="relative w-20 h-20 md:w-28 md:h-28 shrink-0">
+                <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-6 md:h-8 bg-[#222] rounded-sm shadow-[2px_2px_0_#000]"></div>
+                <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-6 md:w-8 bg-[#222] rounded-sm shadow-[2px_2px_0_#000]"></div>
+                <div className="absolute top-1/2 left-1/2 w-5 h-5 -translate-x-1/2 -translate-y-1/2 bg-[#111] rounded-full pointer-events-none z-10"></div>
                 
-                <button 
-                  onClick={toggleMute}
-                  className="mt-6 flex flex-col items-center group cursor-pointer"
-                  title="Toggle Background Music"
-                >
-                  <div className={`relative w-4 h-4 flex items-center justify-center transition-all ${isMuted ? 'opacity-40 grayscale' : 'scale-110 drop-shadow-[0_0_4px_#0f0]'}`}>
-                    {/* Speaker Body Base */}
-                    <div className="w-1 h-2 bg-green-500 absolute left-0 top-1/2 -translate-y-1/2"></div>
-                    {/* Speaker Cone */}
-                    <div className="w-2 h-3 bg-green-500 absolute left-1 top-1/2 -translate-y-1/2 before:content-[''] before:absolute before:w-1 before:h-4 before:bg-green-500 before:-right-1 before:top-1/2 before:-translate-y-1/2"></div>
-                    
-                    {/* Sound Waves */}
-                    {!isMuted && (
-                      <>
-                        <div className="absolute left-4 w-[2px] h-2 bg-green-500 top-1/2 -translate-y-1/2"></div>
-                        <div className="absolute left-5 w-[2px] h-3 bg-green-500 top-1/2 -translate-y-1/2"></div>
-                      </>
-                    )}
-                    {/* Mute Cross */}
-                    {isMuted && (
-                      <div className="absolute left-4 text-[10px] leading-none text-red-500 font-sans font-bold -translate-y-1/2 top-1/2">X</div>
-                    )}
-                  </div>
-                  <span className={`text-[6px] font-sans tracking-widest uppercase mt-2 ${isMuted ? 'text-[#555]' : 'text-green-500'}`}>SOUND</span>
-                </button>
+                <button onClick={() => handleDpad("Up")} className="absolute top-0 left-1/2 -translate-x-1/2 w-6 h-7 md:w-8 md:h-10 hover:bg-[#333] active:bg-[#111] transition-colors rounded-t-sm z-20"></button>
+                <button onClick={() => handleDpad("Down")} className="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-7 md:w-8 md:h-10 hover:bg-[#333] active:bg-[#111] transition-colors rounded-b-sm z-20"></button>
+                <button onClick={() => handleDpad("Left")} className="absolute left-0 top-1/2 -translate-y-1/2 w-7 h-6 md:w-10 md:h-8 hover:bg-[#333] active:bg-[#111] transition-colors rounded-l-sm z-20"></button>
+                <button onClick={() => handleDpad("Right")} className="absolute right-0 top-1/2 -translate-y-1/2 w-7 h-6 md:w-10 md:h-8 hover:bg-[#333] active:bg-[#111] transition-colors rounded-r-sm z-20"></button>
               </div>
 
+              {/* Start / Select (ESC) */}
+              <div className="flex gap-3 md:gap-6 items-end shrink-0">
+                <div className="flex flex-col items-center">
+                  <button 
+                    onClick={() => {
+                      playBlip(150);
+                      setIsOpen(false);
+                    }}
+                    className="w-10 h-3 md:w-12 md:h-3.5 bg-[#444] rounded-full shadow-[2px_2px_0_#111] border-2 border-black -rotate-[20deg] hover:translate-y-0.5 hover:shadow-[1px_1px_0_#111] transition-all"
+                  />
+                  <span className="text-[#381a53] text-[6px] md:text-[7px] font-bold mt-1.5 -rotate-[20deg] pointer-events-none">SELECT (ESC)</span>
+                </div>
+                <div className="flex flex-col items-center">
+                  <button 
+                    onClick={handleReboot}
+                    className="w-10 h-3 md:w-12 md:h-3.5 bg-[#444] rounded-full shadow-[2px_2px_0_#111] border-2 border-black -rotate-[20deg] hover:translate-y-0.5 hover:shadow-[1px_1px_0_#111] active:translate-y-1 active:shadow-[0_0_0_#111] transition-all" 
+                  />
+                  <span className="text-[#381a53] text-[6px] md:text-[7px] font-bold mt-1.5 -rotate-[20deg] pointer-events-none">START (BOOT)</span>
+                </div>
+              </div>
+            </div>
+
+            {/* CENTER: Screen Bezel & Lens */}
+            <div className="flex-1 w-full bg-[#151515] rounded-t-[1.5rem] rounded-b-[2.5rem] md:rounded-t-[2rem] md:rounded-b-[4rem] p-4 md:px-10 md:pt-10 md:pb-8 border-4 border-[#111] relative shadow-inner order-1 md:order-2">
+              
+              {/* Power LED (Top Right of Lens) */}
+              <div className="absolute top-1 right-3 md:top-2 md:right-6 flex flex-col items-center gap-0.5 md:gap-1 z-10">
+                <div className="w-2 h-2 md:w-2.5 md:h-2.5 rounded-full bg-green-500 shadow-[0_0_8px_#0f0] mb-0.5"></div>
+                <span className="text-[5px] md:text-[6px] text-[#888] font-sans tracking-widest uppercase text-center hidden sm:block">POWER</span>
+              </div>
+              
               {/* The Actual Terminal Screen */}
-              <div className="ml-14 bg-[#0a0f0a] p-1 border-4 border-black shadow-inner relative h-72">
+              <div className="bg-[#0a0f0a] p-1 border-4 border-black shadow-inner relative h-56 md:h-[350px] w-full mt-2 md:mt-0">
                 {isBroken && <BreakOverlay />}
                 
                 {isBooting ? (
@@ -655,7 +669,7 @@ export default function CommandPalette() {
                     )}
                     <div 
                       ref={scrollRef}
-                      className="h-full overflow-y-auto p-3 text-xs flex flex-col gap-1 text-green-500/80"
+                      className="h-full overflow-y-auto p-4 text-sm md:text-base flex flex-col gap-2 text-green-500/80"
                       data-lenis-prevent="true"
                       onClick={() => inputRef.current?.focus()}
                     >
@@ -685,82 +699,82 @@ export default function CommandPalette() {
                       onKeyDown={handleKeyDown}
                       spellCheck={false}
                       autoComplete="off"
-                      className="flex-1 bg-transparent outline-none border-none text-white focus:ring-0 text-xs p-0 m-0"
+                      className="flex-1 bg-transparent outline-none border-none text-white focus:ring-0 text-sm md:text-base p-0 m-0"
                     />
                   </div>
                     </div>
                   </>
                 )}
               </div>
+              
+              {/* Brand Logo */}
+              <div className="absolute -bottom-1 md:-bottom-1 left-1/2 -translate-x-1/2 pointer-events-none">
+                 <span className="text-[10px] md:text-[12px] text-[#888] font-sans font-black italic tracking-widest uppercase">LGXD <span className="font-normal">ADVANCE</span></span>
+              </div>
             </div>
 
-            {/* Controls Area */}
-            <div className="w-full flex justify-between items-end px-4">
-              {/* D-Pad */}
-              <div className="relative w-24 h-24">
-                {/* Horizontal bar */}
-                <div className="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-7 bg-[#222] rounded-sm shadow-[2px_2px_0_#000]"></div>
-                {/* Vertical bar */}
-                <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-7 bg-[#222] rounded-sm shadow-[2px_2px_0_#000]"></div>
-                {/* Center indent */}
-                <div className="absolute top-1/2 left-1/2 w-6 h-6 -translate-x-1/2 -translate-y-1/2 bg-[#111] rounded-full pointer-events-none z-10"></div>
-                
-                {/* Clickable Zones */}
-                <button onClick={() => handleDpad("Up")} className="absolute top-0 left-1/2 -translate-x-1/2 w-7 h-8 hover:bg-[#333] active:bg-[#111] transition-colors rounded-t-sm z-20"></button>
-                <button onClick={() => handleDpad("Down")} className="absolute bottom-0 left-1/2 -translate-x-1/2 w-7 h-8 hover:bg-[#333] active:bg-[#111] transition-colors rounded-b-sm z-20"></button>
-                <button onClick={() => handleDpad("Left")} className="absolute left-0 top-1/2 -translate-y-1/2 w-8 h-7 hover:bg-[#333] active:bg-[#111] transition-colors rounded-l-sm z-20"></button>
-                <button onClick={() => handleDpad("Right")} className="absolute right-0 top-1/2 -translate-y-1/2 w-8 h-7 hover:bg-[#333] active:bg-[#111] transition-colors rounded-r-sm z-20"></button>
-              </div>
-
+            {/* RIGHT WING: A/B Buttons & Speaker & Mute */}
+            <div className="flex flex-row md:flex-col items-center justify-center gap-6 md:gap-12 shrink-0 order-3 w-full md:w-auto md:pb-6">
+              
               {/* A/B Buttons */}
-              <div className="flex gap-4 mb-4 -rotate-[25deg]">
-                <div className="flex flex-col items-center gap-1 mt-4">
+              <div className="flex gap-4 md:gap-5 -rotate-[20deg] shrink-0 mt-0 md:mt-12">
+                <div className="flex flex-col items-center gap-1 mt-6">
                   <button 
                     onClick={handleBackspace}
-                    className="w-10 h-10 rounded-full bg-red-600 shadow-[2px_4px_0_#600000] border-2 border-black active:translate-y-1 active:shadow-[1px_2px_0_#600000] hover:bg-red-500 transition-colors" 
+                    className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-gray-200 shadow-[2px_4px_0_#999] border-2 border-black active:translate-y-1 active:shadow-[1px_2px_0_#999] hover:bg-white transition-colors" 
                   />
                   <span className="text-[#381a53] font-sans font-bold text-xs uppercase tracking-widest pointer-events-none">B</span>
                 </div>
-                <div className="flex flex-col items-center gap-1">
+                <div className="flex flex-col items-center gap-1 mb-6">
                   <button 
                     onClick={executeCommand}
-                    className="w-10 h-10 rounded-full bg-red-600 shadow-[2px_4px_0_#600000] border-2 border-black active:translate-y-1 active:shadow-[1px_2px_0_#600000] hover:bg-red-500 transition-colors" 
+                    className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-gray-200 shadow-[2px_4px_0_#999] border-2 border-black active:translate-y-1 active:shadow-[1px_2px_0_#999] hover:bg-white transition-colors" 
                   />
                   <span className="text-[#381a53] font-sans font-bold text-xs uppercase tracking-widest pointer-events-none">A</span>
                 </div>
               </div>
-            </div>
 
-            {/* Start / Select (ESC) */}
-            <div className="w-full flex justify-center gap-6 mt-10">
-              <div className="flex flex-col items-center">
-                <button 
-                  onClick={() => {
-                    playBlip(150);
-                    setIsOpen(false);
-                  }}
-                  className="w-14 h-4 bg-[#444] rounded-full shadow-[2px_2px_0_#111] border-2 border-black -rotate-[25deg] hover:translate-y-0.5 hover:shadow-[1px_1px_0_#111] transition-all"
-                />
-                <span className="text-[#381a53] text-[8px] font-bold mt-2 -rotate-[25deg] pointer-events-none">ESC (SELECT)</span>
+              {/* Speaker Grille */}
+              <div className="flex flex-col gap-1.5 md:gap-2 -rotate-[15deg]">
+                <div className="flex gap-1.5 md:gap-2 justify-center">
+                  <div className="w-8 md:w-12 h-1.5 md:h-2 rounded-full bg-[#381a53] opacity-60"></div>
+                </div>
+                <div className="flex gap-1.5 md:gap-2 justify-center">
+                  <div className="w-10 md:w-16 h-1.5 md:h-2 rounded-full bg-[#381a53] opacity-60"></div>
+                </div>
+                <div className="flex gap-1.5 md:gap-2 justify-center">
+                  <div className="w-10 md:w-16 h-1.5 md:h-2 rounded-full bg-[#381a53] opacity-60"></div>
+                </div>
+                <div className="flex gap-1.5 md:gap-2 justify-center">
+                  <div className="w-8 md:w-12 h-1.5 md:h-2 rounded-full bg-[#381a53] opacity-60"></div>
+                </div>
               </div>
-              <div className="flex flex-col items-center">
-                <button 
-                  onClick={handleReboot}
-                  className="w-14 h-4 bg-[#444] rounded-full shadow-[2px_2px_0_#111] border-2 border-black -rotate-[25deg] hover:translate-y-0.5 hover:shadow-[1px_1px_0_#111] active:translate-y-1 active:shadow-[0_0_0_#111] transition-all" 
-                />
-                <span className="text-[#381a53] text-[8px] font-bold mt-2 -rotate-[25deg] pointer-events-none">START</span>
-              </div>
-            </div>
+              
+              {/* Mute Toggle */}
+              <button 
+                onClick={toggleMute}
+                className="flex flex-col items-center group cursor-pointer absolute top-6 right-6 md:static"
+                title="Toggle Background Music"
+              >
+                <div className={`relative w-4 h-4 flex items-center justify-center transition-all ${isMuted ? 'scale-100 drop-shadow-[0_0_4px_#f00]' : 'scale-110 drop-shadow-[0_0_4px_#0f0]'}`}>
+                  <div className={`w-1 h-2 absolute left-0 top-1/2 -translate-y-1/2 ${isMuted ? 'bg-red-500' : 'bg-green-500'}`}></div>
+                  <div className={`w-2 h-3 absolute left-1 top-1/2 -translate-y-1/2 before:content-[''] before:absolute before:w-1 before:h-4 before:-right-1 before:top-1/2 before:-translate-y-1/2 ${isMuted ? 'bg-red-500 before:bg-red-500' : 'bg-green-500 before:bg-green-500'}`}></div>
+                  {!isMuted && (
+                    <>
+                      <div className="absolute left-4 w-[2px] h-2 bg-green-500 top-1/2 -translate-y-1/2"></div>
+                      <div className="absolute left-5 w-[2px] h-3 bg-green-500 top-1/2 -translate-y-1/2"></div>
+                    </>
+                  )}
+                  {isMuted && (
+                    <div className="absolute left-4 text-[10px] leading-none text-red-500 font-sans font-bold -translate-y-1/2 top-1/2">X</div>
+                  )}
+                </div>
+                <span className="text-[6px] md:text-[7px] font-sans font-black tracking-widest uppercase mt-2 text-black">SOUND</span>
+              </button>
 
-            {/* Speaker Grille */}
-            <div className="absolute bottom-6 right-6 flex gap-2 -rotate-[25deg]">
-              <div className="w-2 h-12 rounded-full bg-[#381a53] opacity-60"></div>
-              <div className="w-2 h-12 rounded-full bg-[#381a53] opacity-60"></div>
-              <div className="w-2 h-12 rounded-full bg-[#381a53] opacity-60"></div>
-              <div className="w-2 h-12 rounded-full bg-[#381a53] opacity-60"></div>
-              <div className="w-2 h-12 rounded-full bg-[#381a53] opacity-60"></div>
             </div>
           </motion.div>
+          </div>
         </>
       )}
     </AnimatePresence>

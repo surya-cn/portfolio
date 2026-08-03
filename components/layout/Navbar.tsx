@@ -51,7 +51,7 @@ export default function Navbar() {
           key="nav-arrow"
           layoutId="nav-container"
           onClick={expandDock}
-          className="fixed bottom-8 left-0 z-50 bg-[var(--bg-primary)] border-y-4 border-r-4 border-[var(--border)] p-3 shadow-pixel text-[var(--accent-yellow)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
+          className="fixed bottom-8 left-0 z-[60] bg-[var(--bg-primary)] border-y-4 border-r-4 border-[var(--border)] p-3 shadow-pixel text-[var(--accent-yellow)] hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer"
           aria-label="Expand Navigation"
         >
           {/* Idle nudge animation */}
@@ -65,7 +65,7 @@ export default function Navbar() {
       )}
 
       {isExpanded && (
-        <div className="fixed bottom-6 left-0 right-0 z-50 flex justify-center pointer-events-none">
+        <div className="fixed bottom-6 left-0 right-0 z-[60] flex justify-center pointer-events-none">
           <motion.nav
             key="nav-dock"
             layoutId="nav-container"

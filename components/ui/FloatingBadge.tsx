@@ -136,7 +136,7 @@ export default function FloatingBadge() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 20 }}
             transition={{ duration: 0.3 }}
-            className="absolute top-6 right-6 bg-[var(--bg-secondary)] border-4 border-[var(--border)] shadow-pixel p-3 flex flex-col gap-2 cursor-default z-[55] w-max max-w-[90vw] md:max-w-none"
+            className="fixed top-6 right-6 bg-[var(--bg-secondary)] border-4 border-[var(--border)] shadow-pixel p-3 flex flex-col gap-2 cursor-default z-40 w-max max-w-[90vw] md:max-w-none"
           >
             {/* Header */}
             <div className="w-full border-b-2 border-dotted border-[var(--border)] pb-2 text-center">
