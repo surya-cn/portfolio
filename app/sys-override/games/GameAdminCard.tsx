@@ -35,7 +35,7 @@ export default function GameAdminCard({ game }: { game: Game }) {
       try {
         await updateGame(formData);
         setIsEditing(false);
-      } catch (err) {
+      } catch {
         alert("Failed to update game");
       }
     });

@@ -30,7 +30,7 @@ export default async function GamesPage() {
           Game Log
         </h1>
         <p className="font-mono text-[var(--text-secondary)] max-w-2xl mt-6 text-sm md:text-base leading-relaxed">
-          Tracking the pixels I've conquered, the worlds I'm currently exploring, and the backlog I swear I'll get to someday.
+          Tracking the pixels I&apos;ve conquered, the worlds I&apos;m currently exploring, and the backlog I swear I&apos;ll get to someday.
         </p>
       </div>
 

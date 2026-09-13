@@ -4,7 +4,7 @@ import { useRef, useState, useEffect } from "react";
 import { Game } from "@/app/actions/games";
 import { motion, useMotionValue, useTransform, useAnimationFrame, animate } from "framer-motion";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import StarRating from "@/components/ui/StarRating";
 
 interface GamesCarouselProps {

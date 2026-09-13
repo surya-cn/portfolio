@@ -25,8 +25,8 @@ export default function AddGameForm() {
     try {
       const data = await fetchGameMetadata(gameName);
       setGenre(data.genre);
-    } catch (err: any) {
-      setError(err.message || "Failed to auto-detect genre.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to auto-detect genre.");
     } finally {
       setIsFetching(false);
     }
@@ -44,8 +44,8 @@ export default function AddGameForm() {
       setGameName("");
       setGenre("");
       setRating(0);
-    } catch (err: any) {
-      setError(err.message || "An error occurred");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "An error occurred");
     } finally {
       setIsPending(false);
     }

@@ -57,7 +57,7 @@ export async function fetchGameMetadata(query: string) {
   const data = await res.json();
   if (data.results && data.results.length > 0) {
     const game = data.results[0];
-    const genres = game.genres.map((g: any) => g.name).join(", ");
+    const genres = game.genres.map((g: { name: string }) => g.name).join(", ");
     return { genre: genres };
   }
 
@@ -215,7 +215,7 @@ export async function updateGame(formData: FormData) {
       if (oldName && oldName !== fileName && !oldName.includes('overlays/')) {
         await supabaseAdmin.storage.from("game-covers").remove([oldName]);
       }
-    } catch(e) {}
+    } catch {}
   }
 
   const { error: updateError } = await supabaseAdmin

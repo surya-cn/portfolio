@@ -1,7 +1,7 @@
 "use client";
 
 import { uploadOverlay } from "@/app/actions/games";
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 
 export default function OverlayManagerForm() {
   const [isPending, startTransition] = useTransition();
@@ -22,7 +22,7 @@ export default function OverlayManagerForm() {
         await uploadOverlay(statusId, file);
         alert(`Successfully updated overlay for ${statusId}`);
         (e.target as HTMLFormElement).reset();
-      } catch (err) {
+      } catch {
         alert("Failed to upload overlay");
       }
     });
