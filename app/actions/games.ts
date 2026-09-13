@@ -273,7 +273,8 @@ export async function getOverlayUrls() {
     data.forEach((file) => {
       const statusId = file.name.replace(".png", "");
       // Append updated_at as timestamp to bust CDN/Next.js cache when replaced
-      urls[statusId] = `${baseUrl}/${file.name}?t=${new Date(file.updated_at).getTime()}`;
+      const timestamp = file.updated_at ? new Date(file.updated_at).getTime() : Date.now();
+      urls[statusId] = `${baseUrl}/${file.name}?t=${timestamp}`;
     });
   }
   
