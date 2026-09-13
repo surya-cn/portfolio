@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { addGame, fetchGameMetadata } from "@/app/actions/games";
 import StarRating from "@/components/ui/StarRating";
+import { CornerDownLeft, Loader2 } from "lucide-react";
 
 export default function AddGameForm() {
   const [isPending, setIsPending] = useState(false);
@@ -13,11 +14,8 @@ export default function AddGameForm() {
   const [genre, setGenre] = useState("");
   const [rating, setRating] = useState<number>(0);
 
-  async function handleAutoDetect() {
-    if (!gameName) {
-      setError("Please type a game name first!");
-      return;
-    }
+  const handleAutoDetect = async () => {
+    if (!gameName) return;
     
     setIsFetching(true);
     setError("");
@@ -52,29 +50,31 @@ export default function AddGameForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="bg-[var(--bg-secondary)] border-4 border-[var(--border)] p-6 shadow-pixel flex flex-col gap-6">
+    <form onSubmit={handleSubmit} className={`flex flex-col gap-6 p-8 border-4 border-[var(--border)] bg-[var(--bg-secondary)] shadow-pixel ${isPending ? 'opacity-50' : ''}`}>
       <h2 className="font-heading text-xl text-[var(--accent-yellow)]">Add New Game</h2>
       
       {error && <p className="text-red-500 font-mono text-sm">{error}</p>}
 
       <div className="flex flex-col gap-2">
         <label className="text-xs font-mono uppercase text-[var(--text-secondary)]">Game Name</label>
-        <div className="flex gap-2">
+        <div className="relative flex items-center">
           <input 
             name="name" 
             type="text" 
             required 
             value={gameName}
             onChange={(e) => setGameName(e.target.value)}
-            className="flex-grow bg-[var(--bg-primary)] border-2 border-[var(--border)] px-4 py-2 font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-cyan)]" 
+            className="w-full bg-[var(--bg-primary)] border-2 border-[var(--border)] pl-4 pr-12 py-2 font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-cyan)] transition-colors" 
+            placeholder="e.g. Cyberpunk 2077"
           />
           <button 
             type="button" 
             onClick={handleAutoDetect}
-            disabled={isFetching}
-            className="px-4 bg-[var(--accent-purple)] text-white font-mono text-xs uppercase hover:bg-opacity-80 transition-opacity disabled:opacity-50 whitespace-nowrap"
+            disabled={isFetching || !gameName}
+            title="Auto-Detect Genre (RAWG)"
+            className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-[var(--accent-purple)] hover:text-[var(--accent-cyan)] hover:bg-[var(--bg-secondary)] disabled:opacity-50 disabled:hover:bg-transparent transition-all"
           >
-            {isFetching ? "..." : "Auto-Detect"}
+            {isFetching ? <Loader2 size={16} className="animate-spin" /> : <CornerDownLeft size={16} />}
           </button>
         </div>
       </div>
