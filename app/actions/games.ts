@@ -13,6 +13,8 @@ export interface Game {
   cover_image_url: string;
   genre: string;
   status: GameStatus;
+  notes?: string;
+  rating?: number;
   created_at: string;
 }
 
