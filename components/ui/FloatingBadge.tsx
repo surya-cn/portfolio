@@ -42,7 +42,31 @@ const HINTS = [
 export default function FloatingBadge() {
   const [isExpanding, setIsExpanding] = useState(false);
   const [hintIndex, setHintIndex] = useState(0);
+  const [isHintCollapsed, setIsHintCollapsed] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const hintBoxRef = useRef<HTMLDivElement>(null);
+
+  // Auto-collapse hint box after 2s on load
+  useEffect(() => {
+    const collapseTimer = setTimeout(() => {
+      setIsHintCollapsed(true);
+    }, 2000);
+    return () => clearTimeout(collapseTimer);
+  }, []);
+
+  // Collapse when clicking outside the expanded hint box
+  useEffect(() => {
+    if (isHintCollapsed) return;
+
+    const handleClickOutside = (e: MouseEvent) => {
+      if (hintBoxRef.current && !hintBoxRef.current.contains(e.target as Node)) {
+        setIsHintCollapsed(true);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isHintCollapsed]);
 
   const startAutoAdvance = () => {
     if (timerRef.current) clearInterval(timerRef.current);
@@ -128,47 +152,81 @@ export default function FloatingBadge() {
         </motion.div>
       </motion.div>
       
-      {/* Hint Box Tooltip */}
-      <AnimatePresence>
+      {/* Hint Box Tooltip / Icon */}
+      <AnimatePresence mode="wait">
         {!isExpanding && (
-          <motion.div 
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 20 }}
-            transition={{ duration: 0.3 }}
-            className="fixed top-6 right-6 bg-[var(--bg-secondary)] border-4 border-[var(--border)] shadow-pixel p-3 flex flex-col gap-2 cursor-default z-40 w-max max-w-[90vw] md:max-w-none"
-          >
-            {/* Header */}
-            <div className="w-full border-b-2 border-dotted border-[var(--border)] pb-2 text-center">
-              <span className="font-mono font-bold text-[10px] md:text-xs uppercase tracking-widest" style={{ color: "var(--accent-yellow)", textShadow: "1px 1px 0px var(--accent-purple)" }}>
-                LGXD TERMINAL [CTRL+K]
-              </span>
-            </div>
-
-            {/* Hint Carousel */}
-            <div className="flex items-center justify-between w-full">
-              <button 
-                onClick={handlePrev} 
-                className="text-[var(--text-secondary)] hover:text-[var(--accent-yellow)] transition-colors font-mono font-bold px-2 py-1 active:scale-90"
-                aria-label="Previous hint"
+          isHintCollapsed ? (
+            <motion.div
+              key="hint-icon"
+              initial={{ opacity: 0, scale: 0.5 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.5 }}
+              className="fixed top-6 right-6 z-40 cursor-pointer"
+              onClick={() => setIsHintCollapsed(false)}
+              aria-label="Show hints"
+            >
+              <motion.div
+                animate={{ y: [0, -10, 0, 0] }}
+                transition={{ 
+                  duration: 4, 
+                  times: [0, 0.125, 0.25, 1], // 1s total jump (up/down), 3s wait
+                  repeat: Infinity,
+                  ease: "easeInOut"
+                }}
+                className="w-10 h-10 rounded-full border-[3px] border-[var(--accent-yellow)] bg-[var(--bg-secondary)] shadow-[4px_4px_0_rgba(0,0,0,0.5)] flex items-center justify-center text-[var(--accent-yellow)] font-heading font-bold text-xl hover:bg-[var(--accent-purple)] hover:text-white transition-colors hover:border-[var(--accent-purple)]"
               >
-                &lt;
-              </button>
-              <div className="flex flex-col sm:flex-row items-center gap-1.5 justify-center text-center">
-                <span className="font-mono font-bold text-xs uppercase tracking-widest" style={{ color: "var(--accent-yellow)", textShadow: "1px 1px 0px var(--accent-purple)" }}>TIP:</span>
-                <span className="font-sans text-xs text-[var(--text-primary)] font-medium">
-                  {HINTS[hintIndex]}
+                i
+              </motion.div>
+            </motion.div>
+          ) : (
+            <motion.div 
+              key="hint-box"
+              ref={hintBoxRef}
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: 20 }}
+              transition={{ duration: 0.3 }}
+              className="fixed top-6 right-6 bg-[var(--bg-secondary)] border-4 border-[var(--border)] shadow-pixel p-3 flex flex-col gap-2 z-40 w-max max-w-[90vw] md:max-w-none"
+            >
+              {/* Header */}
+              <div className="w-full border-b-2 border-dotted border-[var(--border)] pb-2 flex justify-between items-center gap-4">
+                <span className="font-mono font-bold text-[10px] md:text-xs uppercase tracking-widest" style={{ color: "var(--accent-yellow)", textShadow: "1px 1px 0px var(--accent-purple)" }}>
+                  LGXD TERMINAL [CTRL+K]
                 </span>
+                <button 
+                  onClick={() => setIsHintCollapsed(true)}
+                  className="text-[var(--text-secondary)] hover:text-white transition-colors"
+                  aria-label="Close hint"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
               </div>
-              <button 
-                onClick={handleNext} 
-                className="text-[var(--text-secondary)] hover:text-[var(--accent-yellow)] transition-colors font-mono font-bold px-2 py-1 active:scale-90"
-                aria-label="Next hint"
-              >
-                &gt;
-              </button>
-            </div>
-          </motion.div>
+
+              {/* Hint Carousel */}
+              <div className="flex items-center justify-between w-full">
+                <button 
+                  onClick={handlePrev} 
+                  className="text-[var(--text-secondary)] hover:text-[var(--accent-yellow)] transition-colors font-mono font-bold px-2 py-1 active:scale-90"
+                  aria-label="Previous hint"
+                >
+                  &lt;
+                </button>
+                <div className="flex flex-col sm:flex-row items-center gap-1.5 justify-center text-center px-2">
+                  <span className="font-mono font-bold text-xs uppercase tracking-widest" style={{ color: "var(--accent-yellow)", textShadow: "1px 1px 0px var(--accent-purple)" }}>TIP:</span>
+                  <span className="font-sans text-xs text-[var(--text-primary)] font-medium">
+                    {HINTS[hintIndex]}
+                  </span>
+                </div>
+                <button 
+                  onClick={handleNext} 
+                  className="text-[var(--text-secondary)] hover:text-[var(--accent-yellow)] transition-colors font-mono font-bold px-2 py-1 active:scale-90"
+                  aria-label="Next hint"
+                >
+                  &gt;
+                </button>
+              </div>
+            </motion.div>
+          )
         )}
       </AnimatePresence>
     </>

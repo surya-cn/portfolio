@@ -3,7 +3,7 @@
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Terminal, Mail, User } from "lucide-react";
+import { Home, Terminal, Mail, User, Gamepad2 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 
 const PixelArrowRight = () => (
@@ -41,6 +41,7 @@ export default function Navbar() {
     { href: "/", icon: Home, label: "Home" },
     { href: "/about", icon: User, label: "About" },
     { href: "/products", icon: Terminal, label: "Projects" },
+    { href: "/games", icon: Gamepad2, label: "Games" },
     { href: "/contact", icon: Mail, label: "Contact" },
   ];
 

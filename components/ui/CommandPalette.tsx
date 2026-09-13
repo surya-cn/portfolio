@@ -67,7 +67,7 @@ export default function CommandPalette() {
     ensureCtxRunning
   } = useRetroAudio();
 
-  const DIRS = ["home", "about", "products", "contact"];
+  const DIRS = ["home", "about", "products", "contact", "games"];
   
   const triggerBootSequence = useCallback(() => {
     intervalsRef.current.forEach(clearInterval);
@@ -183,9 +183,9 @@ export default function CommandPalette() {
     // ---- CORE & NAVIGATION ----
     help: () => {
       pushLog("Available commands:", "info");
-      pushLog("CORE:      help, clear, history, theme, date, echo, whoami", "info");
+      pushLog("CORE:      help, clear, history, theme, date, echo, whoami, login", "info");
       pushLog("FILES:     cd, ls, pwd, cat, vim, nano", "info");
-      pushLog("CONTENT:   about, skills, projects, resume, social, contact", "info");
+      pushLog("CONTENT:   about, skills, projects, games, resume, social, contact", "info");
       pushLog("FUN:       neofetch, sudo, cowsay, ping, hack, konami, game, easter, break, meme", "info");
       pushLog("Hint: Use TAB for autocomplete, UP/DOWN for history.", "success");
     },
@@ -216,6 +216,19 @@ export default function CommandPalette() {
     whoami: () => {
       pushLog("surya-cn - QA Validator & Automation Engineer", "success");
     },
+    login: () => {
+      pushLog("Initiating secure admin override...", "info");
+      setTimeout(() => {
+        pushLog("GET /sys-override/login HTTP/1.1", "info");
+        setTimeout(() => {
+          pushLog("Status: 302 Found - Redirecting to authentication gateway...", "success");
+          setTimeout(() => {
+            router.push("/sys-override/login");
+            setIsOpen(false);
+          }, 800);
+        }, 300);
+      }, 300);
+    },
 
     // ---- FILESYSTEM ----
     cd: (args) => {
@@ -230,10 +243,15 @@ export default function CommandPalette() {
           pushLog(`GET ${route} HTTP/1.1`, "info");
           setTimeout(() => {
             pushLog(`Status: 200 OK - Redirecting...`, "success");
+            
+            if (arg === "games") {
+              setTimeout(() => pushLog("Booting cartridge... Loading save file...", "info"), 150);
+            }
+
             setTimeout(() => {
               router.push(route);
               setIsOpen(false);
-            }, 600);
+            }, arg === "games" ? 900 : 600);
           }, 300);
         }, 100);
       } else {
@@ -241,7 +259,7 @@ export default function CommandPalette() {
       }
     },
     ls: () => {
-      pushLog(<div className="flex gap-4"><span className="text-blue-400">projects/</span><span>about.txt</span><span>contact.sh</span><span>skills.json</span></div>, "raw");
+      pushLog(<div className="flex gap-4"><span className="text-blue-400">projects/</span><span>about.txt</span><span>contact.sh</span><span>skills.json</span><span className="text-[var(--accent-cyan)]">games.rom</span></div>, "raw");
     },
     pwd: () => {
       pushLog("/home/surya/portfolio", "info");
@@ -256,6 +274,7 @@ export default function CommandPalette() {
       else if (arg === "projects/") pushLog("cat: projects/: Is a directory", "error");
       else if (arg === "contact.sh") commands.contact([]);
       else if (arg === "skills.json") commands.skills([]);
+      else if (arg === "games.rom") commands.games([]);
       else pushLog(`cat: ${escapeHTML(arg)}: No such file or directory`, "error");
     },
     vim: () => pushLog("Just kidding, you'll never leave vim.", "error"),
@@ -268,6 +287,10 @@ export default function CommandPalette() {
       pushLog("-> Type 'cd about' to visit my full interactive profile page.", "raw");
     },
     bio: () => commands.about([]),
+    games: () => {
+      pushLog("My Personal Gaming Backlog & Currently Playing", "success");
+      pushLog("-> Type 'cd games' to enter the collection.", "raw");
+    },
     skills: () => {
       const skillsList = [
         "JIRA", "TestRail", "Confluence", "Git", "PlayStation DevKit", "Xbox Manager",
