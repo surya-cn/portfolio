@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Game } from "@/app/actions/games";
 import GamesCarousel from "./GamesCarousel";
+import { motion, AnimatePresence } from "framer-motion";
 
 interface GamesClientProps {
   games: Game[];
@@ -54,13 +55,24 @@ export default function GamesClient({ games, overlayUrls }: GamesClientProps) {
 
       {/* Main Carousel Area */}
       <div className="w-full flex-grow flex items-center justify-center overflow-hidden">
-        {filteredGames.length > 0 ? (
-          <GamesCarousel games={filteredGames} overlayUrls={overlayUrls} />
-        ) : (
-          <div className="font-mono text-[var(--text-secondary)] text-center p-12 border-2 border-dashed border-[var(--border)] bg-[var(--bg-secondary)]/50 backdrop-blur-sm w-full max-w-2xl mt-8">
-            {getEmptyMessage()}
-          </div>
-        )}
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={selectedStatus}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.3 }}
+            className="w-full flex items-center justify-center"
+          >
+            {filteredGames.length > 0 ? (
+              <GamesCarousel games={filteredGames} overlayUrls={overlayUrls} />
+            ) : (
+              <div className="font-mono text-[var(--text-secondary)] text-center p-12 border-2 border-dashed border-[var(--border)] bg-[var(--bg-secondary)]/50 backdrop-blur-sm w-full max-w-2xl mt-8">
+                {getEmptyMessage()}
+              </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
     </div>
