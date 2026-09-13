@@ -11,7 +11,6 @@ export interface Game {
   id: string;
   name: string;
   cover_image_url: string;
-  genre: string;
   status: GameStatus;
   notes?: string;
   rating?: number;
@@ -40,44 +39,17 @@ export async function getGames() {
   return data as Game[];
 }
 
-export async function fetchGameMetadata(query: string) {
-  await ensureAdmin();
-  
-  const apiKey = process.env.RAWG_API_KEY;
-  if (!apiKey) {
-    throw new Error("RAWG API key is not configured in environment variables.");
-  }
-
-  const res = await fetch(
-    `https://api.rawg.io/api/games?search=${encodeURIComponent(query)}&key=${apiKey}&page_size=1`
-  );
-
-  if (!res.ok) {
-    throw new Error("Failed to fetch data from RAWG");
-  }
-
-  const data = await res.json();
-  if (data.results && data.results.length > 0) {
-    const game = data.results[0];
-    const genres = game.genres.map((g: { name: string }) => g.name).join(", ");
-    return { genre: genres };
-  }
-
-  throw new Error("No game found with that name.");
-}
-
 export async function addGame(formData: FormData) {
   await ensureAdmin();
 
   const name = formData.get("name") as string;
-  const genre = formData.get("genre") as string;
   const status = formData.get("status") as GameStatus;
   const file = formData.get("coverImage") as File;
   const notes = formData.get("notes") as string | null;
   const ratingRaw = formData.get("rating") as string | null;
   const rating = ratingRaw ? parseFloat(ratingRaw) : null;
 
-  if (!name || !genre || !status || !file) {
+  if (!name || !status || !file) {
     throw new Error("Missing required fields");
   }
 
@@ -108,7 +80,6 @@ export async function addGame(formData: FormData) {
     .from("games")
     .insert([{ 
       name, 
-      genre, 
       status, 
       cover_image_url,
       notes,
@@ -177,7 +148,6 @@ export async function updateGame(formData: FormData) {
 
   const id = formData.get("id") as string;
   const name = formData.get("name") as string;
-  const genre = formData.get("genre") as string;
   const status = formData.get("status") as GameStatus;
   const oldImageUrl = formData.get("oldImageUrl") as string;
   const coverImage = formData.get("coverImage") as File | null;
@@ -185,7 +155,7 @@ export async function updateGame(formData: FormData) {
   const ratingRaw = formData.get("rating") as string | null;
   const rating = ratingRaw ? parseFloat(ratingRaw) : null;
 
-  if (!id || !name || !genre || !status) {
+  if (!id || !name || !status) {
     throw new Error("Missing required fields");
   }
 
@@ -224,7 +194,6 @@ export async function updateGame(formData: FormData) {
     .from("games")
     .update({ 
       name, 
-      genre, 
       status, 
       cover_image_url: newImageUrl,
       notes,
@@ -282,3 +251,4 @@ export async function getOverlayUrls() {
   
   return urls;
 }
+

@@ -207,7 +207,6 @@ export default function GamesCarousel({ games, overlayUrls }: GamesCarouselProps
 
                 <div className={`absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-black/90 via-black/60 to-transparent transition-transform duration-300 z-10 ${isCardHovered ? "translate-y-0" : "translate-y-full"}`}>
                   <h3 className="font-heading text-sm text-white drop-shadow-md break-words leading-tight">{game.name}</h3>
-                  <p className="font-mono text-xs text-[var(--accent-yellow)] uppercase mt-1 drop-shadow-md">{game.genre}</p>
                 </div>
               </div>
             </div>
@@ -302,3 +301,4 @@ export default function GamesCarousel({ games, overlayUrls }: GamesCarouselProps
     </div>
   );
 }
+

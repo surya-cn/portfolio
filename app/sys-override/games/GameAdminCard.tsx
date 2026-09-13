@@ -45,7 +45,6 @@ export default function GameAdminCard({ game }: { game: Game }) {
     return (
       <form onSubmit={handleEditSubmit} className={`flex flex-col gap-3 p-4 border-2 border-[var(--accent-cyan)] bg-[var(--bg-secondary)] ${isPending ? 'opacity-50' : ''}`}>
         <input name="name" defaultValue={game.name} required className="bg-[var(--bg-primary)] border border-[var(--border)] px-2 py-1 font-mono text-sm" placeholder="Name" />
-        <input name="genre" defaultValue={game.genre} required className="bg-[var(--bg-primary)] border border-[var(--border)] px-2 py-1 font-mono text-sm" placeholder="Genre" />
         <select name="status" defaultValue={game.status} required className="bg-[var(--bg-primary)] border border-[var(--border)] px-2 py-1 font-mono text-sm">
           <option value="wishlist">Wishlist</option>
           <option value="playing">Playing</option>
@@ -78,7 +77,6 @@ export default function GameAdminCard({ game }: { game: Game }) {
       <div className="flex flex-col flex-grow gap-2 justify-between py-1">
         <div>
           <h3 className="font-heading text-sm text-[var(--text-primary)]">{game.name}</h3>
-          <p className="font-mono text-xs text-[var(--text-secondary)] mt-1 uppercase">{game.genre}</p>
         </div>
 
         <div className="flex flex-wrap gap-4 items-end justify-between">
@@ -114,3 +112,4 @@ export default function GameAdminCard({ game }: { game: Game }) {
     </div>
   );
 }
+
