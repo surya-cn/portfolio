@@ -191,21 +191,19 @@ export default function GamesCarousel({ games, overlayUrls }: GamesCarouselProps
                 />
 
                 {getStatusOverlay(game.status) && (
-                  <div className={`absolute bottom-[8%] left-1/2 -translate-x-1/2 w-[105%] z-20 pointer-events-none transition-transform duration-500 flex items-center justify-center ${isCardHovered ? "-rotate-[8deg] scale-105" : "-rotate-[12deg] scale-100"}`}>
-                    <div className="relative w-full bg-black/70 backdrop-blur-sm shadow-[0_0_15px_rgba(0,0,0,0.9)] flex items-center justify-center rounded-sm px-2 py-1">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img 
-                        src={getStatusOverlay(game.status)!} 
-                        alt={game.status}
-                        className="w-full h-auto object-contain drop-shadow-[2px_2px_4px_rgba(0,0,0,1)]"
-                        draggable={false}
-                      />
-                    </div>
+                  <div className={`absolute bottom-[25%] left-1/2 -translate-x-1/2 w-[90%] z-20 pointer-events-none transition-all duration-500 ease-out flex items-center justify-center ${isCardHovered ? "scale-100 -rotate-[10deg]" : "scale-[0.4] rotate-[5deg] translate-y-[40%] opacity-80"}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img 
+                      src={getStatusOverlay(game.status)!} 
+                      alt={game.status}
+                      className="w-full h-auto object-contain drop-shadow-[2px_6px_8px_rgba(0,0,0,0.9)]"
+                      draggable={false}
+                    />
                   </div>
                 )}
 
-                <div className={`absolute inset-x-0 bottom-0 p-4 bg-gradient-to-t from-black/90 via-black/60 to-transparent transition-transform duration-300 z-10 ${isCardHovered ? "translate-y-0" : "translate-y-full"}`}>
-                  <h3 className="font-heading text-sm text-white drop-shadow-md break-words leading-tight">{game.name}</h3>
+                <div className="absolute inset-x-0 bottom-0 p-4 pt-16 bg-gradient-to-t from-black/90 via-black/60 to-transparent z-10 pointer-events-none">
+                  <h3 className="font-heading text-sm text-white drop-shadow-[0_2px_4px_rgba(0,0,0,1)] break-words leading-tight">{game.name}</h3>
                 </div>
               </div>
             </div>
