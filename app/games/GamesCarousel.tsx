@@ -191,13 +191,13 @@ export default function GamesCarousel({ games, overlayUrls }: GamesCarouselProps
                 />
 
                 {getStatusOverlay(game.status) && (
-                  <div className={`absolute bottom-[10%] left-1/2 -translate-x-1/2 w-[95%] z-20 pointer-events-none transition-transform duration-500 flex items-center justify-center ${isCardHovered ? "-rotate-[8deg] scale-105" : "-rotate-[12deg] scale-100"}`}>
-                    <div className="relative w-full aspect-[2.5/1]">
+                  <div className={`absolute bottom-[8%] left-1/2 -translate-x-1/2 w-[105%] z-20 pointer-events-none transition-transform duration-500 flex items-center justify-center ${isCardHovered ? "-rotate-[8deg] scale-105" : "-rotate-[12deg] scale-100"}`}>
+                    <div className="relative w-full aspect-[2.5/1] bg-black/70 backdrop-blur-sm shadow-[0_0_15px_rgba(0,0,0,0.9)] flex items-center justify-center rounded-sm">
                       <Image 
                         src={getStatusOverlay(game.status)!} 
                         alt={game.status}
                         fill
-                        className="object-contain drop-shadow-[2px_4px_6px_rgba(0,0,0,0.8)]"
+                        className="object-contain p-1 drop-shadow-[2px_2px_4px_rgba(0,0,0,1)]"
                         draggable={false}
                       />
                     </div>
