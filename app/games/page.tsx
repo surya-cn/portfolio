@@ -7,6 +7,8 @@ export const metadata = {
   description: "Games I've completed, am currently playing, or have wishlisted.",
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function GamesPage() {
   // Fetch games on the server (bypassing the client-side for initial load)
   const games = await getGames();

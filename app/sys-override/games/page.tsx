@@ -1,12 +1,11 @@
 import { getGames } from "@/app/actions/games";
 import AddGameForm from "./AddGameForm";
-import GameAdminCard from "./GameAdminCard";
 import OverlayManagerForm from "./OverlayManagerForm";
 import LogoutButton from "./LogoutButton";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import Link from "next/link";
+import AdminGamesList from "./AdminGamesList";
 
 export default async function GamesAdminPage() {
   const session = await getServerSession(authOptions);
@@ -27,9 +26,6 @@ export default async function GamesAdminPage() {
             <p className="font-mono text-[var(--text-secondary)] mt-2">Games Database Management</p>
           </div>
           <div className="flex items-center gap-6">
-            <Link href="/games" className="font-mono text-sm underline decoration-[var(--accent-cyan)] decoration-2 underline-offset-4 hover:text-[var(--accent-cyan)] transition-colors">
-              VIEW LIVE PAGE
-            </Link>
             <LogoutButton />
           </div>
         </header>
@@ -43,23 +39,7 @@ export default async function GamesAdminPage() {
           </div>
 
           {/* Right Column: Existing Games */}
-          <div className="lg:col-span-2 flex flex-col gap-4">
-            <h2 className="font-heading text-xl text-[var(--text-primary)] mb-2">
-              Existing Entries ({games.length})
-            </h2>
-            
-            {games.length === 0 ? (
-              <p className="font-mono text-[var(--text-secondary)] italic border-2 border-dashed border-[var(--border)] p-8 text-center">
-                No games found in the database.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {games.map(game => (
-                  <GameAdminCard key={game.id} game={game} />
-                ))}
-              </div>
-            )}
-          </div>
+          <AdminGamesList games={games} />
         </div>
       </div>
     </div>
