@@ -16,6 +16,13 @@ export default function ContactInfo() {
       link: null,
     },
     {
+      icon: Mail,
+      label: "Business Email",
+      value: "contact@thelazygeniusxd.com",
+      color: "var(--accent-cyan)",
+      link: null,
+    },
+    {
       icon: Globe,
       label: "LinkedIn",
       value: "/in/surya-c-n",
