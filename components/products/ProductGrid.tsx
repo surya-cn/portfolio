@@ -37,24 +37,6 @@ export default function ProductGrid() {
           <ProductCard key={product.id} product={product} index={index} />
         ))}
         
-        {/* Coming Soon Card */}
-        {filter === "all" || filter === "game-dev" ? (
-          <motion.div
-            layout
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="bg-[var(--bg-secondary)] p-6 flex flex-col items-center justify-center border-4 border-dashed border-[var(--border)] shadow-pixel relative overflow-hidden group min-h-[300px]"
-          >
-            <div className="absolute inset-0 bg-[var(--bg-secondary)] filter blur-md opacity-50 group-hover:opacity-10 transition-opacity duration-700" />
-            <div className="relative z-10 flex flex-col items-center text-center">
-              <span className="px-3 py-1 bg-[var(--accent-red)] text-[var(--bg-primary)] font-heading text-[10px] uppercase font-bold mb-4 transform -rotate-12 group-hover:rotate-0 transition-transform">
-                CLASSIFIED
-              </span>
-              <h2 className="text-xl font-heading font-bold text-[var(--text-secondary)]">Project &apos;Chimera&apos;</h2>
-              <p className="text-sm font-mono text-[var(--border)] mt-2">[ UNDER DEVELOPMENT ]</p>
-            </div>
-          </motion.div>
-        ) : null}
       </motion.div>
     </div>
   );

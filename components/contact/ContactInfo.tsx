@@ -3,15 +3,17 @@
 import { motion } from "framer-motion";
 import { PERSONAL_INFO } from "@/lib/data";
 import { Mail, Globe, Briefcase } from "lucide-react";
+import { useState } from "react";
 
 export default function ContactInfo() {
+  const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
   const cards = [
     {
       icon: Mail,
       label: "Email",
       value: PERSONAL_INFO.email,
       color: "var(--accent-purple)",
-      link: `mailto:${PERSONAL_INFO.email}`,
+      link: null,
     },
     {
       icon: Globe,
@@ -30,9 +32,10 @@ export default function ContactInfo() {
     },
   ];
 
-  const handleCopy = (text: string) => {
+  const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
-    // Could add a toast notification here
+    setCopiedLabel(label);
+    setTimeout(() => setCopiedLabel(null), 2000);
   };
 
   return (
@@ -50,7 +53,7 @@ export default function ContactInfo() {
             style={{ '--hover-color': card.color } as React.CSSProperties}
             onClick={() => {
               if (card.link) window.open(card.link, "_blank");
-              else handleCopy(card.value);
+              else handleCopy(card.value, card.label);
             }}
           >
             <div className="w-12 h-12 bg-[var(--bg-primary)] border-2 border-[var(--border)] flex items-center justify-center group-hover:border-current transition-colors" style={{ color: card.color }}>
@@ -63,7 +66,7 @@ export default function ContactInfo() {
                 {card.pulse && <span className="w-2 h-2 animate-pulse border border-[var(--bg-primary)]" style={{ backgroundColor: card.color }} />}
               </div>
               <div className="font-mono text-sm text-[var(--text-primary)] group-hover:text-current transition-colors relative" style={{ color: card.color }}>
-                {card.value}
+                {copiedLabel === card.label ? "Copied!" : card.value}
                 {card.link && <span className="absolute bottom-0 left-0 w-full h-[1px] bg-current scale-x-0 group-hover:scale-x-100 transition-transform origin-left" />}
               </div>
             </div>

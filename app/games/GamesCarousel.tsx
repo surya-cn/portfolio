@@ -185,7 +185,7 @@ export default function GamesCarousel({ games, overlayUrls }: GamesCarouselProps
                   src={game.cover_image_url} 
                   alt={game.name}
                   fill
-                  className={`object-cover z-0 filter transition-all duration-500 ${isCardHovered ? "brightness-100" : "brightness-75"}`}
+                  className="object-cover z-0 transition-all duration-500"
                   sizes="(max-width: 768px) 256px, 288px"
                   draggable={false} 
                 />
