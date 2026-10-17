@@ -584,30 +584,23 @@ export default function GlobalBackground() {
     };
     initClusters();
 
-    let animationFrameId: number;
+    let animationFrameId: number | null = null;
+    const motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-    const render = () => {
-      animationFrameId = requestAnimationFrame(render);
-      const now = Date.now();
-      const dt = now - lastTime;
-      if (dt < frameDelay) return;
-      lastTime = now - (dt % frameDelay);
-
+    const renderFrame = (updatePhysics = true) => {
       ctx.clearRect(0, 0, width, height);
-
-      // SCROLL TILING OFFSET
       const sy = window.scrollY;
-      
+
       ctx.save();
       ctx.translate(0, -sy);
 
       clusters.forEach(c => {
-        // Update physics
-        c.pac.update();
-        c.inv.update();
-        c.tet.update();
+        if (updatePhysics) {
+          c.pac.update();
+          c.inv.update();
+          c.tet.update();
+        }
 
-        // Render
         c.pac.render(ctx);
         c.inv.render(ctx);
         c.tet.render(ctx);
@@ -616,12 +609,72 @@ export default function GlobalBackground() {
       ctx.restore();
     };
 
-    render();
+    const startLoop = () => {
+      if (animationFrameId !== null || motionMedia.matches || document.hidden) return;
+
+      const render = () => {
+        animationFrameId = requestAnimationFrame(render);
+        const now = Date.now();
+        const dt = now - lastTime;
+        if (dt < frameDelay) return;
+        lastTime = now - (dt % frameDelay);
+
+        renderFrame(true);
+      };
+
+      animationFrameId = requestAnimationFrame(render);
+    };
+
+    const stopLoop = () => {
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+    };
+
+    if (motionMedia.matches) {
+      // Under reduced motion: render one static snapshot and do not loop
+      renderFrame(false);
+    } else {
+      startLoop();
+    }
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        stopLoop();
+      } else if (!motionMedia.matches) {
+        lastTime = Date.now();
+        startLoop();
+      }
+    };
+
+    const handleMotionChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        stopLoop();
+        renderFrame(false);
+      } else {
+        startLoop();
+      }
+    };
+
+    // Keep static frame updated if user scrolls under reduced motion
+    const handleScrollStatic = () => {
+      if (motionMedia.matches) {
+        renderFrame(false);
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    motionMedia.addEventListener?.("change", handleMotionChange);
+    window.addEventListener("scroll", handleScrollStatic, { passive: true });
 
     return () => {
       window.removeEventListener("resize", setSize);
+      window.removeEventListener("scroll", handleScrollStatic);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      motionMedia.removeEventListener?.("change", handleMotionChange);
       clearInterval(pollInterval);
-      cancelAnimationFrame(animationFrameId);
+      stopLoop();
     };
   }, []);
 

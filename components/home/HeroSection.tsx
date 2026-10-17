@@ -11,6 +11,10 @@ function StatCard({ stat, i }: { stat: { value: string; label: string; color: st
   const [isGlitching, setIsGlitching] = useState(false);
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+
     let timeoutId: NodeJS.Timeout;
     const runGlitchSequence = () => {
       setIsGlitching(true);

@@ -2,8 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
-* {
-  cursor: none !important;
+@media (pointer: fine) {
+  *:not(input):not(textarea):not(select):not([contenteditable="true"]) {
+    cursor: none !important;
+  }
 }
 
 :root {
@@ -158,3 +160,13 @@
   pointer-events: none;
   animation: horizontal-shatter-1 0.25s infinite linear;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .glitch-rgb::before,
+  .glitch-rgb::after,
+  .glitch-active::before {
+    animation: none !important;
+    display: none !important;
+  }
+}
+

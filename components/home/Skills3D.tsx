@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useMemo } from "react";
+import { useRef, useMemo, useEffect, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
@@ -11,23 +11,30 @@ interface NodeProps {
   skill: string;
   color: string;
   ringLevel: number;
+  shouldReduceMotion: boolean;
 }
 
-function SkillNode({ position, skill, color, ringLevel }: NodeProps) {
+function SkillNode({ position, skill, color, ringLevel, shouldReduceMotion }: NodeProps) {
   const ref = useRef<THREE.Mesh>(null);
   
   // Calculate true radius and initial angle
   const radius = useMemo(() => Math.sqrt(position[0] ** 2 + position[2] ** 2), [position]);
   const offset = useMemo(() => Math.atan2(position[2], position[0]), [position]);
 
-  // Simple orbit animation
+  // Orbit animation (frozen when user prefers reduced motion)
   useFrame(({ clock }) => {
     if (ref.current) {
-      const t = clock.getElapsedTime() * (0.2 / ringLevel) + offset;
-      ref.current.position.x = Math.cos(t) * radius;
-      ref.current.position.z = Math.sin(t) * radius;
-      // Slight vertical bobbing
-      ref.current.position.y = Math.sin(t * 2 + offset) * 0.5;
+      if (shouldReduceMotion) {
+        ref.current.position.x = Math.cos(offset) * radius;
+        ref.current.position.z = Math.sin(offset) * radius;
+        ref.current.position.y = 0;
+      } else {
+        const t = clock.getElapsedTime() * (0.2 / ringLevel) + offset;
+        ref.current.position.x = Math.cos(t) * radius;
+        ref.current.position.z = Math.sin(t) * radius;
+        // Slight vertical bobbing
+        ref.current.position.y = Math.sin(t * 2 + offset) * 0.5;
+      }
     }
   });
 
@@ -36,7 +43,8 @@ function SkillNode({ position, skill, color, ringLevel }: NodeProps) {
       <sphereGeometry args={[0.15, 16, 16]} />
       <meshBasicMaterial color={color} />
       <Html distanceFactor={10} zIndexRange={[100, 0]}>
-        <div className="bg-[var(--bg-card)] border border-[var(--border)] px-2 py-1 rounded text-xs font-mono text-[var(--text-primary)] whitespace-nowrap backdrop-blur-sm select-none hover:border-[var(--accent-cyan)] transition-colors pointer-events-auto">
+        {/* Replaced per-node backdrop-blur with solid high-contrast background to eliminate fill-rate stutter */}
+        <div className="bg-[var(--bg-primary)] border border-[var(--border)] px-2 py-1 rounded text-xs font-mono text-[var(--text-primary)] whitespace-nowrap shadow-[2px_2px_0_rgba(0,0,0,0.8)] select-none hover:border-[var(--accent-cyan)] transition-colors pointer-events-auto">
           {skill}
         </div>
       </Html>
@@ -44,13 +52,15 @@ function SkillNode({ position, skill, color, ringLevel }: NodeProps) {
   );
 }
 
-function SkillRings() {
+function SkillRings({ shouldReduceMotion }: { shouldReduceMotion: boolean }) {
   const groupRef = useRef<THREE.Group>(null);
   
-  // Rotate entire system slowly
+  // Rotate entire system slowly (frozen on reduced motion)
   useFrame((_, delta) => {
     if (groupRef.current) {
-      groupRef.current.rotation.y += delta * 0.05;
+      if (!shouldReduceMotion) {
+        groupRef.current.rotation.y += delta * 0.05;
+      }
       groupRef.current.rotation.z = 0.2; // Tilt the orbit rings
     }
   });
@@ -74,6 +84,7 @@ function SkillRings() {
             skill={skill}
             color={color}
             ringLevel={category.ringLevel}
+            shouldReduceMotion={shouldReduceMotion}
           />
         );
       });
@@ -87,7 +98,7 @@ function SkillRings() {
       );
     });
     return result;
-  }, []);
+  }, [shouldReduceMotion]);
 
   return (
     <group ref={groupRef}>
@@ -107,12 +118,23 @@ function SkillRings() {
 }
 
 export default function Skills3D() {
+  const [shouldReduceMotion, setShouldReduceMotion] = useState(false);
+
+  useEffect(() => {
+    const motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setShouldReduceMotion(motionMedia.matches);
+
+    const handler = (e: MediaQueryListEvent) => setShouldReduceMotion(e.matches);
+    motionMedia.addEventListener?.("change", handler);
+    return () => motionMedia.removeEventListener?.("change", handler);
+  }, []);
+
   return (
     <div className="w-full h-[600px] relative z-0">
       <Canvas camera={{ position: [0, 5, 12], fov: 45 }} gl={{ antialias: false, powerPreference: "low-power" }}>
         <fog attach="fog" args={["#050508", 10, 25]} />
-        <OrbitControls enableZoom={false} enablePan={false} autoRotate autoRotateSpeed={0.5} />
-        <SkillRings />
+        <OrbitControls enableZoom={false} enablePan={false} autoRotate={!shouldReduceMotion} autoRotateSpeed={0.5} />
+        <SkillRings shouldReduceMotion={shouldReduceMotion} />
       </Canvas>
     </div>
   );

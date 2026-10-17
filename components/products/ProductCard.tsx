@@ -24,6 +24,10 @@ export default function ProductCard({ product, index }: ProductCardProps) {
   const [isGlitching, setIsGlitching] = useState(false);
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+
     let timeoutId: NodeJS.Timeout;
     const runGlitchSequence = () => {
       setIsGlitching(true);

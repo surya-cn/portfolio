@@ -1,22 +1,26 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useEffect, useState } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Stars, Float, Edges } from "@react-three/drei";
 import * as THREE from "three";
 
-function Dodecahedron() {
+function Dodecahedron({ shouldReduceMotion }: { shouldReduceMotion: boolean }) {
   const meshRef = useRef<THREE.Mesh>(null);
 
   useFrame((state, delta) => {
-    if (meshRef.current) {
+    if (meshRef.current && !shouldReduceMotion) {
       meshRef.current.rotation.x += delta * 0.2;
       meshRef.current.rotation.y += delta * 0.3;
     }
   });
 
   return (
-    <Float speed={2} rotationIntensity={1.5} floatIntensity={2}>
+    <Float
+      speed={shouldReduceMotion ? 0 : 2}
+      rotationIntensity={shouldReduceMotion ? 0 : 1.5}
+      floatIntensity={shouldReduceMotion ? 0 : 2}
+    >
       <mesh ref={meshRef} position={[2.5, 0, 0]}>
         <dodecahedronGeometry args={[2.5]} />
         <meshBasicMaterial color="#050508" transparent opacity={0.8} />
@@ -39,12 +43,23 @@ function Dodecahedron() {
 }
 
 export default function Hero3D() {
+  const [shouldReduceMotion, setShouldReduceMotion] = useState(false);
+
+  useEffect(() => {
+    const motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setShouldReduceMotion(motionMedia.matches);
+
+    const handler = (e: MediaQueryListEvent) => setShouldReduceMotion(e.matches);
+    motionMedia.addEventListener?.("change", handler);
+    return () => motionMedia.removeEventListener?.("change", handler);
+  }, []);
+
   return (
     <div className="absolute inset-0 z-0 pointer-events-none mix-blend-screen">
       <Canvas camera={{ position: [0, 0, 8], fov: 45 }} gl={{ antialias: false, powerPreference: "low-power" }}>
         <fog attach="fog" args={["#050508", 5, 15]} />
-        <Stars radius={50} depth={50} count={2000} factor={4} saturation={1} fade speed={1} />
-        <Dodecahedron />
+        <Stars radius={50} depth={50} count={2000} factor={4} saturation={1} fade speed={shouldReduceMotion ? 0 : 1} />
+        <Dodecahedron shouldReduceMotion={shouldReduceMotion} />
       </Canvas>
     </div>
   );
