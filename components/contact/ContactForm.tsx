@@ -47,7 +47,7 @@ export default function ContactForm({ onStatusChange }: ContactFormProps = {}) {
     }
   };
 
-  const inputClasses = "w-full bg-[var(--bg-primary)] border-2 border-[var(--border)] px-4 py-3 font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-yellow)] transition-colors";
+  const inputClasses = "w-full bg-[var(--bg-primary)] border-2 border-[var(--border)] px-4 py-3 font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-yellow)] transition-colors cursor-text";
   const labelClasses = "block font-heading text-xs text-[var(--text-secondary)] uppercase tracking-widest mb-2 flex items-center gap-2";
 
   return (
@@ -121,13 +121,14 @@ export default function ContactForm({ onStatusChange }: ContactFormProps = {}) {
               )}
 
               <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
+                whileHover={status === "sending" ? undefined : { scale: 1.02, y: -2 }}
+                whileTap={status === "sending" ? undefined : { scale: 0.97, y: 0 }}
+                transition={{ type: "spring", bounce: 0, duration: 0.2 }}
                 disabled={status === "sending"}
-                className={`w-full py-4 font-heading font-bold uppercase tracking-widest border-4 transition-all
+                className={`w-full py-4 font-heading font-bold uppercase tracking-widest border-4 transition-colors
                   ${status === "sending" 
                     ? "bg-[var(--border)] text-[var(--text-secondary)] border-[var(--border)] cursor-wait" 
-                    : "bg-[var(--accent-yellow)] text-[var(--text-primary)] dark:text-[#0a0612] border-[var(--accent-yellow)] hover:-translate-y-1 hover:shadow-pixel-yellow shadow-pixel"
+                    : "bg-[var(--accent-yellow)] text-[var(--text-primary)] dark:text-[#0a0612] border-[var(--accent-yellow)] hover:shadow-pixel-yellow shadow-pixel"
                   }
                 `}
               >

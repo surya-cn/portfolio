@@ -14,11 +14,39 @@ export default function MatrixRain({ active }: { active: boolean }) {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*";
+    const fontSize = 14;
+
+    const renderStaticFrame = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      ctx.fillStyle = "rgba(5, 5, 8, 0.85)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "rgba(0, 255, 204, 0.3)";
+      ctx.font = `${fontSize}px 'JetBrains Mono', monospace`;
+      const cols = canvas.width / fontSize;
+      const rows = Math.floor(canvas.height / fontSize);
+      for (let i = 0; i < cols; i++) {
+        for (let j = 1; j < rows; j += 3) {
+          const text = chars.charAt((i * 7 + j * 13) % chars.length);
+          ctx.fillText(text, i * fontSize, j * fontSize);
+        }
+      }
+    };
+
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReducedMotion) {
+      renderStaticFrame();
+      window.addEventListener("resize", renderStaticFrame);
+      return () => {
+        window.removeEventListener("resize", renderStaticFrame);
+      };
+    }
+
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
 
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%^&*";
-    const fontSize = 14;
     const columns = canvas.width / fontSize;
     const drops: number[] = [];
 

@@ -65,7 +65,7 @@ export default function ProductCard({ product, index }: ProductCardProps) {
         boxShadow: { duration: 0.1 },
         borderColor: { duration: 0.1 }
       }}
-      className={`bg-[var(--bg-secondary)] p-6 flex flex-col justify-between h-full group relative overflow-hidden transition-all duration-300 hover:-translate-y-2 border-4 border-[var(--border)] shadow-pixel
+      className={`bg-[var(--bg-secondary)] p-6 flex flex-col justify-between h-full group relative overflow-hidden border-4 border-[var(--border)] shadow-pixel transition-colors duration-200
         ${product.colSpan === 2 ? "md:col-span-2" : ""}
         ${product.colSpan === 3 ? "md:col-span-3" : ""}
       `}
@@ -73,8 +73,15 @@ export default function ProductCard({ product, index }: ProductCardProps) {
         boxShadow: `0 0 0 rgba(0,0,0,0)`, // initial
       }}
       whileHover={{
+        y: -6,
         boxShadow: `6px 6px 0px 0px ${glowColor}`,
-        borderColor: glowColor
+        borderColor: glowColor,
+        transition: { type: "spring", bounce: 0, duration: 0.25 },
+      }}
+      whileTap={{
+        scale: 0.98,
+        y: -2,
+        transition: { type: "spring", bounce: 0, duration: 0.15 },
       }}
     >
       <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">

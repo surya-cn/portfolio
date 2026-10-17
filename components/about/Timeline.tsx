@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { EXPERIENCES } from "@/lib/data";
 import SineWaveLine from "./SineWaveLine";
 import { ChevronDown, ChevronUp, Trophy } from "lucide-react";
@@ -84,36 +84,46 @@ export default function Timeline() {
 
 function NestedProjects({ projects }: { projects: NonNullable<typeof EXPERIENCES[0]["projects"]> }) {
   const [expanded, setExpanded] = useState(false);
+  const shouldReduceMotion = useReducedMotion();
 
   return (
     <div className="mt-6 pt-4 border-t border-[var(--border)]">
-      <button 
+      <motion.button 
+        whileTap={{ scale: 0.97 }}
         onClick={() => setExpanded(!expanded)}
         className="flex items-center gap-2 text-[var(--accent-yellow)] hover:opacity-80 font-mono text-sm transition-opacity"
       >
         <span>{projects.length} Client Projects</span>
         {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-      </button>
+      </motion.button>
 
-      {expanded && (
-        <motion.div 
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: "auto" }}
-          className="flex flex-col gap-6 mt-4 pl-2 md:pl-4 border-l-2 border-[var(--border)] overflow-hidden"
-        >
-          {projects.map((proj) => (
-            <div key={proj.id} className="flex flex-col gap-1">
-              <h5 className="text-[var(--text-primary)] font-bold">{proj.name}</h5>
-              <p className="text-xs font-mono text-[var(--text-secondary)]">{proj.subtitle} | {proj.duration}</p>
-              <ul className="flex flex-col gap-2 mt-2 text-sm text-[var(--text-secondary)] list-disc list-inside marker:text-[var(--border)]">
-                {proj.bullets.map((b, i) => (
-                  <li key={i}><span className="relative -left-1">{b}</span></li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </motion.div>
-      )}
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div 
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={
+              shouldReduceMotion
+                ? { duration: 0.15 }
+                : { type: "spring", bounce: 0, duration: 0.35 }
+            }
+            className="flex flex-col gap-6 mt-4 pl-2 md:pl-4 border-l-2 border-[var(--border)] overflow-hidden"
+          >
+            {projects.map((proj) => (
+              <div key={proj.id} className="flex flex-col gap-1">
+                <h5 className="text-[var(--text-primary)] font-bold">{proj.name}</h5>
+                <p className="text-xs font-mono text-[var(--text-secondary)]">{proj.subtitle} | {proj.duration}</p>
+                <ul className="flex flex-col gap-2 mt-2 text-sm text-[var(--text-secondary)] list-disc list-inside marker:text-[var(--border)]">
+                  {proj.bullets.map((b, i) => (
+                    <li key={i}><span className="relative -left-1">{b}</span></li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

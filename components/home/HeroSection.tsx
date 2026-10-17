@@ -122,18 +122,20 @@ export default function HeroSection() {
             <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
               <Link href="/products" passHref className="w-full sm:w-auto">
                 <motion.button 
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  className="w-full sm:w-auto px-6 py-3 bg-[var(--accent-yellow)] border-4 border-[var(--accent-yellow)] text-[var(--text-primary)] dark:text-[#0a0612] font-heading font-bold uppercase hover:-translate-y-1 hover:shadow-pixel-yellow transition-all shadow-pixel"
+                  whileHover={{ scale: 1.04, y: -3 }}
+                  whileTap={{ scale: 0.96, y: 0 }}
+                  transition={{ type: "spring", bounce: 0, duration: 0.2 }}
+                  className="w-full sm:w-auto px-6 py-3 bg-[var(--accent-yellow)] border-4 border-[var(--accent-yellow)] text-[var(--text-primary)] dark:text-[#0a0612] font-heading font-bold uppercase hover:shadow-pixel-yellow transition-colors shadow-pixel"
                 >
                   View My Work
                 </motion.button>
               </Link>
               <Link href="/contact" passHref className="w-full sm:w-auto">
                 <motion.button 
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                  className="w-full sm:w-auto px-6 py-3 bg-transparent border border-[var(--border)] text-[var(--text-primary)] font-mono font-bold uppercase hover:border-[var(--accent-purple)] hover:text-[var(--accent-purple)] transition-all"
+                  whileHover={{ scale: 1.04, y: -3 }}
+                  whileTap={{ scale: 0.96, y: 0 }}
+                  transition={{ type: "spring", bounce: 0, duration: 0.2 }}
+                  className="w-full sm:w-auto px-6 py-3 bg-transparent border border-[var(--border)] text-[var(--text-primary)] font-mono font-bold uppercase hover:border-[var(--accent-purple)] hover:text-[var(--accent-purple)] transition-colors"
                 >
                   Contact Me
                 </motion.button>

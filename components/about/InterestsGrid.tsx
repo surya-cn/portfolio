@@ -54,8 +54,9 @@ export default function InterestsGrid() {
             <motion.div
               key={interest.id}
               variants={itemVariants}
-              whileHover={shouldReduceMotion ? {} : { y: -5, scale: 1.02 }}
-              className="bg-[var(--bg-secondary)] p-6 border-4 border-[var(--border)] flex flex-col gap-4 group hover:border-[var(--accent-yellow)] transition-all shadow-pixel hover:shadow-pixel-yellow"
+              whileHover={shouldReduceMotion ? {} : { y: -5, scale: 1.02, transition: { type: "spring", bounce: 0, duration: 0.2 } }}
+              whileTap={shouldReduceMotion ? {} : { scale: 0.98, y: -2, transition: { type: "spring", bounce: 0, duration: 0.15 } }}
+              className="bg-[var(--bg-secondary)] p-6 border-4 border-[var(--border)] flex flex-col gap-4 group hover:border-[var(--accent-yellow)] transition-colors shadow-pixel hover:shadow-pixel-yellow"
             >
               <div className="w-12 h-12 bg-[var(--bg-primary)] border-2 border-[var(--border)] flex items-center justify-center group-hover:border-[var(--accent-yellow)] transition-colors">
                 <Icon size={24} className="text-[var(--text-secondary)] group-hover:text-[var(--accent-yellow)] transition-colors" />

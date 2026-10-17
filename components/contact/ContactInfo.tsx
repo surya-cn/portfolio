@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { PERSONAL_INFO } from "@/lib/data";
 import { Mail, Globe, Briefcase } from "lucide-react";
 import { useState } from "react";
@@ -55,8 +55,9 @@ export default function ContactInfo() {
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.2 + i * 0.1, duration: 0.5 }}
-            whileHover={{ scale: 1.02, x: -5 }}
-            className="bg-[var(--bg-secondary)] p-4 border-4 border-[var(--border)] shadow-pixel flex items-center gap-4 group cursor-pointer transition-all relative overflow-hidden hover:-translate-y-1"
+            whileHover={{ scale: 1.02, x: -4, y: -2, transition: { type: "spring", bounce: 0, duration: 0.2 } }}
+            whileTap={{ scale: 0.97, x: -2, y: 0, transition: { type: "spring", bounce: 0, duration: 0.15 } }}
+            className="bg-[var(--bg-secondary)] p-4 border-4 border-[var(--border)] shadow-pixel flex items-center gap-4 group cursor-pointer transition-colors relative overflow-hidden"
             style={{ '--hover-color': card.color } as React.CSSProperties}
             onClick={() => {
               if (card.link) window.open(card.link, "_blank");
@@ -73,7 +74,31 @@ export default function ContactInfo() {
                 {card.pulse && <span className="w-2 h-2 animate-pulse border border-[var(--bg-primary)]" style={{ backgroundColor: card.color }} />}
               </div>
               <div className="font-mono text-sm text-[var(--text-primary)] group-hover:text-current transition-colors relative" style={{ color: card.color }}>
-                {copiedLabel === card.label ? "Copied!" : card.value}
+                <AnimatePresence mode="wait">
+                  {copiedLabel === card.label ? (
+                    <motion.span
+                      key="copied"
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: 4 }}
+                      transition={{ duration: 0.15 }}
+                      className="inline-block font-bold text-[var(--accent-green)]"
+                    >
+                      Copied!
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="val"
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.15 }}
+                      className="inline-block"
+                    >
+                      {card.value}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
                 {card.link && <span className="absolute bottom-0 left-0 w-full h-[1px] bg-current scale-x-0 group-hover:scale-x-100 transition-transform origin-left" />}
               </div>
             </div>

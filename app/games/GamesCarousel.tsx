@@ -160,7 +160,7 @@ export default function GamesCarousel({ games, overlayUrls }: GamesCarouselProps
     const lw = listWidth.get();
     if (lw === 0) return;
     const jumpDist = (lw / games.length) * 3;
-    const offset = direction === "left" ? -jumpDist : jumpDist;
+    const offset = direction === "left" ? jumpDist : -jumpDist;
 
     // Interrupt any active movement and read live presentation value
     stopActiveAnimation();
@@ -285,7 +285,7 @@ export default function GamesCarousel({ games, overlayUrls }: GamesCarouselProps
               }}
             >
               <div
-                className={`absolute inset-0 bg-white/5 dark:bg-black/20 backdrop-blur-md border-2 overflow-hidden transition-all duration-300 ${
+                className={`absolute inset-0 bg-white/5 dark:bg-black/20 backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none [@media(prefers-reduced-transparency:reduce)]:bg-[var(--bg-secondary)] [@media(prefers-contrast:more)]:border-[3px] [@media(prefers-contrast:more)]:border-white border-2 overflow-hidden transition-all duration-300 ${
                   isCardHovered
                     ? "border-[var(--accent-cyan)] shadow-pixel shadow-[var(--accent-cyan)]/50"
                     : "border-white/20 dark:border-white/10 shadow-[8px_8px_0_rgba(0,0,0,0.5)]"
@@ -335,7 +335,7 @@ export default function GamesCarousel({ games, overlayUrls }: GamesCarouselProps
 
             {/* BACK FACE (Notes & Rating) */}
             <motion.div
-              className="absolute inset-0 bg-[var(--bg-secondary)] border-2 border-[var(--accent-cyan)] shadow-[8px_8px_0_rgba(0,0,0,0.5)] flex flex-col p-5"
+              className="absolute inset-0 bg-[var(--bg-secondary)] border-2 border-[var(--accent-cyan)] [@media(prefers-contrast:more)]:border-[3px] [@media(prefers-contrast:more)]:border-white shadow-[8px_8px_0_rgba(0,0,0,0.5)] flex flex-col p-5"
               animate={
                 shouldReduceMotion
                   ? { opacity: isFlipped ? 1 : 0 }
@@ -393,7 +393,7 @@ export default function GamesCarousel({ games, overlayUrls }: GamesCarouselProps
       <div className="absolute top-1/2 -translate-y-1/2 left-2 md:left-8 z-30">
         <button
           onClick={() => handleJump("left")}
-          className="bg-[var(--bg-secondary)]/90 backdrop-blur-md border-2 border-[var(--border)] p-3 text-[var(--accent-yellow)] hover:bg-[var(--accent-purple)] hover:text-white transition-all shadow-pixel active:translate-y-1 hover:-translate-x-1"
+          className="bg-[var(--bg-secondary)]/90 backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none [@media(prefers-reduced-transparency:reduce)]:bg-[var(--bg-secondary)] [@media(prefers-contrast:more)]:border-[3px] [@media(prefers-contrast:more)]:border-white border-2 border-[var(--border)] p-3 text-[var(--accent-yellow)] hover:bg-[var(--accent-purple)] hover:text-white transition-all shadow-pixel active:translate-y-1 hover:-translate-x-1"
           aria-label="Previous 3 games"
         >
           <ChevronLeft size={24} />
@@ -403,7 +403,7 @@ export default function GamesCarousel({ games, overlayUrls }: GamesCarouselProps
       <div className="absolute top-1/2 -translate-y-1/2 right-2 md:right-8 z-30">
         <button
           onClick={() => handleJump("right")}
-          className="bg-[var(--bg-secondary)]/90 backdrop-blur-md border-2 border-[var(--border)] p-3 text-[var(--accent-yellow)] hover:bg-[var(--accent-purple)] hover:text-white transition-all shadow-pixel active:translate-y-1 hover:translate-x-1"
+          className="bg-[var(--bg-secondary)]/90 backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none [@media(prefers-reduced-transparency:reduce)]:bg-[var(--bg-secondary)] [@media(prefers-contrast:more)]:border-[3px] [@media(prefers-contrast:more)]:border-white border-2 border-[var(--border)] p-3 text-[var(--accent-yellow)] hover:bg-[var(--accent-purple)] hover:text-white transition-all shadow-pixel active:translate-y-1 hover:translate-x-1"
           aria-label="Next 3 games"
         >
           <ChevronRight size={24} />
