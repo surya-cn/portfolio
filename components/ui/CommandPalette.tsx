@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useTheme } from "@/components/layout/ThemeProvider";
 import DOMPurify from "isomorphic-dompurify";
 import { useRetroAudio } from "@/hooks/useRetroAudio";
@@ -51,6 +51,17 @@ export default function CommandPalette() {
   const intervalsRef = useRef<NodeJS.Timeout[]>([]);
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+
+  const shouldReduceMotion = useReducedMotion();
+  const [reduceTransparency, setReduceTransparency] = useState(false);
+
+  useEffect(() => {
+    const transparencyMedia = window.matchMedia("(prefers-reduced-transparency: reduce)");
+    setReduceTransparency(transparencyMedia.matches);
+    const handler = (e: MediaQueryListEvent) => setReduceTransparency(e.matches);
+    transparencyMedia.addEventListener?.("change", handler);
+    return () => transparencyMedia.removeEventListener?.("change", handler);
+  }, []);
 
   // Audio Engine
   const {
@@ -607,16 +618,20 @@ export default function CommandPalette() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm"
+            className={`fixed inset-0 z-50 ${reduceTransparency ? "bg-black/90" : "bg-black/60 backdrop-blur-sm"}`}
             onClick={() => setIsOpen(false)}
           />
           {/* Full-viewport centering wrapper — flex-based to avoid Framer Motion transform conflicts */}
           <div className="fixed inset-0 z-[60] flex items-start md:items-center justify-center pt-4 md:pt-0 pointer-events-none" onClick={() => setIsOpen(false)}>
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: -20 }}
+            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: -20 }}
-            transition={{ duration: 0.15 }}
+            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96, y: 12 }}
+            transition={
+              shouldReduceMotion
+                ? { duration: 0.15 }
+                : { type: "spring", bounce: 0, duration: 0.35 }
+            }
             className="max-w-5xl w-[95%] max-h-[95vh] overflow-y-auto bg-[var(--accent-purple)] rounded-t-[2rem] rounded-b-[4rem] md:rounded-t-[4rem] md:rounded-b-[8rem] border-[6px] border-[rgba(0,0,0,0.5)] shadow-pixel font-mono flex flex-col md:flex-row items-center justify-between p-4 md:p-8 gap-4 md:gap-8 pointer-events-auto"
             onClick={(e) => e.stopPropagation()}
           >

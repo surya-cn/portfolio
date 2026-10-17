@@ -43,7 +43,9 @@ function Dodecahedron({ shouldReduceMotion }: { shouldReduceMotion: boolean }) {
 }
 
 export default function Hero3D() {
+  const containerRef = useRef<HTMLDivElement>(null);
   const [shouldReduceMotion, setShouldReduceMotion] = useState(false);
+  const [isInView, setIsInView] = useState(true);
 
   useEffect(() => {
     const motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -51,12 +53,32 @@ export default function Hero3D() {
 
     const handler = (e: MediaQueryListEvent) => setShouldReduceMotion(e.matches);
     motionMedia.addEventListener?.("change", handler);
-    return () => motionMedia.removeEventListener?.("change", handler);
+
+    // Pause WebGL rendering loop when scrolled off-screen
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsInView(entry.isIntersecting);
+      },
+      { threshold: 0 }
+    );
+
+    if (containerRef.current) {
+      observer.observe(containerRef.current);
+    }
+
+    return () => {
+      observer.disconnect();
+      motionMedia.removeEventListener?.("change", handler);
+    };
   }, []);
 
   return (
-    <div className="absolute inset-0 z-0 pointer-events-none mix-blend-screen">
-      <Canvas camera={{ position: [0, 0, 8], fov: 45 }} gl={{ antialias: false, powerPreference: "low-power" }}>
+    <div ref={containerRef} className="absolute inset-0 z-0 pointer-events-none mix-blend-screen">
+      <Canvas
+        frameloop={isInView ? "always" : "never"}
+        camera={{ position: [0, 0, 8], fov: 45 }}
+        gl={{ antialias: false, powerPreference: "low-power" }}
+      >
         <fog attach="fog" args={["#050508", 5, 15]} />
         <Stars radius={50} depth={50} count={2000} factor={4} saturation={1} fade speed={shouldReduceMotion ? 0 : 1} />
         <Dodecahedron shouldReduceMotion={shouldReduceMotion} />
