@@ -1,6 +1,12 @@
 {
   "framework": "nextjs",
   "regions": ["bom1"],
+  "crons": [
+    {
+      "path": "/api/cron/keep-alive",
+      "schedule": "0 0 */3 * *"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
