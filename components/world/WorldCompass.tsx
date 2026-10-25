@@ -14,7 +14,6 @@ interface WorldCompassProps {
 export default function WorldCompass({
   playerPosRef,
   camYawRef,
-  dayFactor = 1.0,
   isHidden = false,
   currentDistrict = "city",
 }: WorldCompassProps) {
@@ -22,9 +21,7 @@ export default function WorldCompass({
   const [distPrimary, setDistPrimary] = useState(0);
   const [distSecondary, setDistSecondary] = useState(0);
 
-  const isNight = dayFactor < 0.5;
   const isArcade = currentDistrict === "arcade";
-
   const lastUpdate = useRef(0);
 
   useEffect(() => {
@@ -80,31 +77,31 @@ export default function WorldCompass({
   return (
     <div
       style={{
-        backgroundColor: "var(--world-ui-bg)",
-        borderColor: "var(--world-ui-border)",
-        color: "var(--world-ui-text)",
+        backgroundColor: "var(--world-ui-bg, rgba(11, 18, 32, 0.96))",
+        borderColor: "var(--world-ui-border, #263349)",
+        color: "var(--world-ui-text, #f1f5f9)",
         textShadow: "var(--world-ui-text-shadow)",
       }}
-      className="absolute top-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center px-4 py-1.5 rounded-2xl border backdrop-blur-md shadow-pixel transition-opacity duration-300 select-none font-mono text-xs max-w-[90vw] sm:max-w-md w-72"
+      className="absolute top-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none flex flex-col items-center px-4 py-1.5 rounded-2xl border-2 backdrop-blur-md shadow-pixel select-none font-mono text-xs max-w-[90vw] sm:max-w-md w-72"
     >
       {/* Top row: Active district tag & Live distance */}
       <div className="w-full flex items-center justify-between text-[11px] font-bold tracking-wider mb-1">
-        <span className="flex items-center gap-1.5 text-emerald-400">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+        <span className="flex items-center gap-1.5 text-[var(--world-ui-accent,#22d3ee)]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--world-ui-accent,#22d3ee)] animate-pulse" />
           <span>{isArcade ? "ARCADE DISTRICT" : "CENTRAL BLOCK"}</span>
         </span>
-        <span className="text-[10px] text-muted-foreground opacity-80">
+        <span className="text-[10px] text-[var(--world-ui-muted,#aab6cb)] opacity-80">
           {isArcade ? `${distPrimary}m to Tower` : `${distPrimary}m to Spawn`}
         </span>
-        <span className="text-[11px] text-cyan-400">
+        <span className="text-[11px] text-[var(--world-ui-warning,#fbbf24)]">
           {isArcade ? `RETURN ${distSecondary}m` : `PORTAL ${distSecondary}m`}
         </span>
       </div>
 
       {/* Compass strip tick viewport */}
-      <div className={`relative w-full h-5 overflow-hidden flex items-center justify-center border-t border-b ${isNight ? "border-white/10" : "border-black/10"}`}>
+      <div className="relative w-full h-5 overflow-hidden flex items-center justify-center border-t border-b border-[var(--world-ui-border,#263349)] bg-[var(--world-ui-surface,#131c2e)] rounded">
         {/* Center reticle hairline */}
-        <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-0.5 bg-amber-400 z-10 shadow-[0_0_6px_rgba(251,191,36,0.8)]" />
+        <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-0.5 bg-[var(--world-ui-warning,#fbbf24)] z-10 shadow-[0_0_6px_rgba(251,191,36,0.8)]" />
 
         {/* Sliding tape */}
         <div
@@ -128,13 +125,13 @@ export default function WorldCompass({
                   >
                     <span
                       className={`text-[9px] font-bold leading-none ${
-                        isMajor ? "text-amber-300 font-black" : "text-slate-400"
+                        isMajor ? "text-[var(--world-ui-warning,#fbbf24)] font-black" : "text-[var(--world-ui-muted,#aab6cb)]"
                       }`}
                     >
                       {c.label}
                     </span>
                     <div
-                      className={`w-px mt-0.5 bg-slate-400 ${isMajor ? "h-2" : "h-1 opacity-60"}`}
+                      className={`w-px mt-0.5 bg-[var(--world-ui-muted,#aab6cb)] ${isMajor ? "h-2" : "h-1 opacity-60"}`}
                     />
                   </div>
                 );
@@ -145,7 +142,7 @@ export default function WorldCompass({
       </div>
 
       {/* Compass heading degrees readout */}
-      <div className="w-full flex items-center justify-center mt-0.5 text-[9px] text-muted-foreground font-mono">
+      <div className="w-full flex items-center justify-center mt-0.5 text-[9px] text-[var(--world-ui-muted,#aab6cb)] font-mono">
         <span>{Math.round(yawDeg)}°</span>
       </div>
     </div>

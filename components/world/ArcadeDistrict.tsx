@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RigidBody, CuboidCollider, CylinderCollider } from "@react-three/rapier";
 import * as THREE from "three";
@@ -21,6 +21,7 @@ export interface ArcadeCabinetDef {
   position: [number, number, number];
   rotationY: number;
   neonColor: string;
+  secondaryColor: string;
   cameraPos: [number, number, number];
   lookAt: [number, number, number];
 }
@@ -31,30 +32,33 @@ export const ARCADE_CABINETS: ArcadeCabinetDef[] = [
     name: "Mario Retro Run",
     subtitle: "Classic 8-Bit Jump & Run Platformer",
     position: [-10.5, 0, 7.5],
-    rotationY: 0.65,
-    neonColor: "#ef4444",
-    cameraPos: [-9.2, 1.8, 9.2],
-    lookAt: [-10.5, 1.6, 7.5],
+    rotationY: 2.19,
+    neonColor: "#22d3ee",
+    secondaryColor: "#f43f5e",
+    cameraPos: [-9.2, 1.6, 6.5],
+    lookAt: [-10.5, 1.45, 7.5],
   },
   {
     id: "space-invaders",
     name: "Space Invaders DX",
     subtitle: "Arcade Retro Alien Defence",
     position: [-13.5, 0, 0.0],
-    rotationY: 0.0,
-    neonColor: "#00f0ff",
-    cameraPos: [-11.8, 1.8, 0.0],
-    lookAt: [-13.5, 1.6, 0.0],
+    rotationY: Math.PI / 2,
+    neonColor: "#22d3ee",
+    secondaryColor: "#fbbf24",
+    cameraPos: [-11.8, 1.6, 0.0],
+    lookAt: [-13.5, 1.45, 0.0],
   },
   {
     id: "tetris-matrix",
     name: "Tetris Matrix",
     subtitle: "Falling Polyominoes Puzzle",
     position: [-10.5, 0, -7.5],
-    rotationY: -0.65,
-    neonColor: "#f000ff",
-    cameraPos: [-9.2, 1.8, -9.2],
-    lookAt: [-10.5, 1.6, -7.5],
+    rotationY: 0.95,
+    neonColor: "#f43f5e",
+    secondaryColor: "#22d3ee",
+    cameraPos: [-9.2, 1.6, -6.5],
+    lookAt: [-10.5, 1.45, -7.5],
   },
 ];
 
@@ -62,6 +66,8 @@ export const ARCADE_CABINETS: ArcadeCabinetDef[] = [
 export interface ProjectPodDef {
   id: string;
   name: string;
+  role: string;
+  company: string;
   subtitle: string;
   position: [number, number, number];
   rotationY: number;
@@ -73,195 +79,458 @@ export interface ProjectPodDef {
 export const PROJECT_PODS: ProjectPodDef[] = [
   {
     id: "javelin-anticheat",
-    name: "Javelin Anti-Cheat Engine",
+    name: "Javelin Anti-Cheat",
+    role: "Anti-Cheat QA Tester",
+    company: "Electronic Arts",
     subtitle: "Kernel-Level Game Security & Testing at EA",
     position: [10.5, 0, 7.5],
-    rotationY: -0.65,
-    neonColor: "#10b981",
-    cameraPos: [9.2, 1.8, 9.2],
-    lookAt: [10.5, 1.6, 7.5],
+    rotationY: -2.19,
+    neonColor: "#22d3ee",
+    cameraPos: [9.2, 1.6, 6.5],
+    lookAt: [10.5, 1.35, 7.5],
   },
   {
     id: "playstation-compliance",
-    name: "PlayStation Compliance Suite",
+    name: "PlayStation TRC Suite",
+    role: "Senior Test Engineer",
+    company: "Side (PTW)",
     subtitle: "TRC & Console Certification Audits",
     position: [13.5, 0, 0.0],
-    rotationY: Math.PI,
-    neonColor: "#3b82f6",
-    cameraPos: [11.8, 1.8, 0.0],
-    lookAt: [13.5, 1.6, 0.0],
+    rotationY: -Math.PI / 2,
+    neonColor: "#38bdf8",
+    cameraPos: [11.8, 1.6, 0.0],
+    lookAt: [13.5, 1.35, 0.0],
   },
   {
     id: "adtech-pipeline",
-    name: "AdTech Network Validator",
+    name: "AdTech Telemetry",
+    role: "AdTech Validator",
+    company: "Electronic Arts",
     subtitle: "Telemetry Proxies & Data Privacy Compliance",
     position: [10.5, 0, -7.5],
-    rotationY: -2.45,
-    neonColor: "#eab308",
-    cameraPos: [9.2, 1.8, -9.2],
-    lookAt: [10.5, 1.6, -7.5],
+    rotationY: -0.95,
+    neonColor: "#fbbf24",
+    cameraPos: [9.2, 1.6, -6.5],
+    lookAt: [10.5, 1.35, -7.5],
   },
 ];
 
 const CACHED_MARQUEE_TEX = new Map<string, THREE.Texture>();
 const CACHED_SCREEN_TEX = new Map<string, THREE.Texture>();
+const CACHED_POD_PLATE_TEX = new Map<string, THREE.Texture>();
 
+// Lit Top Marquee Texture (Unlit readable texture in Day & Night)
 function getMarqueeTexture(cab: ArcadeCabinetDef): THREE.Texture {
   if (!CACHED_MARQUEE_TEX.has(cab.id)) {
     if (typeof document === "undefined") return new THREE.Texture();
     const canvas = document.createElement("canvas");
-    canvas.width = 256;
-    canvas.height = 80;
+    canvas.width = 512;
+    canvas.height = 144;
     const ctx = canvas.getContext("2d");
     if (!ctx) return new THREE.Texture();
 
-    ctx.fillStyle = "#05070f";
-    ctx.fillRect(0, 0, 256, 80);
+    // Dark slate background
+    ctx.fillStyle = "#0b1220";
+    ctx.fillRect(0, 0, 512, 144);
 
+    // Two accent glowing borders
     ctx.strokeStyle = cab.neonColor;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(4, 4, 248, 72);
+    ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, 500, 132);
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 26px monospace";
+    ctx.strokeStyle = cab.secondaryColor;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(12, 12, 488, 120);
+
+    // Warm white glow behind title
+    ctx.fillStyle = "#fffdf5";
+    ctx.font = "900 42px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(cab.name.toUpperCase(), 128, 40);
+    ctx.shadowColor = cab.neonColor;
+    ctx.shadowBlur = 12;
+    ctx.fillText(cab.name.toUpperCase(), 256, 72);
 
-    CACHED_MARQUEE_TEX.set(cab.id, new THREE.CanvasTexture(canvas));
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 8;
+    CACHED_MARQUEE_TEX.set(cab.id, tex);
   }
   return CACHED_MARQUEE_TEX.get(cab.id)!;
 }
 
+// Recessed Screen Texture (Unlit title screen with scanlines)
 function getScreenTexture(cab: ArcadeCabinetDef): THREE.Texture {
   if (!CACHED_SCREEN_TEX.has(cab.id)) {
     if (typeof document === "undefined") return new THREE.Texture();
     const canvas = document.createElement("canvas");
-    canvas.width = 256;
-    canvas.height = 256;
+    canvas.width = 512;
+    canvas.height = 384;
     const ctx = canvas.getContext("2d");
     if (!ctx) return new THREE.Texture();
 
-    ctx.fillStyle = "#000814";
-    ctx.fillRect(0, 0, 256, 256);
+    // Deep monitor cathode background
+    ctx.fillStyle = "#070c16";
+    ctx.fillRect(0, 0, 512, 384);
 
-    ctx.strokeStyle = cab.neonColor;
-    ctx.lineWidth = 6;
-    ctx.strokeRect(6, 6, 244, 244);
-
-    ctx.fillStyle = "rgba(0, 240, 255, 0.08)";
-    for (let y = 0; y < 256; y += 8) {
-      ctx.fillRect(0, y, 256, 2);
+    // CRT scanlines
+    ctx.fillStyle = "rgba(34, 211, 238, 0.05)";
+    for (let y = 0; y < 384; y += 4) {
+      ctx.fillRect(0, y, 512, 2);
     }
 
+    // Outer neon screen bezel trim
+    ctx.strokeStyle = cab.neonColor;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(12, 12, 488, 360);
+
+    // Title graphics
+    ctx.fillStyle = cab.secondaryColor;
+    ctx.font = "bold 20px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("// ARCADE RETRO CORE //", 256, 80);
+
+    ctx.fillStyle = "#fffdf5";
+    ctx.font = "900 42px monospace";
+    ctx.shadowColor = cab.neonColor;
+    ctx.shadowBlur = 10;
+    ctx.fillText(cab.name.toUpperCase(), 256, 150);
+
+    ctx.shadowBlur = 0;
     ctx.fillStyle = cab.neonColor;
     ctx.font = "bold 24px monospace";
-    ctx.textAlign = "center";
-    ctx.fillText("[ INSERT COIN ]", 128, 70);
+    ctx.fillText("PRESS 'E' TO PLAY", 256, 230);
 
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "900 32px sans-serif";
-    ctx.fillText("PRESS 'E'", 128, 130);
+    ctx.fillStyle = "#aab6cb";
+    ctx.font = "bold 16px monospace";
+    ctx.fillText("1 PLAYER // HIGH FIDELITY RUNNER", 256, 280);
 
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "bold 20px monospace";
-    ctx.fillText("TO PLAY GAME", 128, 175);
+    // Insert coin footer
+    ctx.fillStyle = "#fbbf24";
+    ctx.font = "bold 18px monospace";
+    ctx.fillText("[ FREE PLAY // 1 CREDIT ]", 256, 335);
 
-    CACHED_SCREEN_TEX.set(cab.id, new THREE.CanvasTexture(canvas));
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 8;
+    CACHED_SCREEN_TEX.set(cab.id, tex);
   }
   return CACHED_SCREEN_TEX.get(cab.id)!;
 }
 
-// 3D Model: Arcade Cabinet
+// 6m-Readable Pod Nameplate Texture (High contrast, unlit)
+function getPodPlateTexture(pod: ProjectPodDef): THREE.Texture {
+  if (!CACHED_POD_PLATE_TEX.has(pod.id)) {
+    if (typeof document === "undefined") return new THREE.Texture();
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 220;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return new THREE.Texture();
+
+    // High contrast panel background (#0b1220)
+    ctx.fillStyle = "#0b1220";
+    ctx.fillRect(0, 0, 512, 220);
+
+    // Accent border
+    ctx.strokeStyle = pod.neonColor;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(6, 6, 500, 208);
+
+    ctx.strokeStyle = "#263349";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(12, 12, 488, 196);
+
+    // Organization & Role tag
+    ctx.fillStyle = pod.neonColor;
+    ctx.font = "900 18px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`${pod.company.toUpperCase()} // ${pod.role.toUpperCase()}`, 256, 45);
+
+    // Primary project title (Readable at 6m)
+    ctx.fillStyle = "#f1f5f9";
+    ctx.font = "900 36px monospace";
+    ctx.fillText(pod.name.toUpperCase(), 256, 95);
+
+    // Subtitle
+    ctx.fillStyle = "#aab6cb";
+    ctx.font = "bold 15px monospace";
+    ctx.fillText(pod.subtitle, 256, 135);
+
+    // Prompt badge
+    ctx.fillStyle = "#fbbf24";
+    ctx.font = "900 18px monospace";
+    ctx.fillText("[ PRESS E TO INSPECT DOSSIER ]", 256, 180);
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.anisotropy = 8;
+    CACHED_POD_PLATE_TEX.set(pod.id, tex);
+  }
+  return CACHED_POD_PLATE_TEX.get(pod.id)!;
+}
+
+// =========================================================================
+// 3D MODEL: ARCADE CABINET AT REAL SCALE (~1.8m tall, 0.75m wide, 0.8m deep)
+// Exactly two accent colours + warm white only, matching Rapier colliders.
+// =========================================================================
 function ArcadeCabinetMesh({ cab }: { cab: ArcadeCabinetDef }) {
   const marqueeTex = useMemo(() => getMarqueeTexture(cab), [cab]);
   const screenTex = useMemo(() => getScreenTexture(cab), [cab]);
 
+  const primaryAccent = cab.neonColor;
+  const secondaryAccent = cab.secondaryColor;
+  const warmWhite = "#fffdf5";
+
   return (
-    <RigidBody type="fixed" colliders={false} position={cab.position} rotation={[0, cab.rotationY, 0]}>
-      <CuboidCollider args={[0.55, 1.05, 0.55]} position={[0, 1.05, 0]} />
-      <mesh position={[0, 0.65, 0]} castShadow>
-        <boxGeometry args={[0.9, 1.3, 0.85]} />
-        <meshStandardMaterial color="#0b0f19" metalness={0.8} roughness={0.3} />
+    <RigidBody
+      name={`arcade-cabinet-${cab.id}`}
+      type="fixed"
+      colliders={false}
+      position={cab.position}
+      rotation={[0, cab.rotationY, 0]}
+    >
+      {/* Exact Matching Rapier Collider (0.75m wide, 1.8m tall, 0.8m deep) */}
+      <CuboidCollider args={[0.375, 0.9, 0.4]} position={[0, 0.9, 0]} />
+
+      {/* 1. Main Base Chassis (Dark charcoal finish) */}
+      <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.71, 0.84, 0.76]} />
+        <meshStandardMaterial color="#111827" roughness={0.45} metalness={0.4} />
       </mesh>
-      <mesh position={[0, 0.45, 0.44]}>
-        <planeGeometry args={[0.35, 0.45]} />
-        <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.2} />
+
+      {/* 2. Kick Plate & Coin Door (Lower Front) */}
+      <mesh position={[0, 0.12, 0.385]}>
+        <planeGeometry args={[0.55, 0.18]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.7} />
       </mesh>
-      <mesh position={[0, 0.95, 0.38]} rotation={[-0.25, 0, 0]}>
-        <boxGeometry args={[0.88, 0.12, 0.4]} />
-        <meshStandardMaterial color="#111827" metalness={0.7} roughness={0.3} />
+      {/* Coin Door Frame */}
+      <mesh position={[0, 0.45, 0.385]}>
+        <planeGeometry args={[0.32, 0.36]} />
+        <meshStandardMaterial color="#0f172a" roughness={0.4} metalness={0.8} />
       </mesh>
-      <mesh position={[-0.2, 1.06, 0.35]}>
-        <cylinderGeometry args={[0.015, 0.015, 0.12, 8]} />
-        <meshStandardMaterial color="#e2e8f0" metalness={0.9} />
+      {/* Illuminated Coin Slots (Warm white) */}
+      <mesh position={[-0.06, 0.52, 0.388]}>
+        <planeGeometry args={[0.015, 0.05]} />
+        <meshBasicMaterial color={warmWhite} toneMapped={false} />
       </mesh>
-      <mesh position={[-0.2, 1.13, 0.35]}>
-        <sphereGeometry args={[0.035, 12, 12]} />
-        <meshStandardMaterial color={cab.neonColor} emissive={cab.neonColor} emissiveIntensity={1.5} />
+      <mesh position={[0.06, 0.52, 0.388]}>
+        <planeGeometry args={[0.015, 0.05]} />
+        <meshBasicMaterial color={warmWhite} toneMapped={false} />
       </mesh>
-      <mesh position={[0.12, 1.02, 0.35]}>
-        <cylinderGeometry args={[0.025, 0.025, 0.03, 8]} />
-        <meshStandardMaterial color="#ef4444" emissive="#ef4444" emissiveIntensity={1.0} />
+      {/* Coin Return Buttons (Primary Accent) */}
+      <mesh position={[-0.06, 0.40, 0.388]}>
+        <planeGeometry args={[0.04, 0.04]} />
+        <meshBasicMaterial color={primaryAccent} toneMapped={false} />
       </mesh>
-      <mesh position={[0.22, 1.02, 0.38]}>
-        <cylinderGeometry args={[0.025, 0.025, 0.03, 8]} />
-        <meshStandardMaterial color="#3b82f6" emissive="#3b82f6" emissiveIntensity={1.0} />
+      <mesh position={[0.06, 0.40, 0.388]}>
+        <planeGeometry args={[0.04, 0.04]} />
+        <meshBasicMaterial color={primaryAccent} toneMapped={false} />
       </mesh>
-      <mesh position={[0, 1.38, 0.22]} rotation={[0.25, 0, 0]}>
-        <planeGeometry args={[0.72, 0.65]} />
-        <meshBasicMaterial map={screenTex} toneMapped={false} fog={false} />
+
+      {/* 3. Angled Control Panel (At y = 0.88, tilted -18 deg) */}
+      <group position={[0, 0.88, 0.28]} rotation={[-0.31, 0, 0]}>
+        {/* Panel surface */}
+        <mesh castShadow>
+          <boxGeometry args={[0.71, 0.08, 0.28]} />
+          <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.6} />
+        </mesh>
+        {/* T-molding trim on front edge */}
+        <mesh position={[0, 0, 0.142]}>
+          <boxGeometry args={[0.72, 0.02, 0.01]} />
+          <meshBasicMaterial color={primaryAccent} toneMapped={false} />
+        </mesh>
+
+        {/* Joystick: Chrome shaft + primary accent ball top */}
+        <mesh position={[-0.18, 0.07, 0]}>
+          <cylinderGeometry args={[0.007, 0.007, 0.08, 12]} />
+          <meshStandardMaterial color="#e2e8f0" metalness={0.95} roughness={0.1} />
+        </mesh>
+        <mesh position={[-0.18, 0.115, 0]}>
+          <sphereGeometry args={[0.024, 16, 16]} />
+          <meshStandardMaterial color={primaryAccent} roughness={0.2} metalness={0.3} />
+        </mesh>
+
+        {/* 6 Action Buttons (2 rows of 3, secondary accent & warm white) */}
+        {[-0.04, 0.05, 0.14].map((bx, i) => (
+          <group key={`btn-row1-${i}`}>
+            <mesh position={[bx, 0.046, -0.04]}>
+              <cylinderGeometry args={[0.016, 0.016, 0.012, 12]} />
+              <meshBasicMaterial color={secondaryAccent} toneMapped={false} />
+            </mesh>
+            <mesh position={[bx, 0.046, 0.03]}>
+              <cylinderGeometry args={[0.016, 0.016, 0.012, 12]} />
+              <meshBasicMaterial color={warmWhite} toneMapped={false} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* 1P / 2P Start buttons */}
+        <mesh position={[-0.18, 0.046, -0.08]}>
+          <cylinderGeometry args={[0.012, 0.012, 0.01, 12]} />
+          <meshBasicMaterial color={warmWhite} toneMapped={false} />
+        </mesh>
+        <mesh position={[-0.12, 0.046, -0.08]}>
+          <cylinderGeometry args={[0.012, 0.012, 0.01, 12]} />
+          <meshBasicMaterial color={warmWhite} toneMapped={false} />
+        </mesh>
+      </group>
+
+      {/* 4. Recessed CRT Screen with Bezel (y = 1.05 to 1.52, angled +22 deg) */}
+      <group position={[0, 1.28, 0.14]} rotation={[0.38, 0, 0]}>
+        {/* Recessed bezel frame */}
+        <mesh>
+          <boxGeometry args={[0.71, 0.44, 0.06]} />
+          <meshStandardMaterial color="#0a0f1d" roughness={0.7} metalness={0.3} />
+        </mesh>
+        {/* Screen Display Face */}
+        <mesh position={[0, 0, 0.032]}>
+          <planeGeometry args={[0.62, 0.38]} />
+          <meshBasicMaterial map={screenTex} toneMapped={false} fog={false} />
+        </mesh>
+      </group>
+
+      {/* 5. Lit Marquee on Top (y = 1.68, angled -12 deg) */}
+      <group position={[0, 1.68, 0.22]} rotation={[-0.20, 0, 0]}>
+        {/* Marquee casing */}
+        <mesh>
+          <boxGeometry args={[0.73, 0.20, 0.24]} />
+          <meshStandardMaterial color="#111827" roughness={0.5} metalness={0.4} />
+        </mesh>
+        {/* Lit Marquee Plate */}
+        <mesh position={[0, 0, 0.122]}>
+          <planeGeometry args={[0.69, 0.17]} />
+          <meshBasicMaterial map={marqueeTex} toneMapped={false} fog={false} />
+        </mesh>
+      </group>
+
+      {/* Cabinet Top Roof Plane */}
+      <mesh position={[0, 1.80, -0.05]}>
+        <boxGeometry args={[0.73, 0.04, 0.65]} />
+        <meshStandardMaterial color="#111827" roughness={0.5} />
       </mesh>
-      <mesh position={[0, 1.82, 0.12]}>
-        <boxGeometry args={[0.9, 0.4, 0.95]} />
-        <meshStandardMaterial color="#0b0f19" metalness={0.8} roughness={0.3} />
+
+      {/* 6. Side Art Panels (Left & Right Flanks) */}
+      {/* Left flank */}
+      <mesh position={[-0.37, 0.90, 0]}>
+        <boxGeometry args={[0.02, 1.80, 0.78]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.5} />
       </mesh>
-      <mesh position={[0, 1.9, 0.52]} rotation={[-0.15, 0, 0]}>
-        <planeGeometry args={[0.82, 0.26]} />
-        <meshBasicMaterial map={marqueeTex} toneMapped={false} fog={false} />
+      {/* Left side art stripe */}
+      <mesh position={[-0.382, 0.90, 0]}>
+        <planeGeometry args={[0.65, 1.4]} />
+        <meshBasicMaterial color={primaryAccent} toneMapped={false} />
       </mesh>
-      <mesh position={[-0.45, 1.2, 0.44]}>
-        <planeGeometry args={[0.04, 1.9]} />
-        <meshBasicMaterial color={cab.neonColor} toneMapped={false} />
+      <mesh position={[-0.383, 0.90, 0]}>
+        <planeGeometry args={[0.55, 1.2]} />
+        <meshStandardMaterial color="#0b1220" roughness={0.3} />
       </mesh>
-      <mesh position={[0.45, 1.2, 0.44]}>
-        <planeGeometry args={[0.04, 1.9]} />
-        <meshBasicMaterial color={cab.neonColor} toneMapped={false} />
+
+      {/* Right flank */}
+      <mesh position={[0.37, 0.90, 0]}>
+        <boxGeometry args={[0.02, 1.80, 0.78]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.5} />
+      </mesh>
+      {/* Right side art stripe */}
+      <mesh position={[0.382, 0.90, 0]} rotation={[0, Math.PI, 0]}>
+        <planeGeometry args={[0.65, 1.4]} />
+        <meshBasicMaterial color={primaryAccent} toneMapped={false} />
+      </mesh>
+      <mesh position={[0.383, 0.90, 0]} rotation={[0, Math.PI, 0]}>
+        <planeGeometry args={[0.55, 1.2]} />
+        <meshStandardMaterial color="#0b1220" roughness={0.3} />
       </mesh>
     </RigidBody>
   );
 }
 
-// 3D Model: Project Pod Pad
+// =========================================================================
+// 3D MODEL: PROJECT POD PAD
+// Round pad with short plinth, small hologram preview, and 6m-readable nameplate.
+// =========================================================================
 function ProjectPodMesh({ pod }: { pod: ProjectPodDef }) {
-  const holoMeshRef = useRef<THREE.Mesh>(null);
+  const holoMeshRef = useRef<THREE.Group>(null);
+  const plateTex = useMemo(() => getPodPlateTexture(pod), [pod]);
 
   useFrame((_, delta) => {
     if (holoMeshRef.current) {
-      holoMeshRef.current.rotation.y += delta * 1.2;
+      holoMeshRef.current.rotation.y += delta * 0.9;
     }
   });
 
   return (
-    <group position={pod.position} rotation={[0, pod.rotationY, 0]}>
+    <group name={`project-pod-${pod.id}`} position={pod.position} rotation={[0, pod.rotationY, 0]}>
       <RigidBody type="fixed" colliders={false}>
-        <CylinderCollider args={[0.25, 1.6]} position={[0, 0.25, 0]} />
-        <mesh position={[0, 0.25, 0]} receiveShadow>
-          <cylinderGeometry args={[1.6, 1.75, 0.5, 32]} />
-          <meshStandardMaterial color="#0f172a" metalness={0.85} roughness={0.25} />
+        {/* Matching Rapier cylinder collider (radius 1.35m, height 0.38m) */}
+        <CylinderCollider args={[0.19, 1.35]} position={[0, 0.19, 0]} />
+
+        {/* 1. Base Round Pad (Short plinth r = 1.35m, h = 0.26m) */}
+        <mesh position={[0, 0.13, 0]} receiveShadow>
+          <cylinderGeometry args={[1.35, 1.45, 0.26, 32]} />
+          <meshStandardMaterial color="#1e293b" metalness={0.7} roughness={0.3} />
         </mesh>
-        <mesh position={[0, 0.51, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[1.35, 1.48, 32]} />
+
+        {/* 2. Stepped Upper Plinth (r = 1.15m, h = 0.12m) */}
+        <mesh position={[0, 0.32, 0]} receiveShadow>
+          <cylinderGeometry args={[1.15, 1.25, 0.12, 32]} />
+          <meshStandardMaterial color="#111827" metalness={0.8} roughness={0.25} />
+        </mesh>
+
+        {/* Glowing Concentric Neon Ring on Pad Surface */}
+        <mesh position={[0, 0.385, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.95, 1.05, 32]} />
           <meshBasicMaterial color={pod.neonColor} toneMapped={false} />
         </mesh>
       </RigidBody>
-      <mesh ref={holoMeshRef} position={[0, 1.8, 0]}>
-        <octahedronGeometry args={[0.45, 0]} />
-        <meshStandardMaterial color={pod.neonColor} emissive={pod.neonColor} emissiveIntensity={2.0} wireframe />
-      </mesh>
-      <sprite position={[0, 1.8, 0]} scale={[2.4, 2.4, 1]}>
-        <spriteMaterial color={pod.neonColor} transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} />
-      </sprite>
+
+      {/* 3. Small Hologram Preview floating at y = 1.4m */}
+      <group ref={holoMeshRef} position={[0, 1.4, 0]}>
+        <mesh>
+          <octahedronGeometry args={[0.38, 0]} />
+          <meshStandardMaterial
+            color={pod.neonColor}
+            emissive={pod.neonColor}
+            emissiveIntensity={2.0}
+            wireframe
+          />
+        </mesh>
+        <mesh rotation={[Math.PI / 4, Math.PI / 4, 0]}>
+          <octahedronGeometry args={[0.24, 0]} />
+          <meshStandardMaterial
+            color="#fffdf5"
+            emissive="#fffdf5"
+            emissiveIntensity={1.5}
+            wireframe
+          />
+        </mesh>
+        <sprite scale={[1.8, 1.8, 1]}>
+          <spriteMaterial
+            color={pod.neonColor}
+            transparent
+            opacity={0.3}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+          />
+        </sprite>
+      </group>
+
+      {/* 4. Name Plate Readable at 6m in Day & Night (Angled Display Plinth) */}
+      <group position={[0, 0.52, 1.35]} rotation={[-0.45, 0, 0]}>
+        {/* Pedestal bracket */}
+        <mesh position={[0, -0.15, -0.05]}>
+          <boxGeometry args={[0.12, 0.3, 0.08]} />
+          <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
+        </mesh>
+
+        {/* Backing plate */}
+        <mesh>
+          <boxGeometry args={[0.88, 0.38, 0.04]} />
+          <meshStandardMaterial color="#0b1220" roughness={0.5} metalness={0.5} />
+        </mesh>
+
+        {/* Unlit, crisp, high-contrast display plate (512x220 texture) */}
+        <mesh position={[0, 0, 0.022]}>
+          <planeGeometry args={[0.85, 0.35]} />
+          <meshBasicMaterial map={plateTex} toneMapped={false} fog={false} />
+        </mesh>
+      </group>
     </group>
   );
 }
@@ -285,25 +554,25 @@ function CentralHoloTower() {
         <CylinderCollider args={[1.8, 2.2]} position={[0, 1.8, 0]} />
         <mesh position={[0, 1.8, 0]} receiveShadow>
           <cylinderGeometry args={[1.8, 2.4, 3.6, 24]} />
-          <meshStandardMaterial color="#0b1220" metalness={0.9} roughness={0.2} />
+          <meshStandardMaterial color="#1e293b" metalness={0.7} roughness={0.3} />
         </mesh>
       </RigidBody>
       <group ref={ringsRef} position={[0, 4.4, 0]}>
         <mesh rotation={[Math.PI / 3, 0, 0]}>
           <torusGeometry args={[2.8, 0.05, 16, 48]} />
-          <meshBasicMaterial color="#00f0ff" toneMapped={false} />
+          <meshBasicMaterial color="#22d3ee" toneMapped={false} />
         </mesh>
         <mesh rotation={[-Math.PI / 3, 0, 0]}>
           <torusGeometry args={[2.5, 0.04, 16, 48]} />
-          <meshBasicMaterial color="#f000ff" toneMapped={false} />
+          <meshBasicMaterial color="#f43f5e" toneMapped={false} />
         </mesh>
       </group>
       <mesh ref={coreRef} position={[0, 5.2, 0]}>
         <dodecahedronGeometry args={[0.7, 0]} />
-        <meshStandardMaterial color="#38bdf8" emissive="#00f0ff" emissiveIntensity={2.5} wireframe />
+        <meshStandardMaterial color="#38bdf8" emissive="#22d3ee" emissiveIntensity={2.5} wireframe />
       </mesh>
       <sprite position={[0, 5.2, 0]} scale={[4.5, 4.5, 1]}>
-        <spriteMaterial color="#00f0ff" transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} />
+        <spriteMaterial color="#22d3ee" transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} />
       </sprite>
     </group>
   );
@@ -318,10 +587,10 @@ function createCyberFacadeTexture() {
   const ctx = canvas.getContext("2d");
   if (!ctx) return new THREE.Texture();
 
-  ctx.fillStyle = "#090d16";
+  ctx.fillStyle = "#273549";
   ctx.fillRect(0, 0, 128, 256);
 
-  ctx.strokeStyle = "#1e293b";
+  ctx.strokeStyle = "#384a63";
   ctx.lineWidth = 1;
   for (let y = 16; y < 256; y += 32) {
     ctx.beginPath();
@@ -336,7 +605,7 @@ function createCyberFacadeTexture() {
     ctx.stroke();
   }
 
-  const colors = ["#00f0ff", "#38bdf8", "#f000ff", "#0ea5e9"];
+  const colors = ["#22d3ee", "#38bdf8", "#f43f5e", "#0ea5e9", "#fde047"];
   for (let y = 20; y < 240; y += 32) {
     for (let x = 20; x < 120; x += 32) {
       if ((x + y) % 3 === 0) {
@@ -355,11 +624,11 @@ function createCyberFacadeTexture() {
   return texture;
 }
 
-// Finished Cyber Perimeter Buildings
+// Finished Cyber Perimeter Buildings with Lightened Albedo
 function CyberBuilding({
   position,
   size,
-  neonColor = "#00f0ff",
+  neonColor = "#22d3ee",
   facadeMat,
   trimMat,
 }: {
@@ -371,7 +640,7 @@ function CyberBuilding({
 }) {
   const [w, h, d] = size;
   return (
-    <RigidBody type="fixed" colliders="cuboid" position={[position[0], h / 2, position[2]]}>
+    <RigidBody name="cyber-building" type="fixed" colliders="cuboid" position={[position[0], h / 2, position[2]]}>
       <mesh material={facadeMat} castShadow receiveShadow>
         <boxGeometry args={[w, h, d]} />
       </mesh>
@@ -383,7 +652,7 @@ function CyberBuilding({
       </mesh>
       <mesh position={[0, h / 2 + 1.6, 0]}>
         <cylinderGeometry args={[0.06, 0.15, 2.8, 8]} />
-        <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.2} />
+        <meshStandardMaterial color="#64748b" metalness={0.7} roughness={0.3} />
       </mesh>
       <mesh position={[w / 2 + 0.02, 0, 0]}>
         <planeGeometry args={[0.15, h - 4]} />
@@ -410,22 +679,22 @@ function getCyberMaterials() {
       CACHED_CYBER_FACADE_TEX = createCyberFacadeTexture();
     }
     const facade = new THREE.MeshStandardMaterial({
-      color: "#0f172a",
+      color: "#475569",
       map: CACHED_CYBER_FACADE_TEX,
       roughness: 0.5,
-      metalness: 0.5,
+      metalness: 0.25,
       emissiveMap: CACHED_CYBER_FACADE_TEX,
       emissive: new THREE.Color("#38bdf8"),
       emissiveIntensity: 0.25,
     });
     const trim = new THREE.MeshStandardMaterial({
-      color: "#030712",
-      roughness: 0.7,
-      metalness: 0.6,
+      color: "#334155",
+      roughness: 0.6,
+      metalness: 0.3,
     });
     const ground = new THREE.MeshStandardMaterial({
-      color: "#050811",
-      roughness: 0.95,
+      color: "#334155",
+      roughness: 0.9,
       metalness: 0.1,
     });
     CACHED_CYBER_MATERIALS = { facadeMat: facade, trimMat: trim, groundMat: ground };
@@ -449,13 +718,25 @@ export default function ArcadeDistrict({
   const rootRef = useRef<THREE.Group>(null);
   const lastCheckTime = useRef(0);
 
-  // Shared finished materials for perimeter buildings (Cached singletons to guarantee 0 memory leaks)
+  // Shared finished materials for perimeter buildings
   const { facadeMat, trimMat, groundMat } = useMemo(() => getCyberMaterials(), []);
+
+  // Shared plaza paving material with dayFactor interpolation
+  const plazaMaterial = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: "#70829b", roughness: 0.35, metalness: 0.35 }),
+    []
+  );
+
+  useEffect(() => {
+    plazaMaterial.color.lerpColors(new THREE.Color("#364761"), new THREE.Color("#98aecd"), dayFactor);
+    groundMat.color.lerpColors(new THREE.Color("#2e3e56"), new THREE.Color("#74869e"), dayFactor);
+    facadeMat.color.lerpColors(new THREE.Color("#445773"), new THREE.Color("#8293aa"), dayFactor);
+  }, [dayFactor, plazaMaterial, groundMat, facadeMat]);
 
   // Continuous invisible perimeter collision walls around the 80m plaza
   const perimeterWalls = useMemo(() => {
     const walls: { x: number; z: number; angle: number; width: number }[] = [];
-    const count = 24;
+    const count = 28;
     const radius = 41.5;
     for (let i = 0; i < count; i++) {
       const theta = (i / count) * Math.PI * 2;
@@ -512,7 +793,7 @@ export default function ArcadeDistrict({
       }
     }
 
-    // Check all sign targets in Arcade District (gate sign, milestones, directional signpost)
+    // Check all sign targets in Arcade District
     const signTargets = getArcadeSignTargets(pPos);
     for (const sign of signTargets) {
       if (checkSignProximity(pPos, sign, 3.0, 0.15)) {
@@ -541,7 +822,7 @@ export default function ArcadeDistrict({
       <RigidBody type="fixed" colliders="cuboid">
         <mesh position={[0, -0.5, 0]}>
           <boxGeometry args={[86, 1, 86]} />
-          <meshStandardMaterial color="#050811" roughness={0.3} metalness={0.7} />
+          <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.5} />
         </mesh>
       </RigidBody>
 
@@ -552,24 +833,23 @@ export default function ArcadeDistrict({
         </RigidBody>
       ))}
 
-      {/* Glossy Dark Plaza Surface */}
-      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      {/* Glossy Mid-Tone Plaza Surface (Lightened albedo for mid-grey reading) */}
+      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={plazaMaterial} receiveShadow>
         <circleGeometry args={[41, 48]} />
-        <meshStandardMaterial color="#0a0f1d" roughness={0.25} metalness={0.65} />
       </mesh>
 
       {/* Concentric Emissive Neon Rings */}
       <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[11.8, 12.2, 48]} />
-        <meshBasicMaterial color="#00f0ff" toneMapped={false} />
+        <meshBasicMaterial color="#22d3ee" toneMapped={false} />
       </mesh>
       <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[23.8, 24.2, 48]} />
-        <meshBasicMaterial color="#f000ff" toneMapped={false} />
+        <meshBasicMaterial color="#f43f5e" toneMapped={false} />
       </mesh>
       <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[35.8, 36.2, 48]} />
-        <meshBasicMaterial color="#00f0ff" toneMapped={false} />
+        <meshBasicMaterial color="#22d3ee" toneMapped={false} />
       </mesh>
 
       {/* Central Holo-Tower */}
@@ -593,27 +873,45 @@ export default function ArcadeDistrict({
       <TravelKiosk position={[3.5, 0, 26.0]} rotationY={-Math.PI / 2} />
 
       {/* =========================================================================
-          3 ARCADE CABINETS (Solid props with Rapier colliders & interactive previews)
+          3 ARCADE CABINETS (Exact ~1.8m x 0.75m x 0.8m with matching colliders)
          ========================================================================= */}
       {ARCADE_CABINETS.map((cab) => (
         <ArcadeCabinetMesh key={cab.id} cab={cab} />
       ))}
 
       {/* =========================================================================
-          3 PROJECT POD PADS (Solid props with Rapier colliders & floating holograms)
+          3 PROJECT POD PADS (Round pad with plinth & 6m readable nameplate)
          ========================================================================= */}
       {PROJECT_PODS.map((pod) => (
         <ProjectPodMesh key={pod.id} pod={pod} />
       ))}
 
       {/* =========================================================================
-          PERIMETER CYBER BUILDINGS (Finished Facades, Max height <= 42m, 0 white voids)
+          CONTINUOUS OVERLAPPING PERIMETER CYBER BUILDINGS
+          Enclosing the 80m plaza completely: 0 white voids or horizon gaps.
          ========================================================================= */}
-      <CyberBuilding position={[-29, 0, -23]} size={[20, 42, 20]} neonColor="#00f0ff" facadeMat={facadeMat} trimMat={trimMat} />
-      <CyberBuilding position={[0, 0, -38]} size={[26, 42, 22]} neonColor="#f000ff" facadeMat={facadeMat} trimMat={trimMat} />
-      <CyberBuilding position={[29, 0, -23]} size={[20, 40, 20]} neonColor="#00f0ff" facadeMat={facadeMat} trimMat={trimMat} />
-      <CyberBuilding position={[37, 0, 3]} size={[18, 36, 18]} neonColor="#f000ff" facadeMat={facadeMat} trimMat={trimMat} />
-      <CyberBuilding position={[-37, 0, 3]} size={[18, 38, 18]} neonColor="#00f0ff" facadeMat={facadeMat} trimMat={trimMat} />
+      {/* North / Northwest / Northeast Arc */}
+      <CyberBuilding position={[0, 0, -42]} size={[28, 44, 20]} neonColor="#22d3ee" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[-20, 0, -38]} size={[24, 40, 20]} neonColor="#f43f5e" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[20, 0, -38]} size={[24, 42, 20]} neonColor="#22d3ee" facadeMat={facadeMat} trimMat={trimMat} />
+
+      {/* West Arc */}
+      <CyberBuilding position={[-34, 0, -26]} size={[22, 38, 20]} neonColor="#22d3ee" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[-42, 0, -10]} size={[20, 44, 22]} neonColor="#f43f5e" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[-42, 0, 10]} size={[20, 42, 22]} neonColor="#22d3ee" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[-34, 0, 26]} size={[22, 36, 20]} neonColor="#f43f5e" facadeMat={facadeMat} trimMat={trimMat} />
+
+      {/* East Arc */}
+      <CyberBuilding position={[34, 0, -26]} size={[22, 40, 20]} neonColor="#f43f5e" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[42, 0, -10]} size={[20, 44, 22]} neonColor="#22d3ee" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[42, 0, 10]} size={[20, 42, 22]} neonColor="#f43f5e" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[34, 0, 26]} size={[22, 38, 20]} neonColor="#22d3ee" facadeMat={facadeMat} trimMat={trimMat} />
+
+      {/* South Arc flanking the portal entrance */}
+      <CyberBuilding position={[-18, 0, 38]} size={[22, 36, 18]} neonColor="#22d3ee" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[18, 0, 38]} size={[22, 36, 18]} neonColor="#f43f5e" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[-6, 0, 44]} size={[14, 32, 16]} neonColor="#22d3ee" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[6, 0, 44]} size={[14, 32, 16]} neonColor="#f43f5e" facadeMat={facadeMat} trimMat={trimMat} />
     </group>
   );
 }

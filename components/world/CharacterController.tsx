@@ -51,7 +51,7 @@ export default function CharacterController({
   viewDist,
   currentDistrict = "city",
 }: CharacterControllerProps) {
-  const { camera, gl } = useThree();
+  const { camera, gl, invalidate } = useThree();
   const rigidRef = useRef<RapierRigidBody>(null);
   const visualMeshRef = useRef<THREE.Group>(null);
 
@@ -322,6 +322,10 @@ export default function CharacterController({
 
         interpolatedPos.current.set(pos[0], pos[1], pos[2]);
         cameraLookAt.current.set(pos[0], pos[1] + 1.25, pos[2]);
+        if (playerPosRef) {
+          playerPosRef.current.set(pos[0], pos[1], pos[2]);
+        }
+        invalidate();
 
         camState.current.yaw = facing + Math.PI;
         camState.current.pitch = 0.32;

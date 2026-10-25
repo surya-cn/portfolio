@@ -6,14 +6,13 @@ import * as THREE from "three";
 interface WorldMinimapProps {
   playerPosRef?: React.MutableRefObject<THREE.Vector3>;
   camYawRef?: React.MutableRefObject<number>;
-  dayFactor: number;
+  dayFactor?: number;
   currentDistrict?: string;
 }
 
 export default function WorldMinimap({
   playerPosRef,
   camYawRef,
-  dayFactor,
   currentDistrict = "city",
 }: WorldMinimapProps) {
   // Start open on desktop (>=768px), closed on narrow screens
@@ -141,9 +140,7 @@ export default function WorldMinimap({
 
           {/* SVG Radar Map */}
           <div
-            className={`relative w-full aspect-[140/180] rounded-xl overflow-hidden border ${
-              dayFactor < 0.5 ? "bg-black/60 border-white/10" : "bg-slate-900/40 border-black/10"
-            }`}
+            className="relative w-full aspect-[140/180] rounded-xl overflow-hidden border border-[var(--world-ui-border,#263349)] bg-[#070c16]"
           >
             <svg viewBox={`0 0 ${mapWidth} ${mapHeight}`} className="w-full h-full">
               {isArcade ? (
@@ -388,7 +385,7 @@ export default function WorldMinimap({
           </div>
 
           {/* Coordinates Footer */}
-          <div className="flex items-center justify-between text-[8px] text-muted-foreground mt-1 px-1">
+          <div className="flex items-center justify-between text-[8px] text-[var(--world-ui-muted,#aab6cb)] mt-1 px-1">
             <span>
               X:{Math.round(playerCoord.x)} Z:{Math.round(playerCoord.z)}
             </span>

@@ -27,10 +27,7 @@ export default function WorldHUD({
   onTriggerInteraction,
   onCloseInteraction,
   isCustomInteractionOpen = false,
-  dayFactor = 1.0,
 }: WorldHUDProps) {
-  const isNight = dayFactor < 0.5;
-
   const showPrompt =
     !activeInteraction &&
     ((nearbyInteraction && !isCustomInteractionOpen) ||
@@ -38,34 +35,30 @@ export default function WorldHUD({
 
   return (
     <div className="absolute inset-0 pointer-events-none z-30 flex flex-col justify-between p-4 sm:p-6 select-none font-mono">
-      {/* Top-Left Corner: Switch to Classic Site Button with Safe-Area Offset */}
+      {/* Top-Left Corner: Switch to Classic Site Button */}
       <div className="w-full flex items-center justify-start pointer-events-auto">
         <Link
           href="/classic"
           style={{
-            backgroundColor: "var(--world-ui-bg)",
-            borderColor: "var(--world-ui-border)",
-            color: "var(--world-ui-text)",
+            backgroundColor: "var(--world-ui-bg, rgba(11, 18, 32, 0.96))",
+            borderColor: "var(--world-ui-border, #263349)",
+            color: "var(--world-ui-text, #f1f5f9)",
             textShadow: "var(--world-ui-text-shadow)",
           }}
-          className="flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-mono shadow-pixel backdrop-blur-md transition-all duration-[1500ms] ease-out hover:scale-105 active:scale-95 group focus-visible:outline focus-visible:outline-2"
+          className="flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-mono shadow-pixel backdrop-blur-md hover:scale-105 active:scale-95 group focus-visible:outline focus-visible:outline-2"
           aria-label="Switch to Classic Site"
         >
-          <Zap
-            className={`w-3.5 h-3.5 group-hover:scale-110 transition-transform ${
-              isNight ? "text-[var(--accent-yellow)]" : "text-amber-600"
-            }`}
-          />
+          <Zap className="w-3.5 h-3.5 text-[var(--world-ui-warning,#fbbf24)] group-hover:scale-110 transition-transform" />
           <span className="font-bold tracking-wider hidden sm:inline">Switch to Classic Site</span>
           <span className="font-bold sm:hidden">Classic</span>
           <ArrowLeft
-            style={{ color: "var(--world-ui-muted)" }}
+            style={{ color: "var(--world-ui-muted, #aab6cb)" }}
             className="w-3 h-3 group-hover:-translate-x-0.5 transition-transform"
           />
         </Link>
       </div>
 
-      {/* Center Screen: Interactive Prompts (Billboard or Arcade Cabinet / Pod) */}
+      {/* Center Screen: Interactive Prompts (Billboard or Arcade Cabinet / Pod / Sign) */}
       <div className="w-full flex items-center justify-center my-auto pointer-events-none">
         <AnimatePresence>
           {showPrompt && (
@@ -83,91 +76,59 @@ export default function WorldHUD({
                 }
               }}
               style={{
-                backgroundColor: "var(--world-ui-bg)",
-                borderColor: nearbyInteraction
-                  ? nearbyInteraction.type === "cabinet"
-                    ? "#00f0ff"
-                    : nearbyInteraction.type === "kiosk"
-                    ? "#00f0ff"
-                    : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory"
-                    ? "#38bdf8"
-                    : "#a855f7"
-                  : "var(--world-ui-accent)",
-                color: "var(--world-ui-text)",
+                backgroundColor: "var(--world-ui-bg, rgba(11, 18, 32, 0.96))",
+                borderColor: "var(--world-ui-accent, #22d3ee)",
+                color: "var(--world-ui-text, #f1f5f9)",
                 textShadow: "var(--world-ui-text-shadow)",
               }}
-              className="pointer-events-auto flex items-center gap-3 px-5 py-3 rounded-2xl border-2 cursor-pointer hover:scale-105 active:scale-95 transition-all duration-[1500ms] group shadow-[0_0_35px_rgba(0,240,255,0.25)]"
+              className="pointer-events-auto flex items-center gap-3 px-5 py-3 rounded-2xl border-2 cursor-pointer hover:scale-105 active:scale-95 transition-all group shadow-[0_0_35px_rgba(34,211,238,0.25)]"
             >
-              <span
-                className={`flex items-center justify-center w-8 h-8 rounded-lg font-heading font-black text-sm shadow-md animate-bounce ${
-                  nearbyInteraction
-                    ? nearbyInteraction.type === "cabinet" || nearbyInteraction.type === "kiosk"
-                      ? "bg-cyan-400 text-black"
-                      : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory"
-                      ? "bg-sky-400 text-black"
-                      : "bg-purple-500 text-white"
-                    : isNight
-                    ? "bg-emerald-500 text-black"
-                    : "bg-emerald-600 text-white"
-                }`}
-              >
+              <span className="flex items-center justify-center w-8 h-8 rounded-lg font-heading font-black text-sm shadow-md animate-bounce bg-[var(--world-ui-accent,#22d3ee)] text-[var(--world-ui-bg,#0b1220)]">
                 E
               </span>
               <div className="flex flex-col text-left">
-                <span
-                  className={`text-xs font-heading tracking-wider flex items-center gap-1.5 ${
-                    nearbyInteraction
-                      ? nearbyInteraction.type === "cabinet"
-                        ? "text-cyan-400 group-hover:text-cyan-300"
-                        : nearbyInteraction.type === "kiosk"
-                        ? "text-cyan-300 group-hover:text-white"
-                        : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory"
-                        ? "text-sky-400 group-hover:text-sky-300"
-                        : "text-purple-400 group-hover:text-purple-300"
-                      : "text-emerald-500 group-hover:text-emerald-400"
-                  }`}
-                >
+                <span className="text-xs font-heading font-bold tracking-wider flex items-center gap-1.5 text-[var(--world-ui-accent,#22d3ee)] group-hover:brightness-110">
                   {nearbyInteraction ? (
                     nearbyInteraction.type === "cabinet" ? (
                       <>
-                        <Gamepad2 className="w-3.5 h-3.5" />
+                        <Gamepad2 className="w-3.5 h-3.5 text-[var(--world-ui-accent,#22d3ee)]" />
                         <span>PLAY {nearbyInteraction.name.toUpperCase()}</span>
                       </>
                     ) : nearbyInteraction.type === "kiosk" ? (
                       <>
-                        <Compass className="w-3.5 h-3.5" />
+                        <Compass className="w-3.5 h-3.5 text-[var(--world-ui-accent,#22d3ee)]" />
                         <span>OPEN TRAVEL MAP</span>
                       </>
                     ) : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory" ? (
                       <>
-                        <Compass className="w-3.5 h-3.5" />
+                        <Compass className="w-3.5 h-3.5 text-[var(--world-ui-accent,#22d3ee)]" />
                         <span>READ SIGN</span>
                       </>
                     ) : (
                       <>
-                        <Layers className="w-3.5 h-3.5" />
+                        <Layers className="w-3.5 h-3.5 text-[var(--world-ui-accent,#22d3ee)]" />
                         <span>INSPECT {nearbyInteraction.name.toUpperCase()}</span>
                       </>
                     )
                   ) : (
                     <>
-                      <Eye className="w-3.5 h-3.5" />
+                      <Eye className="w-3.5 h-3.5 text-[var(--world-ui-accent,#22d3ee)]" />
                       <span>INSPECT BILLBOARD</span>
                     </>
                   )}
                 </span>
                 <span
-                  style={{ color: "var(--world-ui-muted)" }}
-                  className="text-[10px] transition-colors duration-[1500ms]"
+                  style={{ color: "var(--world-ui-muted, #aab6cb)" }}
+                  className="text-[10px]"
                 >
                   {nearbyInteraction
                     ? nearbyInteraction.type === "cabinet"
-                      ? "Arcade Retro Cabinet // Press E or Click"
+                      ? "Arcade Retro Cabinet // Press E to Play"
                       : nearbyInteraction.type === "kiosk"
                       ? "District Transit Kiosk // Press E to Open Map"
                       : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory"
                       ? "Wayfinding Directory // Press E to Inspect"
-                      : "Project Showcase Pod // Press E or Click"
+                      : "Project Showcase Pod // Press E to Inspect"
                     : "View Surya CN Career & Anti-Cheat Dossier"}
                 </span>
               </div>
@@ -185,20 +146,20 @@ export default function WorldHUD({
             exit={{ opacity: 0, y: 15, scale: 0.95 }}
             transition={{ duration: 0.2 }}
             style={{
-              backgroundColor: "rgba(10, 15, 26, 0.95)",
-              borderColor: "#00f0ff",
-              color: "#ffffff",
-              boxShadow: "0 0 40px rgba(0, 0, 0, 0.85), 0 0 20px rgba(0, 240, 255, 0.25)",
+              backgroundColor: "var(--world-ui-bg, rgba(11, 18, 32, 0.96))",
+              borderColor: "var(--world-ui-border, #263349)",
+              color: "var(--world-ui-text, #f1f5f9)",
+              boxShadow: "0 0 40px rgba(0, 0, 0, 0.85), 0 0 20px rgba(34, 211, 238, 0.2)",
             }}
             className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 pointer-events-auto flex flex-col items-center gap-1.5 px-6 py-3 rounded-2xl border-2 backdrop-blur-md select-none font-mono"
           >
             <div className="flex items-center gap-3">
-              <Compass className="w-4 h-4 text-cyan-400" />
-              <span className="font-heading font-black tracking-wider text-base text-white">
+              <Compass className="w-4 h-4 text-[var(--world-ui-accent,#22d3ee)]" />
+              <span className="font-heading font-black tracking-wider text-base text-[var(--world-ui-text,#f1f5f9)]">
                 {activeInteraction.destination || activeInteraction.name}
               </span>
               {activeInteraction.distance !== undefined && (
-                <span className="px-2 py-0.5 rounded text-xs font-bold font-mono bg-cyan-950/80 border border-cyan-500/50 text-cyan-300">
+                <span className="px-2 py-0.5 rounded text-xs font-bold font-mono bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-accent,#22d3ee)] text-[var(--world-ui-accent,#22d3ee)]">
                   {typeof activeInteraction.distance === "number"
                     ? `${activeInteraction.distance} M`
                     : activeInteraction.distance}
@@ -206,15 +167,15 @@ export default function WorldHUD({
               )}
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-slate-300 font-medium">
+            <div className="flex items-center gap-3 text-xs text-[var(--world-ui-muted,#aab6cb)] font-medium">
               {activeInteraction.subtitle && (
-                <span className="tracking-wide text-slate-300">
+                <span className="tracking-wide text-[var(--world-ui-muted,#aab6cb)]">
                   {activeInteraction.subtitle}
                 </span>
               )}
               <button
                 onClick={onCloseInteraction}
-                className="px-2.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 cursor-pointer transition-colors"
+                className="px-2.5 py-0.5 rounded bg-[var(--world-ui-surface,#131c2e)] hover:bg-[var(--world-ui-border,#263349)] border border-[var(--world-ui-border,#263349)] text-[var(--world-ui-text,#f1f5f9)] cursor-pointer transition-colors"
               >
                 [ESC] RETURN
               </button>

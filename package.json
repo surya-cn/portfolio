@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:palette": "node scratch/test_palette_contrast.js"
   },
   "dependencies": {
     "@react-three/drei": "^9.108.3",

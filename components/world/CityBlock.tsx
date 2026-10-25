@@ -133,7 +133,7 @@ function createMutedWindowTexture(variantSeed: number) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return new THREE.Texture();
 
-  ctx.fillStyle = "#1e293b";
+  ctx.fillStyle = "#2d3748";
   ctx.fillRect(0, 0, 128, 256);
 
   // Muted city window palette: warm white, soft yellow, pale blue/white, and unlit
@@ -150,7 +150,7 @@ function createMutedWindowTexture(variantSeed: number) {
         ctx.fillStyle = palette[colIdx];
       } else {
         // Unlit office/apartment window
-        ctx.fillStyle = "#0f172a";
+        ctx.fillStyle = "#1e293b";
       }
       ctx.fillRect(x, y, 16, 17);
     }
@@ -176,7 +176,7 @@ function getSharedBuildingAssets() {
     const tex1 = createMutedWindowTexture(202);
     const tex2 = createMutedWindowTexture(303);
 
-    const baseColors = ["#334155", "#1e293b", "#27272a"];
+    const baseColors = ["#475569", "#3b4759", "#3f4c60"];
 
     const materials = [
       new THREE.MeshStandardMaterial({
@@ -1005,7 +1005,7 @@ export default function CityBlock({
 
   // Shared road, sidewalk and ground materials (albedo luminance >= 0.08, 0 pure black)
   const groundMaterial = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: "#182232", roughness: 0.95, metalness: 0.1 }),
+    () => new THREE.MeshStandardMaterial({ color: "#334155", roughness: 0.95, metalness: 0.1 }),
     []
   );
   const asphaltMaterial = useMemo(
@@ -1041,8 +1041,8 @@ export default function CityBlock({
 
   // Interpolate asphalt and sidewalk brightness smoothly with dayFactor
   useEffect(() => {
-    asphaltMaterial.color.lerpColors(new THREE.Color("#1c2230"), new THREE.Color("#2d333b"), dayFactor);
-    sidewalkMaterial.color.lerpColors(new THREE.Color("#2d333b"), new THREE.Color("#475569"), dayFactor);
+    asphaltMaterial.color.lerpColors(new THREE.Color("#2a3342"), new THREE.Color("#6b788a"), dayFactor);
+    sidewalkMaterial.color.lerpColors(new THREE.Color("#3d495c"), new THREE.Color("#94a3b8"), dayFactor);
   }, [dayFactor, asphaltMaterial, sidewalkMaterial]);
 
   // Read-Sign proximity check in useFrame (within 3m and roughly in front)

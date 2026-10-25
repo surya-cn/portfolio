@@ -56,6 +56,24 @@ function RenderInfoCollector() {
   return null;
 }
 
+// 3D Scene Frame Throttler (reduces background 3D update rate to 15 FPS when game window is open)
+function FrameThrottler({ throttled }: { throttled: boolean }) {
+  const lastRender = useRef(0);
+  useFrame((state) => {
+    if (!throttled) {
+      state.gl.render(state.scene, state.camera);
+      return;
+    }
+    const now = performance.now();
+    // 15 FPS = ~66.6ms
+    if (now - lastRender.current >= 66) {
+      lastRender.current = now;
+      state.gl.render(state.scene, state.camera);
+    }
+  }, 1);
+  return null;
+}
+
 // Inner 3D component driving the dynamic Sky, Sun/Moon, Fog, and Lighting continuously
 // Includes seamless mood crossfading between City and Arcade districts
 function DayNightLighting({
@@ -85,14 +103,14 @@ function DayNightLighting({
 
   // Daytime fog color matched to horizon sky (#9fc0d8)
   const dayFogColor = useRef(new THREE.Color("#9fc0d8"));
-  // Night fog: darker blue, not grey (#061024)
-  const nightFogColor = useRef(new THREE.Color("#061024"));
+  // Night fog: slate navy blue (#0b1426)
+  const nightFogColor = useRef(new THREE.Color("#0b1426"));
   const duskFogColor = useRef(new THREE.Color("#d97706")); // Warm amber sunset fog
   const dawnFogColor = useRef(new THREE.Color("#b45309")); // Warm golden amber sunrise fog
 
   // Arcade District Mood Fog & Ambient
-  const arcadeFogNight = useRef(new THREE.Color("#081021"));
-  const arcadeFogDay = useRef(new THREE.Color("#182638"));
+  const arcadeFogNight = useRef(new THREE.Color("#0c172d"));
+  const arcadeFogDay = useRef(new THREE.Color("#9bc1e4"));
   const districtMoodFactor = useRef(currentDistrict === "arcade" ? 1.0 : 0.0);
 
   useFrame((state, delta) => {
@@ -150,13 +168,13 @@ function DayNightLighting({
       dirLightRef.current.color.copy(lightCol);
 
       // Balanced directional light intensity
-      dirLightRef.current.intensity = THREE.MathUtils.lerp(0.65, 1.85, dayFactor);
+      dirLightRef.current.intensity = THREE.MathUtils.lerp(0.85, 3.2, dayFactor);
     }
 
     // 6. Hemisphere Lighting (Ambient ground/sky bounce)
     if (hemiLightRef.current) {
-      const nightAmbient = THREE.MathUtils.lerp(0.55, 0.78, districtMoodFactor.current);
-      hemiLightRef.current.intensity = THREE.MathUtils.lerp(nightAmbient, 0.88, dayFactor);
+      const nightAmbient = THREE.MathUtils.lerp(0.84, 1.15, districtMoodFactor.current);
+      hemiLightRef.current.intensity = THREE.MathUtils.lerp(nightAmbient, 2.15, dayFactor);
 
       const skyCol = new THREE.Color().lerpColors(
         nightHemiSky.current,
@@ -169,16 +187,16 @@ function DayNightLighting({
 
       // Ground bounce
       const groundCol = new THREE.Color().lerpColors(
-        new THREE.Color("#181e2b"),
-        new THREE.Color("#2a3240"),
+        new THREE.Color("#2a3547"),
+        new THREE.Color("#4a586e"),
         dayFactor
       );
-      groundCol.lerp(new THREE.Color("#0c1b2e"), districtMoodFactor.current * 0.5);
+      groundCol.lerp(new THREE.Color("#1a2b42"), districtMoodFactor.current * 0.5);
       hemiLightRef.current.groundColor.copy(groundCol);
     }
 
     // 7. Dynamic Camera Tone Mapping Exposure
-    state.gl.toneMappingExposure = THREE.MathUtils.lerp(0.95, 1.15, dayFactor);
+    state.gl.toneMappingExposure = THREE.MathUtils.lerp(1.36, 2.05, dayFactor);
 
     // 8. Dynamic Fog & Background with Zone Mood Blending
     const baseFog = new THREE.Color().lerpColors(
@@ -324,54 +342,37 @@ export default function WorldScene() {
     themeRef.current = theme;
   }, [theme]);
 
-  // Handle Day/Night sync throttled to 10Hz max: guaranteed >= 4.5:1 text contrast at every dayFactor
+  // Apply locked in-world UI palette CSS variables on mount (never changes with dayFactor)
+  useEffect(() => {
+    if (containerRef.current) {
+      const style = containerRef.current.style;
+      style.setProperty("--world-ui-bg", "rgba(11, 18, 32, 0.96)");
+      style.setProperty("--world-ui-surface", "#131c2e");
+      style.setProperty("--world-ui-border", "#263349");
+      style.setProperty("--world-ui-text", "#f1f5f9");
+      style.setProperty("--world-ui-muted", "#aab6cb");
+      style.setProperty("--world-ui-accent", "#22d3ee");
+      style.setProperty("--world-ui-warning", "#fbbf24");
+      style.setProperty("--world-ui-text-shadow", "0 1px 2px rgba(0, 0, 0, 0.85)");
+    }
+  }, []);
+
+  // Frame throttling state: reduces 3D scene update rate when game/interaction window is open
+  const [isFrameThrottled, setIsFrameThrottled] = useState(false);
+  useEffect(() => {
+    if (activeInteraction) {
+      const timer = setTimeout(() => {
+        setIsFrameThrottled(true);
+      }, 400);
+      return () => clearTimeout(timer);
+    } else {
+      setIsFrameThrottled(false);
+    }
+  }, [activeInteraction]);
+
+  // Handle Day/Night sync: updates dayFactor and timeOfDay without altering locked window palette
   const handleDayNightChange = useCallback(
     (dayFactor: number, timeVal: number) => {
-      if (containerRef.current) {
-        let cardBg: string;
-        let cardBorder: string;
-        let textPrimary: string;
-        let textMuted: string;
-        let accentColor: string;
-        let textShadow: string;
-
-        if (dayFactor < 0.5) {
-          // Dark Phase
-          const t = dayFactor / 0.5;
-          const rBg = Math.round(12 + (28 - 12) * t);
-          const gBg = Math.round(16 + (38 - 16) * t);
-          const bBg = Math.round(28 + (54 - 28) * t);
-          cardBg = `rgba(${rBg}, ${gBg}, ${bBg}, 0.92)`;
-          cardBorder = "rgba(71, 85, 105, 0.90)";
-
-          textPrimary = "#ffffff";
-          textMuted = "#cbd5e1";
-          accentColor = "#34d399";
-          textShadow = "0 1px 2px rgba(0, 0, 0, 0.85), 0 0 1px rgba(0, 0, 0, 0.7)";
-        } else {
-          // Light Phase
-          const t = (dayFactor - 0.5) / 0.5;
-          const rBg = Math.round(241 + (255 - 241) * t);
-          const gBg = Math.round(245 + (255 - 245) * t);
-          const bBg = Math.round(249 + (255 - 249) * t);
-          cardBg = `rgba(${rBg}, ${gBg}, ${bBg}, 0.94)`;
-          cardBorder = "rgba(203, 213, 225, 0.95)";
-
-          textPrimary = "#09090b";
-          textMuted = "#475569";
-          accentColor = "#059669";
-          textShadow = "0 1px 1px rgba(255, 255, 255, 0.8)";
-        }
-
-        const style = containerRef.current.style;
-        style.setProperty("--world-ui-bg", cardBg);
-        style.setProperty("--world-ui-border", cardBorder);
-        style.setProperty("--world-ui-text", textPrimary);
-        style.setProperty("--world-ui-muted", textMuted);
-        style.setProperty("--world-ui-accent", accentColor);
-        style.setProperty("--world-ui-text-shadow", textShadow);
-      }
-
       setDayFactorState(dayFactor);
       setTimeOfDayState(timeVal);
 
@@ -659,9 +660,10 @@ export default function WorldScene() {
         isSleeping={isSleeping}
       />
 
-      {/* Persistent Single 3D Canvas & Renderer */}
+      {/* Persistent Single 3D Canvas & Renderer (Reduces update rate when modal is open via FrameThrottler) */}
       <Canvas
         shadows
+        frameloop="always"
         dpr={dpr}
         camera={{ position: [0, 3, 5], fov: 55, near: 0.3, far: 600 }}
         className="w-full h-full"
@@ -685,6 +687,9 @@ export default function WorldScene() {
 
         {/* Expose render & memory statistics to window for leak verification */}
         <RenderInfoCollector />
+
+        {/* 3D Scene update rate reduction when modal window is active */}
+        <FrameThrottler throttled={isFrameThrottled} />
 
         <fog attach="fog" args={["#9fc0d8", 90, 220]} />
 

@@ -72,45 +72,38 @@ export default function WorldContextMenu({
           style={{
             top: menuPos.y,
             left: menuPos.x,
-            backgroundColor: "var(--world-ui-bg)",
-            borderColor: "var(--world-ui-border)",
-            color: "var(--world-ui-text)",
+            backgroundColor: "var(--world-ui-bg, rgba(11, 18, 32, 0.96))",
+            borderColor: "var(--world-ui-border, #263349)",
+            color: "var(--world-ui-text, #f1f5f9)",
+            boxShadow: "0 0 35px rgba(0, 0, 0, 0.85), 0 0 15px rgba(34, 211, 238, 0.15)",
           }}
-          className="fixed z-[100] w-56 p-1.5 rounded-xl border-2 shadow-[0_0_35px_rgba(0,0,0,0.85)] text-left font-mono select-none pointer-events-auto backdrop-blur-md transition-all duration-[1500ms] ease-out"
+          className="fixed z-[100] w-56 p-1.5 rounded-xl border-2 text-left font-mono select-none pointer-events-auto backdrop-blur-md"
           onClick={(e) => e.stopPropagation()}
         >
           <div
-            style={{ borderColor: "var(--world-ui-border)", color: "var(--world-ui-muted)" }}
-            className="px-3 py-1.5 border-b text-[10px] uppercase tracking-widest font-bold transition-colors duration-[1500ms]"
+            style={{ borderColor: "var(--world-ui-border, #263349)", color: "var(--world-ui-muted, #aab6cb)" }}
+            className="px-3 py-1.5 border-b text-[10px] uppercase tracking-widest font-bold"
           >
             World Menu
           </div>
 
           <div className="py-1 space-y-0.5 text-xs">
-            {/* 1. Terminal (stub for now, closes menu) */}
+            {/* 1. Terminal (stub, closes menu) */}
             <button
               onClick={() => setMenuPos(null)}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors font-medium ${
-                isNight
-                  ? "text-emerald-400 hover:bg-zinc-800/80 hover:text-emerald-300"
-                  : "text-emerald-700 hover:bg-emerald-100/70 hover:text-emerald-900"
-              }`}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors font-medium text-[var(--world-ui-accent,#22d3ee)] hover:bg-[var(--world-ui-surface,#131c2e)] cursor-pointer"
             >
-              <Terminal className="w-4 h-4 text-emerald-400" />
+              <Terminal className="w-4 h-4 text-[var(--world-ui-accent,#22d3ee)]" />
               <span>Terminal</span>
             </button>
 
             {/* 2. Switch to Classic Site */}
             <Link
               href="/classic"
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg font-bold transition-colors ${
-                isNight
-                  ? "text-[var(--accent-yellow)] hover:bg-zinc-800/80 hover:text-amber-300"
-                  : "text-amber-800 hover:bg-amber-100/80 hover:text-amber-950"
-              }`}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-lg font-bold transition-colors text-[var(--world-ui-warning,#fbbf24)] hover:bg-[var(--world-ui-surface,#131c2e)] cursor-pointer"
               onClick={() => setMenuPos(null)}
             >
-              <Zap className="w-4 h-4 text-[var(--accent-yellow)]" />
+              <Zap className="w-4 h-4 text-[var(--world-ui-warning,#fbbf24)]" />
               <span>Switch to Classic</span>
             </Link>
 
@@ -120,13 +113,9 @@ export default function WorldContextMenu({
                 setMenuPos(null);
                 onSleep();
               }}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors font-medium ${
-                isNight
-                  ? "text-cyan-300 hover:bg-zinc-800/80 hover:text-white"
-                  : "text-teal-800 hover:bg-teal-100/70 hover:text-teal-950"
-              }`}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors font-medium text-[var(--world-ui-text,#f1f5f9)] hover:bg-[var(--world-ui-surface,#131c2e)] cursor-pointer"
             >
-              <BedDouble className="w-4 h-4 text-cyan-400" />
+              <BedDouble className="w-4 h-4 text-[var(--world-ui-accent,#22d3ee)]" />
               <span>{isNight ? "Sleep to Day" : "Sleep to Night"}</span>
             </button>
           </div>

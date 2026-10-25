@@ -13,71 +13,56 @@ interface BillboardOverlayProps {
 export default function BillboardOverlay({
   isOpen,
   onClose,
-  isNight = false,
-  dayFactor = 1.0,
 }: BillboardOverlayProps) {
   if (!isOpen) return null;
 
-  const nightActive = dayFactor !== undefined ? dayFactor < 0.5 : isNight;
-
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm pointer-events-auto select-none font-mono">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-md pointer-events-auto select-none font-mono">
         <motion.div
           initial={{ opacity: 0, scale: 0.92, y: 15 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.92, y: 15 }}
-          transition={{ duration: 0.25, ease: "easeOut" }}
+          transition={{ duration: 0.22, ease: "easeOut" }}
           style={{
-            backgroundColor: "var(--world-ui-bg)",
-            borderColor: "var(--world-ui-accent)",
-            color: "var(--world-ui-text)",
+            backgroundColor: "var(--world-ui-bg, rgba(11, 18, 32, 0.96))",
+            borderColor: "var(--world-ui-border, #263349)",
+            color: "var(--world-ui-text, #f1f5f9)",
+            boxShadow: "0 0 60px rgba(0, 0, 0, 0.9), 0 0 25px rgba(34, 211, 238, 0.15)",
           }}
-          className="relative w-full max-w-2xl max-h-[85vh] border-2 rounded-2xl flex flex-col overflow-hidden text-left transition-all duration-[1500ms] ease-out shadow-[0_0_60px_rgba(16,185,129,0.35)]"
+          className="relative w-full max-w-2xl max-h-[85vh] border-2 rounded-2xl flex flex-col overflow-hidden text-left"
         >
           {/* Top Decorative Cyber Stripe */}
-          <div className="w-full h-1.5 bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500" />
+          <div className="w-full h-1.5 bg-gradient-to-r from-[var(--world-ui-accent,#22d3ee)] via-cyan-400 to-[var(--world-ui-warning,#fbbf24)]" />
 
           {/* Header */}
           <div
-            style={{ borderColor: "var(--world-ui-border)" }}
-            className="p-5 sm:p-6 border-b flex items-center justify-between gap-4 transition-colors duration-[1500ms]"
+            style={{ borderColor: "var(--world-ui-border, #263349)" }}
+            className="p-5 sm:p-6 border-b flex items-center justify-between gap-4"
           >
             <div className="flex items-center gap-3">
-              <div
-                className={`p-2.5 rounded-xl border transition-colors duration-[1500ms] ${
-                  nightActive
-                    ? "bg-emerald-950/80 border-emerald-500/40 text-emerald-400"
-                    : "bg-emerald-100 border-emerald-400 text-emerald-800"
-                }`}
-              >
+              <div className="p-2.5 rounded-xl border bg-[var(--world-ui-surface,#131c2e)] border-[var(--world-ui-accent,#22d3ee)] text-[var(--world-ui-accent,#22d3ee)]">
                 <User className="w-6 h-6" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span
-                    className={`text-xs font-mono px-2 py-0.5 rounded border uppercase tracking-wider transition-colors duration-[1500ms] ${
-                      nightActive
-                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/30"
-                        : "bg-emerald-200/80 text-emerald-900 border-emerald-400/50"
-                    }`}
-                  >
+                  <span className="text-xs font-mono px-2 py-0.5 rounded border uppercase tracking-wider bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-accent,#22d3ee)] border-[var(--world-ui-border,#263349)] font-bold">
                     Dossier // Verified
                   </span>
                   <span
-                    style={{ color: "var(--world-ui-muted)" }}
-                    className="text-xs font-mono transition-colors duration-[1500ms]"
+                    style={{ color: "var(--world-ui-muted, #aab6cb)" }}
+                    className="text-xs font-mono"
                   >
                     Electronic Arts QA
                   </span>
                 </div>
                 <h2
-                  style={{ color: "var(--world-ui-text)" }}
-                  className="text-xl sm:text-2xl font-heading tracking-wide mt-1 transition-colors duration-[1500ms]"
+                  style={{ color: "var(--world-ui-text, #f1f5f9)" }}
+                  className="text-xl sm:text-2xl font-heading tracking-wide mt-1 font-black"
                 >
                   Surya CN
                 </h2>
-                <p className="text-xs font-mono font-bold text-emerald-500">
+                <p className="text-xs font-mono font-bold text-[var(--world-ui-accent,#22d3ee)]">
                   The Lazy Genius XD // QA Engineer &amp; Anti-Cheat Specialist
                 </p>
               </div>
@@ -85,11 +70,7 @@ export default function BillboardOverlay({
 
             <button
               onClick={onClose}
-              className={`p-2 rounded-xl border transition-colors ${
-                nightActive
-                  ? "bg-zinc-900 text-zinc-400 hover:text-white hover:bg-zinc-800 border-zinc-800"
-                  : "bg-zinc-200 text-zinc-700 hover:text-black hover:bg-zinc-300 border-zinc-300"
-              }`}
+              className="p-2 rounded-xl border border-[var(--world-ui-border,#263349)] bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-muted,#aab6cb)] hover:text-white transition-colors cursor-pointer"
               aria-label="Close dossier"
             >
               <X className="w-5 h-5" />
@@ -97,63 +78,39 @@ export default function BillboardOverlay({
           </div>
 
           {/* Scrollable Content */}
-          <div
-            className={`p-5 sm:p-6 overflow-y-auto space-y-6 text-xs sm:text-sm font-mono leading-relaxed ${
-              nightActive ? "text-zinc-300" : "text-zinc-800"
-            }`}
-          >
+          <div className="p-5 sm:p-6 overflow-y-auto space-y-6 text-xs sm:text-sm font-mono leading-relaxed text-[var(--world-ui-text,#f1f5f9)]">
             {/* Summary */}
-            <div
-              className={`p-4 rounded-xl border ${
-                nightActive ? "bg-zinc-900/60 border-zinc-800" : "bg-[#f2ebd4] border-zinc-300/80 text-zinc-900"
-              }`}
-            >
-              <h3
-                className={`text-xs uppercase tracking-widest font-bold mb-2 flex items-center gap-2 ${
-                  nightActive ? "text-emerald-400" : "text-emerald-800"
-                }`}
-              >
+            <div className="p-4 rounded-xl border bg-[var(--world-ui-surface,#131c2e)] border-[var(--world-ui-border,#263349)]">
+              <h3 className="text-xs uppercase tracking-widest font-bold mb-2 flex items-center gap-2 text-[var(--world-ui-accent,#22d3ee)]">
                 <Award className="w-4 h-4" />
                 <span>Executive Summary</span>
               </h3>
-              <p>
+              <p className="text-[var(--world-ui-muted,#aab6cb)] leading-relaxed">
                 QA Engineer with over 6 years of specialized experience in anti-cheat validation and functionality testing for video games and platform software. Currently working on anti-cheat validation at Electronic Arts, focusing on EA&apos;s proprietary anti-cheat technology and Sony PlayStation TRC/TCR compliance.
               </p>
             </div>
 
             {/* EA & Javelin Anti-Cheat */}
             <div>
-              <h3
-                className={`text-xs uppercase tracking-widest font-bold mb-3 flex items-center gap-2 ${
-                  nightActive ? "text-emerald-400" : "text-emerald-800"
-                }`}
-              >
+              <h3 className="text-xs uppercase tracking-widest font-bold mb-3 flex items-center gap-2 text-[var(--world-ui-accent,#22d3ee)]">
                 <ShieldCheck className="w-4 h-4" />
                 <span>Electronic Arts — Anti-Cheat Validation (Javelin)</span>
               </h3>
               <div className="space-y-2">
-                <div
-                  className={`p-3 rounded-lg border ${
-                    nightActive ? "bg-zinc-900/40 border-zinc-800/80" : "bg-[#f4efe0] border-zinc-300/70"
-                  }`}
-                >
-                  <span className={`font-bold block mb-1 ${nightActive ? "text-white" : "text-zinc-950"}`}>
+                <div className="p-3 rounded-lg border bg-[var(--world-ui-surface,#131c2e)] border-[var(--world-ui-border,#263349)]">
+                  <span className="font-bold block mb-1 text-[var(--world-ui-text,#f1f5f9)]">
                     Javelin Anti-Cheat Functionality &amp; Stability Testing
                   </span>
-                  <p className={`text-xs ${nightActive ? "text-zinc-400" : "text-zinc-600"}`}>
+                  <p className="text-xs text-[var(--world-ui-muted,#aab6cb)] leading-relaxed">
                     Comprehensive testing of Javelin, EA&apos;s proprietary kernel-mode anti-cheat software, validating driver stability, process isolation, and bypass resistance on PC across EA Sports FC / FIFA titles.
                   </p>
                 </div>
 
-                <div
-                  className={`p-3 rounded-lg border ${
-                    nightActive ? "bg-zinc-900/40 border-zinc-800/80" : "bg-[#f4efe0] border-zinc-300/70"
-                  }`}
-                >
-                  <span className={`font-bold block mb-1 ${nightActive ? "text-white" : "text-zinc-950"}`}>
+                <div className="p-3 rounded-lg border bg-[var(--world-ui-surface,#131c2e)] border-[var(--world-ui-border,#263349)]">
+                  <span className="font-bold block mb-1 text-[var(--world-ui-text,#f1f5f9)]">
                     PlayStation TRC / TCR Compliance
                   </span>
-                  <p className={`text-xs ${nightActive ? "text-zinc-400" : "text-zinc-600"}`}>
+                  <p className="text-xs text-[var(--world-ui-muted,#aab6cb)] leading-relaxed">
                     Extensive experience executing and verifying Sony PlayStation Technical Requirements Checklist (TRC) compliance, including crash dump analysis, save-game persistence, suspend/resume handling, and user authentication stability.
                   </p>
                 </div>
@@ -162,11 +119,7 @@ export default function BillboardOverlay({
 
             {/* Technical Arsenal */}
             <div>
-              <h3
-                className={`text-xs uppercase tracking-widest font-bold mb-3 flex items-center gap-2 ${
-                  nightActive ? "text-cyan-400" : "text-teal-800"
-                }`}
-              >
+              <h3 className="text-xs uppercase tracking-widest font-bold mb-3 flex items-center gap-2 text-[var(--world-ui-accent,#22d3ee)]">
                 <Terminal className="w-4 h-4" />
                 <span>Core Competencies &amp; Technical Arsenal</span>
               </h3>
@@ -181,14 +134,12 @@ export default function BillboardOverlay({
                 ].map((item, i) => (
                   <div
                     key={i}
-                    className={`p-2.5 rounded-lg border ${
-                      nightActive ? "bg-zinc-900/60 border-zinc-800" : "bg-[#f2ebd4] border-zinc-300/70 text-zinc-900"
-                    }`}
+                    className="p-2.5 rounded-lg border bg-[var(--world-ui-surface,#131c2e)] border-[var(--world-ui-border,#263349)]"
                   >
-                    <span className={`text-[10px] uppercase block ${nightActive ? "text-zinc-500" : "text-zinc-500"}`}>
+                    <span className="text-[10px] uppercase block text-[var(--world-ui-muted,#aab6cb)]">
                       {item.label}
                     </span>
-                    <span className={`font-bold text-xs ${nightActive ? "text-zinc-200" : "text-zinc-900"}`}>
+                    <span className="font-bold text-xs text-[var(--world-ui-text,#f1f5f9)]">
                       {item.val}
                     </span>
                   </div>
@@ -198,20 +149,10 @@ export default function BillboardOverlay({
           </div>
 
           {/* Footer Strip */}
-          <div
-            className={`p-4 border-t flex items-center justify-between text-xs font-mono ${
-              nightActive ? "border-zinc-800 bg-zinc-900/80 text-zinc-400" : "border-zinc-300 bg-[#ede5cd] text-zinc-700"
-            }`}
-          >
+          <div className="p-4 border-t border-[var(--world-ui-border,#263349)] bg-[var(--world-ui-surface,#131c2e)] flex items-center justify-between text-xs font-mono text-[var(--world-ui-muted,#aab6cb)]">
             <span>
               Press{" "}
-              <kbd
-                className={`px-2 py-0.5 rounded border ${
-                  nightActive
-                    ? "bg-zinc-800 text-emerald-400 border-zinc-700"
-                    : "bg-zinc-200 text-emerald-800 border-zinc-400 font-bold"
-                }`}
-              >
+              <kbd className="px-2 py-0.5 rounded border bg-[var(--world-ui-bg,#0b1220)] border-[var(--world-ui-border,#263349)] text-[var(--world-ui-accent,#22d3ee)] font-bold">
                 ESC
               </kbd>{" "}
               to return to city
@@ -219,11 +160,7 @@ export default function BillboardOverlay({
 
             <button
               onClick={onClose}
-              className={`px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all shadow-pixel ${
-                nightActive
-                  ? "bg-emerald-500 hover:bg-emerald-400 text-black"
-                  : "bg-emerald-700 hover:bg-emerald-600 text-white"
-              }`}
+              className="px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all bg-[var(--world-ui-accent,#22d3ee)] hover:brightness-110 text-[var(--world-ui-bg,#0b1220)] cursor-pointer shadow-md"
             >
               Close Dossier
             </button>
