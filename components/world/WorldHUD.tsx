@@ -19,8 +19,9 @@ export default function WorldHUD({
   timeOfDay,
   dayFactor = 1.0,
 }: WorldHUDProps) {
-  // Format 24hr simulated clock
-  const totalMinutes = Math.floor(timeOfDay * 24 * 60);
+  // 0.25 is High Noon (12:00), 0.50 is Dusk (18:00), 0.75 is Midnight (00:00), 0.00 is Dawn (06:00)
+  const clockTime = (timeOfDay + 0.25) % 1.0;
+  const totalMinutes = Math.floor(clockTime * 24 * 60);
   const hours = Math.floor(totalMinutes / 60) % 24;
   const minutes = totalMinutes % 60;
   const timeFormatted = `${hours.toString().padStart(2, "0")}:${minutes.toString().padStart(2, "0")}`;
@@ -37,6 +38,7 @@ export default function WorldHUD({
             backgroundColor: "var(--world-ui-bg)",
             borderColor: "var(--world-ui-border)",
             color: "var(--world-ui-text)",
+            textShadow: "var(--world-ui-text-shadow)",
           }}
           className="flex items-center gap-3 px-3.5 py-2 rounded-xl border shadow-pixel backdrop-blur-md transition-all duration-[1500ms] ease-out"
         >
@@ -75,6 +77,7 @@ export default function WorldHUD({
             backgroundColor: "var(--world-ui-bg)",
             borderColor: "var(--world-ui-border)",
             color: "var(--world-ui-text)",
+            textShadow: "var(--world-ui-text-shadow)",
           }}
           className="flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-mono shadow-pixel backdrop-blur-md transition-all duration-[1500ms] ease-out hover:scale-105 active:scale-95 group focus-visible:outline focus-visible:outline-2"
           aria-label="Switch to Classic Site"
@@ -107,6 +110,7 @@ export default function WorldHUD({
                 backgroundColor: "var(--world-ui-bg)",
                 borderColor: "var(--world-ui-accent)",
                 color: "var(--world-ui-text)",
+                textShadow: "var(--world-ui-text-shadow)",
               }}
               className="pointer-events-auto flex items-center gap-3 px-5 py-3 rounded-2xl border-2 cursor-pointer hover:scale-105 active:scale-95 transition-all duration-[1500ms] group shadow-[0_0_35px_rgba(16,185,129,0.35)]"
             >
@@ -141,6 +145,7 @@ export default function WorldHUD({
             backgroundColor: "var(--world-ui-bg)",
             borderColor: "var(--world-ui-border)",
             color: "var(--world-ui-text)",
+            textShadow: "var(--world-ui-text-shadow)",
           }}
           className="flex flex-wrap items-center justify-center gap-3 text-[11px] px-4 py-2 rounded-2xl border shadow-pixel max-w-2xl text-center backdrop-blur-md transition-all duration-[1500ms] ease-out"
         >

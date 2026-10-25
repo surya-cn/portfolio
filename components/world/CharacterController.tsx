@@ -13,6 +13,7 @@ interface CharacterControllerProps {
   onToggleBillboard: (open: boolean) => void;
   onProximityChange: (inRange: boolean) => void;
   isSitting?: boolean;
+  playerPosRef?: React.MutableRefObject<THREE.Vector3>;
 }
 
 export default function CharacterController({
@@ -20,6 +21,7 @@ export default function CharacterController({
   onToggleBillboard,
   onProximityChange,
   isSitting = false,
+  playerPosRef,
 }: CharacterControllerProps) {
   const { camera, gl } = useThree();
   const rigidRef = useRef<RapierRigidBody>(null);
@@ -248,6 +250,10 @@ export default function CharacterController({
     interpolatedPos.current.y = THREE.MathUtils.damp(interpolatedPos.current.y, translation.y, 28, delta);
     interpolatedPos.current.z = THREE.MathUtils.damp(interpolatedPos.current.z, translation.z, 28, delta);
 
+    if (playerPosRef) {
+      playerPosRef.current.copy(interpolatedPos.current);
+    }
+
     // Aim point positioned just above the character's head
     const playerTargetPos = new THREE.Vector3(
       interpolatedPos.current.x,
@@ -331,9 +337,9 @@ export default function CharacterController({
 
     // 4. Camera Positioning with frame-rate-independent damping
     if (isBillboardOpen) {
-      // CAMERA TAKEOVER: Focus cleanly on the billboard screen
-      const billboardTargetPos = new THREE.Vector3(0, 6.5, -4.2);
-      const billboardLookAt = new THREE.Vector3(0, 6.5, -9.0);
+      // CAMERA TAKEOVER: Focus cleanly on the billboard screen (inside pillar corridor for unobstructed view)
+      const billboardTargetPos = new THREE.Vector3(0, 6.7, -5.3);
+      const billboardLookAt = new THREE.Vector3(0, 6.7, -9.0);
 
       camera.position.x = THREE.MathUtils.damp(camera.position.x, billboardTargetPos.x, 6, delta);
       camera.position.y = THREE.MathUtils.damp(camera.position.y, billboardTargetPos.y, 6, delta);

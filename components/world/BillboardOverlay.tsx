@@ -18,7 +18,7 @@ export default function BillboardOverlay({
 }: BillboardOverlayProps) {
   if (!isOpen) return null;
 
-  const nightActive = dayFactor < 0.5 || isNight;
+  const nightActive = dayFactor !== undefined ? dayFactor < 0.5 : isNight;
 
   return (
     <AnimatePresence>
@@ -86,7 +86,7 @@ export default function BillboardOverlay({
             <button
               onClick={onClose}
               className={`p-2 rounded-xl border transition-colors ${
-                isNight
+                nightActive
                   ? "bg-zinc-900 text-zinc-400 hover:text-white hover:bg-zinc-800 border-zinc-800"
                   : "bg-zinc-200 text-zinc-700 hover:text-black hover:bg-zinc-300 border-zinc-300"
               }`}
@@ -99,18 +99,18 @@ export default function BillboardOverlay({
           {/* Scrollable Content */}
           <div
             className={`p-5 sm:p-6 overflow-y-auto space-y-6 text-xs sm:text-sm font-mono leading-relaxed ${
-              isNight ? "text-zinc-300" : "text-zinc-800"
+              nightActive ? "text-zinc-300" : "text-zinc-800"
             }`}
           >
             {/* Summary */}
             <div
               className={`p-4 rounded-xl border ${
-                isNight ? "bg-zinc-900/60 border-zinc-800" : "bg-[#f2ebd4] border-zinc-300/80 text-zinc-900"
+                nightActive ? "bg-zinc-900/60 border-zinc-800" : "bg-[#f2ebd4] border-zinc-300/80 text-zinc-900"
               }`}
             >
               <h3
                 className={`text-xs uppercase tracking-widest font-bold mb-2 flex items-center gap-2 ${
-                  isNight ? "text-emerald-400" : "text-emerald-800"
+                  nightActive ? "text-emerald-400" : "text-emerald-800"
                 }`}
               >
                 <Award className="w-4 h-4" />
@@ -125,7 +125,7 @@ export default function BillboardOverlay({
             <div>
               <h3
                 className={`text-xs uppercase tracking-widest font-bold mb-3 flex items-center gap-2 ${
-                  isNight ? "text-emerald-400" : "text-emerald-800"
+                  nightActive ? "text-emerald-400" : "text-emerald-800"
                 }`}
               >
                 <ShieldCheck className="w-4 h-4" />
@@ -134,26 +134,26 @@ export default function BillboardOverlay({
               <div className="space-y-2">
                 <div
                   className={`p-3 rounded-lg border ${
-                    isNight ? "bg-zinc-900/40 border-zinc-800/80" : "bg-[#f4efe0] border-zinc-300/70"
+                    nightActive ? "bg-zinc-900/40 border-zinc-800/80" : "bg-[#f4efe0] border-zinc-300/70"
                   }`}
                 >
-                  <span className={`font-bold block mb-1 ${isNight ? "text-white" : "text-zinc-950"}`}>
+                  <span className={`font-bold block mb-1 ${nightActive ? "text-white" : "text-zinc-950"}`}>
                     Javelin Anti-Cheat Functionality &amp; Stability Testing
                   </span>
-                  <p className={`text-xs ${isNight ? "text-zinc-400" : "text-zinc-600"}`}>
+                  <p className={`text-xs ${nightActive ? "text-zinc-400" : "text-zinc-600"}`}>
                     Comprehensive testing of Javelin, EA&apos;s proprietary kernel-mode anti-cheat software, validating driver stability, process isolation, and bypass resistance on PC across EA Sports FC / FIFA titles.
                   </p>
                 </div>
 
                 <div
                   className={`p-3 rounded-lg border ${
-                    isNight ? "bg-zinc-900/40 border-zinc-800/80" : "bg-[#f4efe0] border-zinc-300/70"
+                    nightActive ? "bg-zinc-900/40 border-zinc-800/80" : "bg-[#f4efe0] border-zinc-300/70"
                   }`}
                 >
-                  <span className={`font-bold block mb-1 ${isNight ? "text-white" : "text-zinc-950"}`}>
+                  <span className={`font-bold block mb-1 ${nightActive ? "text-white" : "text-zinc-950"}`}>
                     PlayStation TRC / TCR Compliance
                   </span>
-                  <p className={`text-xs ${isNight ? "text-zinc-400" : "text-zinc-600"}`}>
+                  <p className={`text-xs ${nightActive ? "text-zinc-400" : "text-zinc-600"}`}>
                     Extensive experience executing and verifying Sony PlayStation Technical Requirements Checklist (TRC) compliance, including crash dump analysis, save-game persistence, suspend/resume handling, and user authentication stability.
                   </p>
                 </div>
@@ -164,7 +164,7 @@ export default function BillboardOverlay({
             <div>
               <h3
                 className={`text-xs uppercase tracking-widest font-bold mb-3 flex items-center gap-2 ${
-                  isNight ? "text-cyan-400" : "text-teal-800"
+                  nightActive ? "text-cyan-400" : "text-teal-800"
                 }`}
               >
                 <Terminal className="w-4 h-4" />
@@ -182,13 +182,13 @@ export default function BillboardOverlay({
                   <div
                     key={i}
                     className={`p-2.5 rounded-lg border ${
-                      isNight ? "bg-zinc-900/60 border-zinc-800" : "bg-[#f2ebd4] border-zinc-300/70 text-zinc-900"
+                      nightActive ? "bg-zinc-900/60 border-zinc-800" : "bg-[#f2ebd4] border-zinc-300/70 text-zinc-900"
                     }`}
                   >
-                    <span className={`text-[10px] uppercase block ${isNight ? "text-zinc-500" : "text-zinc-500"}`}>
+                    <span className={`text-[10px] uppercase block ${nightActive ? "text-zinc-500" : "text-zinc-500"}`}>
                       {item.label}
                     </span>
-                    <span className={`font-bold text-xs ${isNight ? "text-zinc-200" : "text-zinc-900"}`}>
+                    <span className={`font-bold text-xs ${nightActive ? "text-zinc-200" : "text-zinc-900"}`}>
                       {item.val}
                     </span>
                   </div>
@@ -200,14 +200,14 @@ export default function BillboardOverlay({
           {/* Footer Strip */}
           <div
             className={`p-4 border-t flex items-center justify-between text-xs font-mono ${
-              isNight ? "border-zinc-800 bg-zinc-900/80 text-zinc-400" : "border-zinc-300 bg-[#ede5cd] text-zinc-700"
+              nightActive ? "border-zinc-800 bg-zinc-900/80 text-zinc-400" : "border-zinc-300 bg-[#ede5cd] text-zinc-700"
             }`}
           >
             <span>
               Press{" "}
               <kbd
                 className={`px-2 py-0.5 rounded border ${
-                  isNight
+                  nightActive
                     ? "bg-zinc-800 text-emerald-400 border-zinc-700"
                     : "bg-zinc-200 text-emerald-800 border-zinc-400 font-bold"
                 }`}
@@ -220,7 +220,7 @@ export default function BillboardOverlay({
             <button
               onClick={onClose}
               className={`px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-wider transition-all shadow-pixel ${
-                isNight
+                nightActive
                   ? "bg-emerald-500 hover:bg-emerald-400 text-black"
                   : "bg-emerald-700 hover:bg-emerald-600 text-white"
               }`}

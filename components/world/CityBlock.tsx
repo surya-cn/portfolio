@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useEffect } from "react";
+import { useMemo, useEffect, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import { RigidBody, CuboidCollider, CylinderCollider } from "@react-three/rapier";
 import * as THREE from "three";
 
@@ -67,7 +68,34 @@ const DISTANT_SKYLINE: { x: number; z: number; w: number; d: number; h: number }
   { x: 38, z: 24, w: 16, d: 20, h: 44 },
 ];
 
-// Helper: Generates a believable, muted architectural window texture (soft warm white, soft yellow, pale blue)
+// Helper for Canvas 2D rounded rectangles with universal fallback
+function drawRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  if (typeof ctx.roundRect === "function") {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+}
+
+// Helper: Generates a believable, muted architectural window texture
 function createMutedWindowTexture(variantSeed: number) {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
@@ -151,7 +179,6 @@ function useSharedBuildingAssets(dayFactor: number) {
     return { materials, roofMaterial };
   }, []);
 
-  // Update shared emissive intensity smoothly with dayFactor without re-allocating materials
   useEffect(() => {
     const intensity = (1 - dayFactor) * 0.42;
     assets.materials.forEach((m) => {
@@ -183,19 +210,64 @@ function Building({
   );
 }
 
-// Street Lamp with Emissive Bulb & Additive Light Cone/Pool (ZERO REAL LIGHTS)
+// Procedural textures for street lamp glow sprite and ground light pool
+function createLampGlowTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return new THREE.Texture();
+
+  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255, 252, 240, 1.0)");
+  grad.addColorStop(0.25, "rgba(254, 243, 199, 0.7)");
+  grad.addColorStop(0.55, "rgba(251, 191, 36, 0.2)");
+  grad.addColorStop(1, "rgba(245, 158, 11, 0)");
+
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  return texture;
+}
+
+function createWarmWhiteGroundPoolTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return new THREE.Texture();
+
+  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255, 250, 240, 0.75)"); // Slightly warm white
+  grad.addColorStop(0.35, "rgba(254, 245, 230, 0.35)");
+  grad.addColorStop(0.7, "rgba(253, 240, 220, 0.1)");
+  grad.addColorStop(1, "rgba(250, 235, 210, 0)"); // Fades completely to edge
+
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  return texture;
+}
+
+// Street Lamp with Bulb Glow Sprite & Soft Warm-White Circular Pool (NO CONE MESHES)
 function StreetLamp({
   position,
   rotationY = 0,
   dayFactor,
+  glowTexture,
+  groundTexture,
 }: {
   position: [number, number, number];
   rotationY?: number;
   dayFactor: number;
+  glowTexture: THREE.Texture;
+  groundTexture: THREE.Texture;
 }) {
-  const isNight = dayFactor < 0.55;
-  const glowOpacity = Math.max(0, (0.55 - dayFactor) / 0.55) * 0.22;
-  const poolOpacity = Math.max(0, (0.55 - dayFactor) / 0.55) * 0.35;
+  // Lamps off in full daytime (dayFactor >= 0.75), fade on at dusk
+  const lampGlowOpacity = Math.max(0, (0.75 - dayFactor) / 0.75) * 0.9;
+  const groundPoolOpacity = Math.max(0, (0.75 - dayFactor) / 0.75) * 0.45;
 
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
@@ -226,33 +298,31 @@ function StreetLamp({
         <meshStandardMaterial
           color="#fef08a"
           emissive="#fef08a"
-          emissiveIntensity={isNight ? 1.8 : 0.05}
+          emissiveIntensity={lampGlowOpacity > 0 ? 1.8 : 0.05}
         />
       </mesh>
 
-      {/* Additive Volumetric Light Cone Mesh (Fake Light - 0 GPU Lighting Overhead) */}
-      {isNight && (
-        <mesh position={[0.8, 2.6, 0]}>
-          <cylinderGeometry args={[0.18, 1.6, 4.8, 12, 1, true]} />
-          <meshBasicMaterial
-            color="#fef08a"
+      {/* Soft Billboard Glow Sprite around each bulb (additive, small, scales down with distance) */}
+      {lampGlowOpacity > 0.01 && (
+        <sprite position={[0.8, 5.0, 0]} scale={[0.75, 0.75, 1]}>
+          <spriteMaterial
+            map={glowTexture}
             transparent
-            opacity={glowOpacity}
+            opacity={lampGlowOpacity}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
-            side={THREE.DoubleSide}
           />
-        </mesh>
+        </sprite>
       )}
 
-      {/* Ground light pool decal on sidewalk (Additive) */}
-      {isNight && (
+      {/* Soft Circular Ground Light Pool (slightly warm white, fades to nothing at edge, NO cone meshes) */}
+      {groundPoolOpacity > 0.01 && (
         <mesh position={[0.8, 0.21, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[3.2, 3.2]} />
+          <planeGeometry args={[4.4, 4.4]} />
           <meshBasicMaterial
-            color="#fef08a"
+            map={groundTexture}
             transparent
-            opacity={poolOpacity}
+            opacity={groundPoolOpacity}
             blending={THREE.AdditiveBlending}
             depthWrite={false}
           />
@@ -262,64 +332,127 @@ function StreetLamp({
   );
 }
 
-// Helper for Canvas 2D rounded rectangles with universal fallback
-function drawRoundRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  if (typeof ctx.roundRect === "function") {
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
-  } else {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
-  }
+// 8 Street Lamp world bulb positions
+const STREET_LAMP_BULBS: [number, number, number][] = [
+  // West lamps
+  [-7.5, 5.2, -18.8],
+  [-7.5, 5.2, -5.8],
+  [-7.5, 5.2, 7.2],
+  [-7.5, 5.2, 17.2],
+  // East lamps
+  [7.5, 5.2, -17.2],
+  [7.5, 5.2, -4.2],
+  [7.5, 5.2, 8.8],
+  [7.5, 5.2, 18.8],
+];
+
+// Dynamic Real Point Lights: at most 2-3 lights nearest to the player, no shadows, off in daytime
+function DynamicStreetLighting({
+  playerPosRef,
+  dayFactor,
+}: {
+  playerPosRef?: React.MutableRefObject<THREE.Vector3>;
+  dayFactor: number;
+}) {
+  const light1Ref = useRef<THREE.PointLight>(null);
+  const light2Ref = useRef<THREE.PointLight>(null);
+  const light3Ref = useRef<THREE.PointLight>(null);
+
+  // Lamps off in full daytime (dayFactor >= 0.75), fade on at dusk
+  const lightIntensity = Math.max(0, (0.75 - dayFactor) / 0.75) * 2.2;
+
+  useFrame(() => {
+    if (lightIntensity <= 0.01) {
+      if (light1Ref.current) light1Ref.current.intensity = 0;
+      if (light2Ref.current) light2Ref.current.intensity = 0;
+      if (light3Ref.current) light3Ref.current.intensity = 0;
+      return;
+    }
+
+    const pPos = playerPosRef?.current || new THREE.Vector3(0, 1.2, 0);
+
+    // Sort lamps by 2D ground distance to player
+    const sorted = [...STREET_LAMP_BULBS].sort((a, b) => {
+      const distA = Math.hypot(a[0] - pPos.x, a[2] - pPos.z);
+      const distB = Math.hypot(b[0] - pPos.x, b[2] - pPos.z);
+      return distA - distB;
+    });
+
+    if (light1Ref.current) {
+      light1Ref.current.position.set(sorted[0][0], sorted[0][1], sorted[0][2]);
+      light1Ref.current.intensity = lightIntensity;
+    }
+    if (light2Ref.current) {
+      light2Ref.current.position.set(sorted[1][0], sorted[1][1], sorted[1][2]);
+      light2Ref.current.intensity = lightIntensity;
+    }
+    if (light3Ref.current) {
+      light3Ref.current.position.set(sorted[2][0], sorted[2][1], sorted[2][2]);
+      light3Ref.current.intensity = lightIntensity * 0.7;
+    }
+  });
+
+  return (
+    <>
+      <pointLight
+        ref={light1Ref}
+        color="#fff7ed"
+        intensity={0}
+        distance={12}
+        decay={2}
+        castShadow={false}
+      />
+      <pointLight
+        ref={light2Ref}
+        color="#fff7ed"
+        intensity={0}
+        distance={12}
+        decay={2}
+        castShadow={false}
+      />
+      <pointLight
+        ref={light3Ref}
+        color="#fff7ed"
+        intensity={0}
+        distance={10}
+        decay={2}
+        castShadow={false}
+      />
+    </>
+  );
 }
 
-// Procedural vertical gradient beam texture (bright at fixture, transparent by 60% of length, soft cosine edges)
-function createVolumetricBeamTexture() {
+// Short volumetric warm yellow-orange beam texture (fades completely before touching text area)
+function createShortBeamTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
-  canvas.height = 256;
+  canvas.height = 128;
   const ctx = canvas.getContext("2d");
   if (!ctx) return new THREE.Texture();
 
-  ctx.clearRect(0, 0, 128, 256);
-  const imgData = ctx.createImageData(128, 256);
+  ctx.clearRect(0, 0, 128, 128);
+  const imgData = ctx.createImageData(128, 128);
   const data = imgData.data;
 
-  // Fading to transparent by ~60% of the length (y = 154)
-  const fadeLimit = 154;
+  // Fades out completely by ~55% of the length (y = 70)
+  const fadeLimit = 70;
 
-  for (let y = 0; y < 256; y++) {
+  for (let y = 0; y < 128; y++) {
     let vFactor = 0;
     if (y < fadeLimit) {
       const t = y / fadeLimit;
-      vFactor = Math.pow(1 - t, 1.8);
+      vFactor = Math.pow(1 - t, 2.0);
     }
 
     for (let x = 0; x < 128; x++) {
       const nx = (x - 64) / 64; // -1 to +1
       const hFactor = Math.max(0, Math.cos(nx * (Math.PI * 0.5)));
 
-      const alpha = Math.round(vFactor * Math.pow(hFactor, 1.6) * 255);
+      const alpha = Math.round(vFactor * Math.pow(hFactor, 1.8) * 255);
       const idx = (y * 128 + x) * 4;
-      data[idx] = 167; // R (#a7f3d0)
-      data[idx + 1] = 243; // G
-      data[idx + 2] = 208; // B
+      data[idx] = 255;     // R (#ffa03c)
+      data[idx + 1] = 160; // G
+      data[idx + 2] = 60;  // B
       data[idx + 3] = alpha;
     }
   }
@@ -331,33 +464,10 @@ function createVolumetricBeamTexture() {
   return texture;
 }
 
-// Soft radial glow pool texture for road below billboard
-function createSoftRoadGlowTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return new THREE.Texture();
-
-  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, "rgba(52, 211, 153, 0.85)");
-  grad.addColorStop(0.35, "rgba(16, 185, 129, 0.45)");
-  grad.addColorStop(0.7, "rgba(5, 150, 105, 0.12)");
-  grad.addColorStop(1, "rgba(5, 150, 105, 0)");
-
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 128, 128);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  return texture;
-}
-
-// Interactive Billboard with 4 Top Lamp Fixtures, Light Cones, Ground Decal, and 1 Real Spotlight
+// Interactive Billboard with Unlit Material (Immune to dusk/fog) & 2 Far-End Warm Fixtures
 function BillboardStructure({
-  isFocused,
   dayFactor,
 }: {
-  isFocused?: boolean;
   dayFactor: number;
 }) {
   const isNight = dayFactor < 0.55;
@@ -411,8 +521,8 @@ function BillboardStructure({
     // Bottom-right
     ctx.beginPath(); ctx.moveTo(2028, 934); ctx.lineTo(2028, 1004); ctx.lineTo(1958, 1004); ctx.stroke();
 
-    // Inner content padding (100px)
-    const contentX = 100;
+    // Inner content padding (120px)
+    const contentX = 120;
 
     // 3. Header Tag
     ctx.fillStyle = "#34d399";
@@ -421,25 +531,25 @@ function BillboardStructure({
 
     // 4. Large Name Title
     ctx.fillStyle = "#ffffff";
-    ctx.font = "900 110px sans-serif";
-    ctx.fillText("SURYA CN", contentX, 230);
+    ctx.font = "900 112px sans-serif";
+    ctx.fillText("SURYA CN", contentX, 235);
 
-    // 5. Subtitle with fixed "FULL-STACK" hyphen
+    // 5. Subtitle with fixed "FULL-STACK" hyphen (Single clean line with abundant margin)
     ctx.fillStyle = "#a7f3d0";
-    ctx.font = "bold 46px monospace";
-    ctx.fillText("FULL-STACK ARCHITECT & CREATIVE ENGINEER", contentX, 310);
+    ctx.font = "bold 44px monospace";
+    ctx.fillText("FULL-STACK ARCHITECT & CREATIVE ENGINEER", contentX, 315);
 
     // 6. Tech Stack Badges (Auto-wrapping to stay strictly within frame)
     const badges = ["TypeScript", "Next.js", "React 19", "Three.js", "Rust", "Node.js", "TailwindCSS"];
     let bx = contentX;
-    let by = 370;
+    let by = 375;
     const badgeHeight = 58;
     ctx.font = "bold 30px monospace";
 
     badges.forEach((b) => {
       const textWidth = ctx.measureText(b).width;
       const badgeWidth = textWidth + 36;
-      if (bx + badgeWidth > 1948) {
+      if (bx + badgeWidth > 1920) {
         bx = contentX;
         by += badgeHeight + 16;
       }
@@ -465,7 +575,7 @@ function BillboardStructure({
     // 8. Interactive Call to Action Banner
     const bannerY = 660;
     const bannerH = 145;
-    const bannerW = 1848;
+    const bannerW = 1808;
 
     drawRoundRect(ctx, contentX, bannerY, bannerW, bannerH, 16);
     ctx.fillStyle = "rgba(16, 185, 129, 0.24)";
@@ -535,19 +645,13 @@ function BillboardStructure({
     return texture;
   }, []);
 
-  // Shared textures for volumetric beam and road glow
-  const beamTexture = useMemo(() => createVolumetricBeamTexture(), []);
-  const roadGlowTexture = useMemo(() => createSoftRoadGlowTexture(), []);
+  const shortBeamTexture = useMemo(() => createShortBeamTexture(), []);
 
-  const emissiveVal = THREE.MathUtils.lerp(1.35, isFocused ? 0.45 : 0.22, dayFactor);
-  const spotIntensity = THREE.MathUtils.lerp(3.2, 0.9, dayFactor);
+  // ONLY 2 fixtures: far left and far right ends of top edge
+  const fixtureX = [-3.75, 3.75];
 
-  // Volumetric beam opacity: 0.12 at night (0.08 to 0.15 range), 0.03 in daytime
-  const beamOpacity = THREE.MathUtils.lerp(0.12, 0.03, dayFactor);
-  const groundGlowOpacity = THREE.MathUtils.lerp(0.30, 0.06, dayFactor);
-
-  // 4 Top Lamp Fixture positions along width of billboard
-  const fixtureX = [-3.0, -1.0, 1.0, 3.0];
+  // Beam opacity: low opacity, fades to 0 before text area
+  const beamOpacity = THREE.MathUtils.lerp(0.10, 0.02, dayFactor);
 
   return (
     <RigidBody type="fixed" colliders={false} position={BILLBOARD_POSITION}>
@@ -580,20 +684,17 @@ function BillboardStructure({
         <meshStandardMaterial color="#1e293b" roughness={0.7} metalness={0.5} />
       </mesh>
 
-      {/* Illuminated Neon Billboard Screen Face (at Z = 0.2) */}
+      {/* UNLIT BILLBOARD SCREEN FACE: toneMapped={false} and fog={false} (Immune to dusk/fog darkening) */}
       <mesh position={[0, 6.5, 0.2]}>
         <planeGeometry args={[8, 4]} />
-        <meshStandardMaterial
+        <meshBasicMaterial
           map={billboardTexture}
-          emissiveMap={billboardTexture}
-          emissive="#10b981"
-          emissiveIntensity={emissiveVal}
-          roughness={0.3}
-          metalness={0.1}
+          toneMapped={false}
+          fog={false}
         />
       </mesh>
 
-      {/* 4 VISIBLE TOP LAMP FIXTURES & SOFT VOLUMETRIC BEAMS */}
+      {/* ONLY 2 TOP LAMP FIXTURES: At far left and far right ends (#ffa03c warm yellow-orange) */}
       {fixtureX.map((fx, idx) => (
         <group key={`billboard-lamp-${idx}`} position={[fx, 8.7, 0]}>
           {/* Extension Arm */}
@@ -606,20 +707,20 @@ function BillboardStructure({
             <boxGeometry args={[0.5, 0.18, 0.32]} />
             <meshStandardMaterial color="#0f172a" metalness={0.8} roughness={0.3} />
           </mesh>
-          {/* Glowing Emissive Lens */}
+          {/* Glowing Emissive Lens (Warm yellow-orange #ffa03c) */}
           <mesh position={[0, 0.3, 0.86]} rotation={[0.45, 0, 0]}>
             <planeGeometry args={[0.44, 0.14]} />
             <meshStandardMaterial
-              color="#a7f3d0"
-              emissive="#a7f3d0"
+              color="#ffa03c"
+              emissive="#ffa03c"
               emissiveIntensity={isNight ? 1.8 : 0.4}
             />
           </mesh>
-          {/* Soft Faint Volumetric Beam (Vertical gradient, fades by 60% length, Z >= 0.90 strictly in front of billboard face) */}
-          <mesh position={[0, -1.4, 0.90]} rotation={[0.04, 0, 0]}>
-            <cylinderGeometry args={[0.2, 0.75, 3.4, 16, 1, true]} />
+          {/* Very Short Volumetric Beam (~25% board height = 1.0m, fades out before text area, never covering text) */}
+          <mesh position={[0, -0.45, 0.90]} rotation={[0.04, 0, 0]}>
+            <cylinderGeometry args={[0.08, 0.26, 1.0, 16, 1, true]} />
             <meshBasicMaterial
-              map={beamTexture}
+              map={shortBeamTexture}
               transparent
               opacity={beamOpacity}
               blending={THREE.AdditiveBlending}
@@ -627,32 +728,19 @@ function BillboardStructure({
               side={THREE.DoubleSide}
             />
           </mesh>
+          {/* Small warm glow on the top edge of the board frame directly beneath fixture */}
+          <mesh position={[0, -0.18, 0.22]}>
+            <planeGeometry args={[1.4, 0.22]} />
+            <meshBasicMaterial
+              color="#ffa03c"
+              transparent
+              opacity={isNight ? 0.38 : 0.08}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </mesh>
         </group>
       ))}
-
-      {/* Faint Ambient Soft Glow Pool on Road Below */}
-      <mesh position={[0, 0.03, 1.8]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[11, 5.2]} />
-        <meshBasicMaterial
-          map={roadGlowTexture}
-          transparent
-          opacity={groundGlowOpacity}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-        />
-      </mesh>
-
-      {/* EXACTLY ONE Real Spotlight on Billboard */}
-      <spotLight
-        position={[0, 9.4, 2.0]}
-        target-position={[0, 6.5, 0]}
-        color="#a7f3d0"
-        intensity={spotIntensity}
-        angle={Math.PI / 3.4}
-        penumbra={0.7}
-        distance={14}
-        castShadow={false}
-      />
     </RigidBody>
   );
 }
@@ -811,13 +899,18 @@ function DistantTower({ def, dayFactor }: { def: typeof DISTANT_SKYLINE[0]; dayF
 }
 
 export default function CityBlock({
-  isBillboardFocused,
   dayFactor = 1.0,
+  playerPosRef,
 }: {
   isBillboardFocused?: boolean;
   dayFactor?: number;
+  playerPosRef?: React.MutableRefObject<THREE.Vector3>;
 }) {
   const buildingAssets = useSharedBuildingAssets(dayFactor);
+
+  // Shared textures for street lamps
+  const lampGlowTexture = useMemo(() => createLampGlowTexture(), []);
+  const warmWhiteGroundPoolTexture = useMemo(() => createWarmWhiteGroundPoolTexture(), []);
 
   // Shared road, sidewalk and ground materials
   const groundMaterial = useMemo(
@@ -836,6 +929,12 @@ export default function CityBlock({
     () => new THREE.MeshStandardMaterial({ color: "#a1a1aa", roughness: 0.8 }),
     []
   );
+
+  // Interpolate asphalt and sidewalk brightness smoothly with dayFactor
+  useEffect(() => {
+    asphaltMaterial.color.lerpColors(new THREE.Color("#18181b"), new THREE.Color("#38383e"), dayFactor);
+    sidewalkMaterial.color.lerpColors(new THREE.Color("#2d333b"), new THREE.Color("#64748b"), dayFactor);
+  }, [dayFactor, asphaltMaterial, sidewalkMaterial]);
 
   return (
     <group>
@@ -918,18 +1017,21 @@ export default function CityBlock({
         <DistantTower key={`skyline-${idx}`} def={d} dayFactor={dayFactor} />
       ))}
 
-      {/* Street Lamps (ZERO REAL LIGHTS - Emissive Bulb + Light Cone + Sidewalk Pool) */}
-      <StreetLamp position={[-7.5, 0.2, -18]} rotationY={Math.PI / 2} dayFactor={dayFactor} />
-      <StreetLamp position={[-7.5, 0.2, -5]} rotationY={Math.PI / 2} dayFactor={dayFactor} />
-      <StreetLamp position={[-7.5, 0.2, 8]} rotationY={Math.PI / 2} dayFactor={dayFactor} />
-      <StreetLamp position={[-7.5, 0.2, 18]} rotationY={Math.PI / 2} dayFactor={dayFactor} />
-      <StreetLamp position={[7.5, 0.2, -18]} rotationY={-Math.PI / 2} dayFactor={dayFactor} />
-      <StreetLamp position={[7.5, 0.2, -5]} rotationY={-Math.PI / 2} dayFactor={dayFactor} />
-      <StreetLamp position={[7.5, 0.2, 8]} rotationY={-Math.PI / 2} dayFactor={dayFactor} />
-      <StreetLamp position={[7.5, 0.2, 18]} rotationY={-Math.PI / 2} dayFactor={dayFactor} />
+      {/* 8 Street Lamps: NO cone meshes, soft billboard glow sprite + soft warm-white circular ground pool */}
+      <StreetLamp position={[-7.5, 0.2, -18]} rotationY={Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
+      <StreetLamp position={[-7.5, 0.2, -5]} rotationY={Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
+      <StreetLamp position={[-7.5, 0.2, 8]} rotationY={Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
+      <StreetLamp position={[-7.5, 0.2, 18]} rotationY={Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
+      <StreetLamp position={[7.5, 0.2, -18]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
+      <StreetLamp position={[7.5, 0.2, -5]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
+      <StreetLamp position={[7.5, 0.2, 8]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
+      <StreetLamp position={[7.5, 0.2, 18]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
 
-      {/* Interactive Billboard Structure (4 Fixture lamps, soft cones, ground decal, 1 spotlight) */}
-      <BillboardStructure isFocused={isBillboardFocused} dayFactor={dayFactor} />
+      {/* Dynamic 2-3 Real Point Lights: Placed at lamps nearest to player, no shadows, off in daytime */}
+      <DynamicStreetLighting playerPosRef={playerPosRef} dayFactor={dayFactor} />
+
+      {/* Interactive Billboard Structure (Unlit face, 2 far-end fixtures, short warm beams) */}
+      <BillboardStructure dayFactor={dayFactor} />
 
       {/* =========================================================================
           SOLID PROPS WITH RAPIER COLLIDERS

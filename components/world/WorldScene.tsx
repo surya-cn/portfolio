@@ -23,9 +23,11 @@ import { useTheme } from "@/components/layout/ThemeProvider";
 function DayNightLighting({
   timeOfDayRef,
   onDayNightChange,
+  isTimeFrozen,
 }: {
   timeOfDayRef: React.MutableRefObject<number>;
   onDayNightChange: (dayFactor: number, timeVal: number) => void;
+  isTimeFrozen?: React.MutableRefObject<boolean>;
 }) {
   const dirLightRef = useRef<THREE.DirectionalLight>(null);
   const hemiLightRef = useRef<THREE.HemisphereLight>(null);
@@ -51,8 +53,10 @@ function DayNightLighting({
   const dawnFogColor = useRef(new THREE.Color("#b45309")); // Warm golden amber sunrise fog
 
   useFrame((state, delta) => {
-    // 1. Advance automatic drift: ~10 minutes (600s) per full cycle
-    timeOfDayRef.current = (timeOfDayRef.current + delta / 600) % 1.0;
+    // 1. Advance automatic drift: ~10 minutes (600s) per full cycle (unless frozen by ?freeze=true)
+    if (!isTimeFrozen?.current) {
+      timeOfDayRef.current = (timeOfDayRef.current + delta / 600) % 1.0;
+    }
     const t = timeOfDayRef.current;
     const alpha = t * Math.PI * 2;
 
@@ -106,6 +110,7 @@ function DayNightLighting({
     const twilightFog = isDusk ? duskFogColor.current : dawnFogColor.current;
     const currentFog = baseFog.clone().lerp(twilightFog, twilightFactor * 0.75);
 
+    state.gl.setClearColor(currentFog, 1);
     state.scene.background = currentFog;
     if (state.scene.fog instanceof THREE.Fog) {
       state.scene.fog.color = currentFog;
@@ -170,7 +175,7 @@ function DayNightLighting({
       {/* Procedural Sky Component (No runtime HDR download) */}
       <Sky
         ref={skyRef}
-        distance={450000}
+        distance={800}
         sunPosition={[20, 30, 20]}
         inclination={0.6}
         azimuth={0.25}
@@ -189,6 +194,9 @@ export default function WorldScene() {
 
   // Global timeOfDay: start in daytime at 0.25 (12:00 PM High Noon)
   const timeOfDayRef = useRef(0.25);
+  const isTimeFrozen = useRef(false);
+  const playerPosRef = useRef(new THREE.Vector3(0, 1.2, 0));
+
   const [timeOfDayState, setTimeOfDayState] = useState(0.25);
   const [dayFactorState, setDayFactorState] = useState(1.0);
 
@@ -197,6 +205,7 @@ export default function WorldScene() {
 
   // Interaction states
   const [isBillboardOpen, setIsBillboardOpen] = useState(false);
+  const [isBillboardViewOnly, setIsBillboardViewOnly] = useState(false);
   const [canInteractBillboard, setCanInteractBillboard] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
 
@@ -205,66 +214,57 @@ export default function WorldScene() {
   const [isSitting, setIsSitting] = useState(false);
   const [targetIsDay, setTargetIsDay] = useState(false);
 
-  // Debug flags (?debug=colliders, ?debug=perf)
+  // Debug flags (?debug=colliders, ?debug=perf, ?time=, ?freeze=true)
   const [isDebugColliders, setIsDebugColliders] = useState(false);
   const [isDebugPerf, setIsDebugPerf] = useState(false);
 
   const { theme, setTheme } = useTheme();
-
+  const themeRef = useRef(theme);
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const debugVal = params.get("debug");
-      setIsDebugColliders(debugVal === "colliders" || params.has("colliders"));
-      setIsDebugPerf(debugVal === "perf" || params.has("perf"));
-    }
+    themeRef.current = theme;
+  }, [theme]);
 
-    try {
-      localStorage.setItem("portfolio_last_mode", "world");
-    } catch {
-      // Ignore
-    }
-
-    // Set initial light theme for daytime start
-    setTheme("light");
-
-    const timer = setTimeout(() => {
-      setSceneReady(true);
-    }, 400);
-
-    return () => clearTimeout(timer);
-  }, [setTheme]);
-
-  // Handle Day/Night sync throttled to 10Hz max: directly writes CSS variables to container DOM
+  // Handle Day/Night sync throttled to 10Hz max: guaranteed >= 4.5:1 text contrast at every dayFactor
   const handleDayNightChange = useCallback(
     (dayFactor: number, timeVal: number) => {
-      // Direct DOM CSS variable update (avoids React re-rendering container styling)
+      // Direct DOM CSS variable update with luminance-based contrast
       if (containerRef.current) {
-        const rBg = Math.round(10 + (250 - 10) * dayFactor);
-        const gBg = Math.round(12 + (248 - 12) * dayFactor);
-        const bBg = Math.round(18 + (240 - 18) * dayFactor);
-        const aBg = (0.88 + 0.04 * dayFactor).toFixed(2);
-        const cardBg = `rgba(${rBg}, ${gBg}, ${bBg}, ${aBg})`;
+        let cardBg: string;
+        let cardBorder: string;
+        let textPrimary: string;
+        let textMuted: string;
+        let accentColor: string;
+        let textShadow: string;
 
-        const rBd = Math.round(39 + (212 - 39) * dayFactor);
-        const gBd = Math.round(39 + (212 - 39) * dayFactor);
-        const bBd = Math.round(42 + (216 - 42) * dayFactor);
-        const cardBorder = `rgba(${rBd}, ${gBd}, ${bBd}, 0.82)`;
+        if (dayFactor < 0.5) {
+          // Dark Phase (Night, Dusk into Night): High-opacity dark slate panel (0.92)
+          const t = dayFactor / 0.5;
+          const rBg = Math.round(12 + (28 - 12) * t);
+          const gBg = Math.round(16 + (38 - 16) * t);
+          const bBg = Math.round(28 + (54 - 28) * t);
+          cardBg = `rgba(${rBg}, ${gBg}, ${bBg}, 0.92)`;
+          cardBorder = "rgba(71, 85, 105, 0.90)";
 
-        const rTx = Math.round(244 + (24 - 244) * dayFactor);
-        const gTx = Math.round(244 + (24 - 244) * dayFactor);
-        const bTx = Math.round(245 + (27 - 245) * dayFactor);
-        const textPrimary = `rgba(${rTx}, ${gTx}, ${bTx}, 0.95)`;
+          // Pure white text ensures >= 12:1 contrast ratio against dark panel
+          textPrimary = "#ffffff";
+          textMuted = "#cbd5e1";
+          accentColor = "#34d399";
+          textShadow = "0 1px 2px rgba(0, 0, 0, 0.85), 0 0 1px rgba(0, 0, 0, 0.7)";
+        } else {
+          // Light Phase (Day, Dusk down to midpoint): High-opacity light slate panel (0.94)
+          const t = (dayFactor - 0.5) / 0.5;
+          const rBg = Math.round(241 + (255 - 241) * t);
+          const gBg = Math.round(245 + (255 - 245) * t);
+          const bBg = Math.round(249 + (255 - 249) * t);
+          cardBg = `rgba(${rBg}, ${gBg}, ${bBg}, 0.94)`;
+          cardBorder = "rgba(203, 213, 225, 0.95)";
 
-        const rMu = Math.round(161 + (113 - 161) * dayFactor);
-        const gMu = Math.round(161 + (113 - 161) * dayFactor);
-        const bMu = Math.round(170 + (122 - 170) * dayFactor);
-        const textMuted = `rgba(${rMu}, ${gMu}, ${bMu}, 0.9)`;
-
-        const rAc = Math.round(16 + (5 - 16) * dayFactor);
-        const gAc = Math.round(185 + (150 - 185) * dayFactor);
-        const bAc = Math.round(129 + (105 - 129) * dayFactor);
-        const accentColor = `rgb(${rAc}, ${gAc}, ${bAc})`;
+          // Near-black text ensures >= 16:1 contrast ratio against light panel
+          textPrimary = "#09090b";
+          textMuted = "#475569";
+          accentColor = "#059669";
+          textShadow = "0 1px 1px rgba(255, 255, 255, 0.8)";
+        }
 
         const style = containerRef.current.style;
         style.setProperty("--world-ui-bg", cardBg);
@@ -272,6 +272,7 @@ export default function WorldScene() {
         style.setProperty("--world-ui-text", textPrimary);
         style.setProperty("--world-ui-muted", textMuted);
         style.setProperty("--world-ui-accent", accentColor);
+        style.setProperty("--world-ui-text-shadow", textShadow);
       }
 
       setDayFactorState(dayFactor);
@@ -279,12 +280,63 @@ export default function WorldScene() {
 
       // Only flip .light/.dark class when dayFactor crosses 0.5 threshold
       const desiredTheme = dayFactor >= 0.5 ? "light" : "dark";
-      if (theme !== desiredTheme && !isSleeping) {
+      if (themeRef.current !== desiredTheme && !isSleeping) {
+        themeRef.current = desiredTheme;
         setTheme(desiredTheme);
       }
     },
-    [theme, setTheme, isSleeping]
+    [setTheme, isSleeping]
   );
+
+  useEffect(() => {
+    let initialT = 0.25;
+
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const debugVal = params.get("debug");
+      setIsDebugColliders(debugVal === "colliders" || params.has("colliders"));
+      setIsDebugPerf(debugVal === "perf" || params.has("perf"));
+
+      // Optional direct time parameter for testing day/mid-dusk/night
+      if (params.has("time")) {
+        const t = parseFloat(params.get("time")!);
+        if (!isNaN(t)) {
+          initialT = t;
+          timeOfDayRef.current = t;
+          setTimeOfDayState(t);
+        }
+      }
+      if (params.has("freeze")) {
+        isTimeFrozen.current = true;
+      }
+      if (params.has("billboard") || params.has("overlay")) {
+        setIsBillboardOpen(true);
+      }
+      if (params.get("view") === "billboard") {
+        setIsBillboardViewOnly(true);
+      }
+    }
+
+    // Immediately synchronize CSS variables and theme on mount
+    const initialAlpha = initialT * Math.PI * 2;
+    const initialRawSin = Math.sin(initialAlpha);
+    const initialU = (initialRawSin + 1) / 2;
+    const initialDayFactor = initialU * initialU * (3 - 2 * initialU);
+    handleDayNightChange(initialDayFactor, initialT);
+
+    try {
+      localStorage.setItem("portfolio_last_mode", "world");
+    } catch {
+      // Ignore
+    }
+
+    const timer = setTimeout(() => {
+      setSceneReady(true);
+    }, 400);
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // "Sleep" Sequence: Character sits, screen fades to black, timeOfDay advances, fade in
   const handleSleep = useCallback(() => {
@@ -394,7 +446,7 @@ export default function WorldScene() {
       <Canvas
         shadows
         dpr={dpr}
-        camera={{ position: [0, 3, 5], fov: 55 }}
+        camera={{ position: [0, 3, 5], fov: 55, near: 0.1, far: 1000 }}
         className="w-full h-full"
         gl={{
           antialias: true,
@@ -420,6 +472,7 @@ export default function WorldScene() {
         <DayNightLighting
           timeOfDayRef={timeOfDayRef}
           onDayNightChange={handleDayNightChange}
+          isTimeFrozen={isTimeFrozen}
         />
 
         {/* Rapier Physics World (60Hz fixed step + interpolated visual bodies) */}
@@ -430,18 +483,20 @@ export default function WorldScene() {
             debug={isDebugColliders}
             gravity={[0, -9.81, 0]}
           >
-            {/* City Block with Props, Colliders & Billboard */}
+            {/* City Block with Props, Colliders, Billboard & Dynamic Nearest Street Lighting */}
             <CityBlock
-              isBillboardFocused={isBillboardOpen}
+              isBillboardFocused={isBillboardOpen || isBillboardViewOnly}
               dayFactor={dayFactorState}
+              playerPosRef={playerPosRef}
             />
 
             {/* Third-Person Character Controller */}
             <CharacterController
-              isBillboardOpen={isBillboardOpen}
+              isBillboardOpen={isBillboardOpen || isBillboardViewOnly}
               onToggleBillboard={setIsBillboardOpen}
               onProximityChange={setCanInteractBillboard}
               isSitting={isSitting}
+              playerPosRef={playerPosRef}
             />
           </Physics>
         </Suspense>
