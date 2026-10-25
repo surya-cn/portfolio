@@ -1,0 +1,333 @@
+"use client";
+
+import { useRef, useState, useEffect, useMemo } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { RigidBody, CapsuleCollider, RapierRigidBody } from "@react-three/rapier";
+import * as THREE from "three";
+
+import CharacterModel from "./CharacterModel";
+import { BILLBOARD_POSITION, BUILDINGS } from "./CityBlock";
+
+interface CharacterControllerProps {
+  isBillboardOpen: boolean;
+  onToggleBillboard: (open: boolean) => void;
+  onProximityChange: (inRange: boolean) => void;
+}
+
+export default function CharacterController({
+  isBillboardOpen,
+  onToggleBillboard,
+  onProximityChange,
+}: CharacterControllerProps) {
+  const { camera, gl } = useThree();
+  const rigidRef = useRef<RapierRigidBody>(null);
+  const visualMeshRef = useRef<THREE.Group>(null);
+
+  // Keyboard input state
+  const keys = useRef({
+    forward: false,
+    backward: false,
+    left: false,
+    right: false,
+  });
+
+  // Movement & animation state
+  const [isMoving, setIsMoving] = useState(false);
+  const currentSpeed = useRef(0);
+  const JOG_SPEED = 7.0;
+
+  // Third-person camera orbit state
+  const camState = useRef({
+    yaw: 0, // Horizontal angle (radians)
+    pitch: 0.38, // Vertical angle (radians)
+    distance: 5.5, // Distance from character head
+    isDragging: false,
+    lastMouseX: 0,
+    lastMouseY: 0,
+  });
+
+  // Billboard position vector
+  const billboardPos = useMemo(
+    () => new THREE.Vector3(BILLBOARD_POSITION[0], BILLBOARD_POSITION[1], BILLBOARD_POSITION[2]),
+    []
+  );
+
+  // Building bounding boxes for camera wall collision
+  const buildingBoxes = useMemo(() => {
+    return BUILDINGS.map((b) => {
+      const min = new THREE.Vector3(b.x - b.w / 2, 0, b.z - b.d / 2);
+      const max = new THREE.Vector3(b.x + b.w / 2, b.h, b.z + b.d / 2);
+      return new THREE.Box3(min, max);
+    });
+  }, []);
+
+  // Keyboard listeners
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore if typing in an input
+      if (
+        document.activeElement?.tagName === "INPUT" ||
+        document.activeElement?.tagName === "TEXTAREA"
+      ) {
+        return;
+      }
+
+      switch (e.code) {
+        case "KeyW":
+        case "ArrowUp":
+          keys.current.forward = true;
+          break;
+        case "KeyS":
+        case "ArrowDown":
+          keys.current.backward = true;
+          break;
+        case "KeyA":
+        case "ArrowLeft":
+          keys.current.left = true;
+          break;
+        case "KeyD":
+        case "ArrowRight":
+          keys.current.right = true;
+          break;
+        case "KeyE":
+          if (!isBillboardOpen) {
+            // Check distance
+            if (rigidRef.current) {
+              const trans = rigidRef.current.translation();
+              const pPos = new THREE.Vector3(trans.x, trans.y, trans.z);
+              if (pPos.distanceTo(billboardPos) < 5.0) {
+                onToggleBillboard(true);
+              }
+            }
+          }
+          break;
+        case "Escape":
+          if (isBillboardOpen) {
+            onToggleBillboard(false);
+          }
+          break;
+      }
+    };
+
+    const handleKeyUp = (e: KeyboardEvent) => {
+      switch (e.code) {
+        case "KeyW":
+        case "ArrowUp":
+          keys.current.forward = false;
+          break;
+        case "KeyS":
+        case "ArrowDown":
+          keys.current.backward = false;
+          break;
+        case "KeyA":
+        case "ArrowLeft":
+          keys.current.left = false;
+          break;
+        case "KeyD":
+        case "ArrowRight":
+          keys.current.right = false;
+          break;
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("keyup", handleKeyUp);
+
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("keyup", handleKeyUp);
+    };
+  }, [isBillboardOpen, billboardPos, onToggleBillboard]);
+
+  // Mouse orbit dragging listeners
+  useEffect(() => {
+    const domElement = gl.domElement;
+
+    const onPointerDown = (e: PointerEvent) => {
+      // Left or middle click starts drag
+      if (e.button === 0 || e.button === 1) {
+        camState.current.isDragging = true;
+        camState.current.lastMouseX = e.clientX;
+        camState.current.lastMouseY = e.clientY;
+      }
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!camState.current.isDragging || isBillboardOpen) return;
+
+      const deltaX = e.clientX - camState.current.lastMouseX;
+      const deltaY = e.clientY - camState.current.lastMouseY;
+      camState.current.lastMouseX = e.clientX;
+      camState.current.lastMouseY = e.clientY;
+
+      // Sensitivity
+      camState.current.yaw -= deltaX * 0.005;
+      camState.current.pitch = THREE.MathUtils.clamp(
+        camState.current.pitch + deltaY * 0.004,
+        0.08,
+        1.25
+      );
+    };
+
+    const onPointerUp = () => {
+      camState.current.isDragging = false;
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (isBillboardOpen) return;
+      camState.current.distance = THREE.MathUtils.clamp(
+        camState.current.distance + e.deltaY * 0.004,
+        3.0,
+        8.5
+      );
+    };
+
+    domElement.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    domElement.addEventListener("wheel", onWheel, { passive: true });
+
+    return () => {
+      domElement.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      domElement.removeEventListener("wheel", onWheel);
+    };
+  }, [gl.domElement, isBillboardOpen]);
+
+  // Main frame loop
+  useFrame((_, delta) => {
+    if (!rigidRef.current) return;
+
+    const translation = rigidRef.current.translation();
+    const playerPos = new THREE.Vector3(translation.x, translation.y, translation.z);
+    const playerHeadPos = new THREE.Vector3(translation.x, translation.y + 1.4, translation.z);
+
+    // 1. Proximity check to billboard
+    const distToBillboard = playerPos.distanceTo(billboardPos);
+    onProximityChange(distToBillboard < 4.8);
+
+    // 2. Character Movement Handling (disabled when inspecting billboard)
+    let inputZ = 0;
+    let inputX = 0;
+
+    if (!isBillboardOpen) {
+      if (keys.current.forward) inputZ -= 1;
+      if (keys.current.backward) inputZ += 1;
+      if (keys.current.left) inputX -= 1;
+      if (keys.current.right) inputX += 1;
+    }
+
+    const moving = inputZ !== 0 || inputX !== 0;
+    setIsMoving(moving);
+
+    const currentLinvel = rigidRef.current.linvel();
+
+    if (moving && !isBillboardOpen) {
+      // Movement relative to camera's horizontal yaw
+      const camYaw = camState.current.yaw;
+      const forward = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+      const right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
+
+      const moveDir = new THREE.Vector3()
+        .addScaledVector(forward, -inputZ)
+        .addScaledVector(right, inputX)
+        .normalize();
+
+      const vx = moveDir.x * JOG_SPEED;
+      const vz = moveDir.z * JOG_SPEED;
+      rigidRef.current.setLinvel({ x: vx, y: currentLinvel.y, z: vz }, true);
+
+      currentSpeed.current = THREE.MathUtils.lerp(currentSpeed.current, 1.0, delta * 10);
+
+      // Rotate visual mesh to face movement direction
+      if (visualMeshRef.current) {
+        const targetRotY = Math.atan2(moveDir.x, moveDir.z);
+        // Shortest angular slerp
+        let diff = (targetRotY - visualMeshRef.current.rotation.y) % (Math.PI * 2);
+        if (diff > Math.PI) diff -= Math.PI * 2;
+        if (diff < -Math.PI) diff += Math.PI * 2;
+        visualMeshRef.current.rotation.y += diff * delta * 14;
+      }
+
+      // 3. GTA Vice City-style auto-follow:
+      // While running and not manually orbiting, smoothly steer camera behind the character
+      if (!camState.current.isDragging) {
+        const moveAngle = Math.atan2(moveDir.x, moveDir.z);
+        const targetCamYaw = moveAngle + Math.PI;
+
+        let yawDiff = (targetCamYaw - camState.current.yaw) % (Math.PI * 2);
+        if (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+        if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+
+        // Auto-follow damp speed
+        camState.current.yaw += yawDiff * delta * 2.8;
+      }
+    } else {
+      // Decelerate
+      rigidRef.current.setLinvel({ x: 0, y: currentLinvel.y, z: 0 }, true);
+      currentSpeed.current = THREE.MathUtils.lerp(currentSpeed.current, 0.0, delta * 10);
+    }
+
+    // 4. Camera Positioning
+    if (isBillboardOpen) {
+      // CAMERA TAKEOVER: Focus cleanly on the billboard screen
+      const billboardTargetPos = new THREE.Vector3(0, 6.5, -4.2);
+      const billboardLookAt = new THREE.Vector3(0, 6.5, -9.0);
+
+      camera.position.lerp(billboardTargetPos, delta * 4.0);
+      camera.lookAt(billboardLookAt);
+    } else {
+      // STANDARD THIRD-PERSON ORBIT CAMERA
+      const { yaw, pitch, distance } = camState.current;
+
+      // Ideal camera position in spherical coordinates relative to player head
+      const idealOffset = new THREE.Vector3(
+        Math.sin(yaw) * Math.cos(pitch) * distance,
+        Math.sin(pitch) * distance,
+        Math.cos(yaw) * Math.cos(pitch) * distance
+      );
+
+      // 5. CAMERA COLLISION AGAINST WALLS
+      // Cast a ray from player head to ideal camera position
+      const rayDir = idealOffset.clone().normalize();
+      const ray = new THREE.Ray(playerHeadPos, rayDir);
+      let closestDistance = distance;
+
+      for (const box of buildingBoxes) {
+        const hitPoint = new THREE.Vector3();
+        if (ray.intersectBox(box, hitPoint)) {
+          const hitDist = playerHeadPos.distanceTo(hitPoint);
+          if (hitDist < closestDistance) {
+            closestDistance = Math.max(1.3, hitDist - 0.4);
+          }
+        }
+      }
+
+      const finalOffset = rayDir.multiplyScalar(closestDistance);
+      const targetCamPos = playerHeadPos.clone().add(finalOffset);
+
+      // Smooth camera motion
+      camera.position.lerp(targetCamPos, delta * 15);
+      camera.lookAt(playerHeadPos);
+    }
+  });
+
+  return (
+    <RigidBody
+      ref={rigidRef}
+      position={[0, 1.2, 0]}
+      type="dynamic"
+      colliders={false}
+      enabledRotations={[false, false, false]}
+      friction={0.2}
+      restitution={0}
+      linearDamping={0.5}
+    >
+      <CapsuleCollider args={[0.55, 0.35]} />
+      <group ref={visualMeshRef}>
+        <CharacterModel isMoving={isMoving} speedRatio={currentSpeed.current} />
+      </group>
+    </RigidBody>
+  );
+}
