@@ -52,7 +52,7 @@ export const WORLD_DISTRICTS: Record<string, DistrictConfig> = {
     isActive: true,
     arrivalPoint: [0, 1.2, -50], // Portal plaza return arrival
     arrivalFacing: Math.PI, // Facing South towards the avenue
-    returnPortalPos: [0, 0, -66], // Arcade portal in portal plaza
+    returnPortalPos: [-4.97, 0, -68.01], // Arcade portal in portal plaza
     portalPosInCity: [0, 0, 0],
     portalFacingInCity: 0,
     mood: {
@@ -74,8 +74,8 @@ export const WORLD_DISTRICTS: Record<string, DistrictConfig> = {
     arrivalPoint: [0, 1.2, 26], // Spawn near return portal facing North into plaza
     arrivalFacing: 0, // Facing North towards Holo-Tower
     returnPortalPos: [0, 0, 32], // South edge return portal
-    portalPosInCity: [0, 0, -67], // North edge of City Portal Plaza
-    portalFacingInCity: Math.PI, // Facing South towards plaza center
+    portalPosInCity: [-4.97, 0, -68.01], // North-West arc of City Portal Plaza (facing plaza center)
+    portalFacingInCity: -2.7489, // Facing South-East towards plaza center (0, -56)
     mood: {
       skyTint: "#06b6d4", // Cyber cyan tint
       fogColor: "#0f172a", // Deep slate blue/cyan fog
@@ -95,8 +95,8 @@ export const WORLD_DISTRICTS: Record<string, DistrictConfig> = {
     arrivalPoint: [0, 1.2, 0],
     arrivalFacing: 0,
     returnPortalPos: [0, 0, 20],
-    portalPosInCity: [12, 0, -56], // East edge of City Portal Plaza
-    portalFacingInCity: -Math.PI / 2, // Facing West towards plaza center
+    portalPosInCity: [12.01, 0, -60.97], // East arc of City Portal Plaza
+    portalFacingInCity: 1.9635, // Facing West-South-West towards plaza center
     mood: {
       skyTint: "#22c55e",
       fogColor: "#dcfce7",
@@ -116,8 +116,8 @@ export const WORLD_DISTRICTS: Record<string, DistrictConfig> = {
     arrivalPoint: [0, 1.2, 0],
     arrivalFacing: 0,
     returnPortalPos: [0, 0, 20],
-    portalPosInCity: [-12, 0, -56], // West edge of City Portal Plaza
-    portalFacingInCity: Math.PI / 2, // Facing East towards plaza center
+    portalPosInCity: [-12.01, 0, -60.97], // West arc of City Portal Plaza
+    portalFacingInCity: -1.9635, // Facing East-South-East towards plaza center
     mood: {
       skyTint: "#a855f7",
       fogColor: "#3b0764",
@@ -137,8 +137,8 @@ export const WORLD_DISTRICTS: Record<string, DistrictConfig> = {
     arrivalPoint: [0, 1.2, 0],
     arrivalFacing: 0,
     returnPortalPos: [0, 0, 20],
-    portalPosInCity: [8.5, 0, -64.5], // North-East edge of City Portal Plaza
-    portalFacingInCity: -(3 * Math.PI) / 4, // Facing South-West towards plaza center
+    portalPosInCity: [4.97, 0, -68.01], // North-East arc of City Portal Plaza
+    portalFacingInCity: 2.7489, // Facing South-West towards plaza center
     mood: {
       skyTint: "#ec4899",
       fogColor: "#1e1b4b",
@@ -205,25 +205,25 @@ export interface BlockedRoadDef {
 
 export const CITY_BLOCKED_ROADS: BlockedRoadDef[] = [
   {
-    id: "blocked-valley",
-    position: [13.5, 0.2, -56],
-    rotationY: -Math.PI / 2, // East exit facing West towards plaza
-    destinationName: "GREEN VALLEY",
-    distance: 160,
-  },
-  {
     id: "blocked-skills",
-    position: [-13.5, 0.2, -56],
-    rotationY: Math.PI / 2, // West exit facing East towards plaza
+    position: [-12.01, 0.2, -60.97],
+    rotationY: -1.9635, // West arc facing East-South-East towards plaza center
     destinationName: "TECH FOUNDRY",
     distance: 150,
   },
   {
     id: "blocked-contact",
-    position: [9.5, 0.2, -65.5],
-    rotationY: -(3 * Math.PI) / 4, // North-East exit facing South-West towards plaza
+    position: [4.97, 0.2, -68.01],
+    rotationY: 2.7489, // North-East arc facing South-West towards plaza center
     destinationName: "COMMS TOWER",
     distance: 190,
+  },
+  {
+    id: "blocked-valley",
+    position: [12.01, 0.2, -60.97],
+    rotationY: 1.9635, // East arc facing West-South-West towards plaza center
+    destinationName: "GREEN VALLEY",
+    distance: 160,
   },
 ];
 

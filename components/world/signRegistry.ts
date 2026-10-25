@@ -60,7 +60,7 @@ export function toInteractionTarget(
  * Generates all interactive sign targets for the City District.
  */
 export function getCitySignTargets(playerPos: THREE.Vector3): SignTargetDef[] {
-  const distToArcade = Math.round(Math.hypot(playerPos.x - 0, playerPos.z - -67));
+  const distToArcade = Math.round(Math.hypot(playerPos.x - -4.97, playerPos.z - -68.01));
   const distToPlaza = Math.round(Math.hypot(playerPos.x - 0, playerPos.z - -56));
 
   return [
@@ -170,42 +170,30 @@ export function getCitySignTargets(playerPos: THREE.Vector3): SignTargetDef[] {
       subtitle: "CAREER DOSSIER & SPAWN",
     },
 
-    // 4. City Portal Plaza Entry Gate Sign (at [0, 0, -67])
+    // 4. City Portal Plaza Entry Gate Sign (at Arcade Portal [-4.97, 0, -68.01])
     {
       id: "city-portal-gate-sign",
       name: "SIGN",
       signType: "gate",
-      plateCenter: [0, 5.7, -66.83],
-      faceNormal: [0, 0, 1], // Facing South towards plaza center
-      cameraPos: [0, 5.7, -64.33], // Squarely 2.5m in front
-      lookAt: [0, 5.7, -66.83],
+      plateCenter: [-4.97, 5.5, -68.01],
+      faceNormal: [0.3823, 0, 0.9240], // Facing South-East towards plaza center
+      cameraPos: [-4.01, 5.5, -65.70], // Squarely 2.5m in front
+      lookAt: [-4.97, 5.5, -68.01],
       destination: "ARCADE DISTRICT GATEWAY",
       distance: `${distToArcade} M`,
       subtitle: "ACTIVE SECTOR 02 // STEP INTO RING TO WARP",
       activeDistrictId: "arcade",
     },
 
-    // 5. Blocked Road Signs in Portal Plaza (Dormant sectors)
-    {
-      id: "blocked-valley",
-      name: "SIGN",
-      signType: "blocked_road",
-      plateCenter: [13.4, 2.0, -56],
-      faceNormal: [-1, 0, 0], // Facing West towards plaza center
-      cameraPos: [10.9, 2.0, -56], // Squarely 2.5m in front
-      lookAt: [13.4, 2.0, -56],
-      destination: "GREEN VALLEY (ROAD CLOSED)",
-      distance: "160 M",
-      subtitle: "ACCESS UNDER CONSTRUCTION // COMING SOON",
-    },
+    // 5. Blocked Road / Dormant Sector Signs in Portal Plaza
     {
       id: "blocked-skills",
       name: "SIGN",
       signType: "blocked_road",
-      plateCenter: [-13.4, 2.0, -56],
-      faceNormal: [1, 0, 0], // Facing East towards plaza center
-      cameraPos: [-10.9, 2.0, -56], // Squarely 2.5m in front
-      lookAt: [-13.4, 2.0, -56],
+      plateCenter: [-12.01, 2.1, -60.97],
+      faceNormal: [0.9240, 0, 0.3823], // Facing East-South-East towards plaza center
+      cameraPos: [-9.70, 2.1, -60.01], // Squarely 2.5m in front
+      lookAt: [-12.01, 2.1, -60.97],
       destination: "TECH FOUNDRY (ROAD CLOSED)",
       distance: "150 M",
       subtitle: "ACCESS UNDER CONSTRUCTION // COMING SOON",
@@ -214,12 +202,24 @@ export function getCitySignTargets(playerPos: THREE.Vector3): SignTargetDef[] {
       id: "blocked-contact",
       name: "SIGN",
       signType: "blocked_road",
-      plateCenter: [9.43, 2.0, -65.43],
-      faceNormal: [-0.707, 0, 0.707], // Facing South-West towards plaza center
-      cameraPos: [7.66, 2.0, -63.66], // Squarely 2.5m in front
-      lookAt: [9.43, 2.0, -65.43],
+      plateCenter: [4.97, 2.1, -68.01],
+      faceNormal: [-0.3823, 0, 0.9240], // Facing South-West towards plaza center
+      cameraPos: [4.01, 2.1, -65.70], // Squarely 2.5m in front
+      lookAt: [4.97, 2.1, -68.01],
       destination: "COMMS TOWER (ROAD CLOSED)",
       distance: "190 M",
+      subtitle: "ACCESS UNDER CONSTRUCTION // COMING SOON",
+    },
+    {
+      id: "blocked-valley",
+      name: "SIGN",
+      signType: "blocked_road",
+      plateCenter: [12.01, 2.1, -60.97],
+      faceNormal: [-0.9240, 0, 0.3823], // Facing West-South-West towards plaza center
+      cameraPos: [9.70, 2.1, -60.01], // Squarely 2.5m in front
+      lookAt: [12.01, 2.1, -60.97],
+      destination: "GREEN VALLEY (ROAD CLOSED)",
+      distance: "160 M",
       subtitle: "ACCESS UNDER CONSTRUCTION // COMING SOON",
     },
   ];

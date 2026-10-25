@@ -9,13 +9,11 @@ import {
   BILLBOARD_POSITION,
   WORLD_DISTRICTS,
   CITY_ROAD_MILESTONES,
-  CITY_BLOCKED_ROADS,
 } from "./worldConfig";
 import PortalGate from "./PortalGate";
 import {
   SpawnDirectionalSignpost,
   RoadMilestoneMarker,
-  BlockedRoadGate,
 } from "./WorldSignposts";
 import { InteractionTarget } from "./CharacterController";
 import {
@@ -23,6 +21,7 @@ import {
   checkSignProximity,
   toInteractionTarget,
 } from "./signRegistry";
+import { auditAndEnforceMinLuminance } from "./materialAuditor";
 
 export interface BuildingDef {
   x: number;
@@ -56,16 +55,32 @@ export const BUILDINGS: BuildingDef[] = [
   { x: -17, z: 22, w: 12, d: 8, h: 24, variant: 1 },
   { x: 17, z: 22, w: 12, d: 8, h: 26, variant: 0 },
 
-  // Across North Cross-Street (road passes cleanly through center into Arcade Road)
+  // Across North Cross-Street (road passes cleanly through center into Portal Plaza)
   { x: -22, z: -34, w: 16, d: 10, h: 32, variant: 2 },
-  { x: -16, z: -44, w: 12, d: 12, h: 36, variant: 0 },
-  { x: 16, z: -44, w: 12, d: 12, h: 38, variant: 1 },
-  { x: 22, z: -34, w: 16, d: 10, h: 34, variant: 1 },
+  { x: -16, z: -44, w: 12, d: 12, h: 32, variant: 0 },
+  { x: 16, z: -44, w: 12, d: 12, h: 32, variant: 1 },
+  { x: 22, z: -34, w: 16, d: 10, h: 32, variant: 1 },
 
   // Across South Cross-Street
   { x: -22, z: 34, w: 16, d: 10, h: 28, variant: 1 },
-  { x: 0, z: 40, w: 22, d: 12, h: 38, variant: 2 },
+  { x: 0, z: 40, w: 22, d: 12, h: 32, variant: 2 },
   { x: 22, z: 34, w: 16, d: 10, h: 30, variant: 0 },
+
+  // Continuous Plaza Enclosure Ring (Heights 22 to 32m, finished facade)
+  // 1. West Plaza Corner (Meets West Avenue building at z = -44)
+  { x: -17, z: -50, w: 10, d: 10, h: 22, variant: 1 },
+  // 2. West Flank (Wraps behind Tech Foundry alcove)
+  { x: -18, z: -62, w: 12, d: 14, h: 26, variant: 2 },
+  // 3. North-West (Between Tech Foundry and Arcade alcoves)
+  { x: -12, z: -72, w: 12, d: 12, h: 24, variant: 0 },
+  // 4. North Central Landmark Tower (Directly between Arcade and Comms Tower)
+  { x: 0, z: -76, w: 14, d: 12, h: 32, variant: 1 },
+  // 5. North-East (Between Comms Tower and Green Valley alcoves)
+  { x: 12, z: -72, w: 12, d: 12, h: 24, variant: 2 },
+  // 6. East Flank (Wraps behind Green Valley alcove)
+  { x: 18, z: -62, w: 12, d: 14, h: 26, variant: 0 },
+  // 7. East Plaza Corner (Meets East Avenue building at z = -44)
+  { x: 17, z: -50, w: 10, d: 10, h: 22, variant: 1 },
 ];
 
 // Distant skyline silhouettes
@@ -943,7 +958,7 @@ function StreetBin({ position, rotationY = 0 }: { position: [number, number, num
       </mesh>
       <mesh position={[0, 0.92, 0]}>
         <boxGeometry args={[0.58, 0.08, 0.58]} />
-        <meshStandardMaterial color="#0f172a" metalness={0.8} />
+        <meshStandardMaterial color="#1e293b" metalness={0.8} />
       </mesh>
     </RigidBody>
   );
@@ -951,7 +966,7 @@ function StreetBin({ position, rotationY = 0 }: { position: [number, number, num
 
 function DistantTower({ def, dayFactor }: { def: typeof DISTANT_SKYLINE[0]; dayFactor: number }) {
   const col = useMemo(() => {
-    const cN = new THREE.Color("#090e17");
+    const cN = new THREE.Color("#182232");
     const cD = new THREE.Color("#2d3748");
     return cN.lerp(cD, dayFactor).getStyle();
   }, [dayFactor]);
@@ -991,9 +1006,9 @@ export default function CityBlock({
   const lampGlowTexture = useMemo(() => getLampGlowTexture(), []);
   const warmWhiteGroundPoolTexture = useMemo(() => getWarmWhiteGroundPoolTexture(), []);
 
-  // Shared road, sidewalk and ground materials
+  // Shared road, sidewalk and ground materials (albedo luminance >= 0.08, 0 pure black)
   const groundMaterial = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: "#090d16", roughness: 0.95, metalness: 0.1 }),
+    () => new THREE.MeshStandardMaterial({ color: "#182232", roughness: 0.95, metalness: 0.1 }),
     []
   );
   const asphaltMaterial = useMemo(
@@ -1009,9 +1024,26 @@ export default function CityBlock({
     []
   );
 
+  // Run material luminance audit on mount to guarantee no surface is pure black (L >= 0.08)
+  useEffect(() => {
+    if (rootRef.current) {
+      const res = auditAndEnforceMinLuminance(rootRef.current, 0.08, true);
+      if (typeof window !== "undefined") {
+        (window as unknown as { __auditMaterialLuminance: () => unknown }).__auditMaterialLuminance = () => {
+          return auditAndEnforceMinLuminance(rootRef.current!, 0.08, false);
+        };
+      }
+      if (res.violations.length > 0) {
+        console.warn(`[MaterialAuditor] Adjusted ${res.violations.length} materials below 0.08 luminance:`, res.violations);
+      } else {
+        console.log(`[MaterialAuditor] All ${res.totalMaterials} materials verified >= 0.08 luminance. Min found: ${res.minLuminanceFound}`);
+      }
+    }
+  }, []);
+
   // Interpolate asphalt and sidewalk brightness smoothly with dayFactor
   useEffect(() => {
-    asphaltMaterial.color.lerpColors(new THREE.Color("#18181b"), new THREE.Color("#2d333b"), dayFactor);
+    asphaltMaterial.color.lerpColors(new THREE.Color("#1c2230"), new THREE.Color("#2d333b"), dayFactor);
     sidewalkMaterial.color.lerpColors(new THREE.Color("#2d333b"), new THREE.Color("#475569"), dayFactor);
   }, [dayFactor, asphaltMaterial, sidewalkMaterial]);
 
@@ -1041,27 +1073,6 @@ export default function CityBlock({
 
     onNearbyInteraction(foundTarget);
   });
-
-  // Perimeter collision walls around the 13.5m Portal Plaza
-  const plazaPerimeterWalls = useMemo(() => {
-    const walls: { x: number; z: number; angle: number; width: number }[] = [];
-    const count = 18;
-    const radius = 13.8;
-    for (let i = 0; i < count; i++) {
-      const theta = (i / count) * Math.PI * 2;
-      const wx = 0 + Math.cos(theta) * radius;
-      const wz = -56 + Math.sin(theta) * radius;
-
-      // Skip the south entrance where the avenue enters (z >= -48 and |x| <= 7.5)
-      if (wz > -48 && Math.abs(wx) < 7.5) {
-        continue;
-      }
-
-      const segWidth = (2 * Math.PI * radius) / count + 0.6;
-      walls.push({ x: wx, z: wz, angle: theta + Math.PI / 2, width: segWidth });
-    }
-    return walls;
-  }, []);
 
   return (
     <group ref={rootRef}>
@@ -1157,46 +1168,11 @@ export default function CityBlock({
         <meshBasicMaterial color="#f000ff" toneMapped={false} />
       </mesh>
 
-      {/* Invisible Perimeter Walls around the Portal Plaza */}
-      {plazaPerimeterWalls.map((w, idx) => (
-        <RigidBody key={`plaza-wall-${idx}`} type="fixed" colliders={false} position={[w.x, 2.5, w.z]} rotation={[0, w.angle, 0]}>
-          <CuboidCollider args={[w.width / 2, 3.5, 0.4]} />
-        </RigidBody>
-      ))}
-
-      {/* 4 PORTAL GATES IN PORTAL PLAZA */}
-      {/* 1. Arcade District Portal (Active, North edge facing South) */}
+      {/* 4 PORTAL GATES IN PORTAL PLAZA (Evenly spaced on 13.0m arc, matching 3.0x4.2m openings, recessed alcoves) */}
+      {/* 1. Tech Foundry Portal (Skills, Dormant - West Arc) */}
       <PortalGate
-        position={[0, 0, -67]}
-        rotationY={Math.PI}
-        districtId="arcade"
-        name={WORLD_DISTRICTS.arcade.name}
-        subtitle={WORLD_DISTRICTS.arcade.subtitle}
-        isActive={true}
-        dayFactor={dayFactor}
-        playerPosRef={playerPosRef}
-        onPortalEnter={onPortalEnter}
-        onPreload={onPreloadDistrict}
-      />
-
-      {/* 2. Green Valley Portal (Dormant, East edge facing West) */}
-      <PortalGate
-        position={[12, 0, -56]}
-        rotationY={-Math.PI / 2}
-        districtId="valley"
-        name={WORLD_DISTRICTS.valley.name}
-        subtitle={WORLD_DISTRICTS.valley.subtitle}
-        isActive={false}
-        dayFactor={dayFactor}
-        playerPosRef={playerPosRef}
-        onPortalEnter={onPortalEnter}
-        onPreload={onPreloadDistrict}
-      />
-
-      {/* 3. Tech Foundry Portal (Dormant, West edge facing East) */}
-      <PortalGate
-        position={[-12, 0, -56]}
-        rotationY={Math.PI / 2}
+        position={[-12.01, 0, -60.97]}
+        rotationY={-1.9635}
         districtId="skills"
         name={WORLD_DISTRICTS.skills.name}
         subtitle={WORLD_DISTRICTS.skills.subtitle}
@@ -1205,12 +1181,28 @@ export default function CityBlock({
         playerPosRef={playerPosRef}
         onPortalEnter={onPortalEnter}
         onPreload={onPreloadDistrict}
+        themeColor="#a855f7"
       />
 
-      {/* 4. Comms Tower Portal (Dormant, North-East edge facing South-West) */}
+      {/* 2. Arcade District Portal (Active - North-West Arc) */}
       <PortalGate
-        position={[8.5, 0, -64.5]}
-        rotationY={-(3 * Math.PI) / 4}
+        position={[-4.97, 0, -68.01]}
+        rotationY={-2.7489}
+        districtId="arcade"
+        name={WORLD_DISTRICTS.arcade.name}
+        subtitle={WORLD_DISTRICTS.arcade.subtitle}
+        isActive={true}
+        dayFactor={dayFactor}
+        playerPosRef={playerPosRef}
+        onPortalEnter={onPortalEnter}
+        onPreload={onPreloadDistrict}
+        themeColor="#00f0ff"
+      />
+
+      {/* 3. Comms Tower Portal (Contact, Dormant - North-East Arc) */}
+      <PortalGate
+        position={[4.97, 0, -68.01]}
+        rotationY={2.7489}
         districtId="contact"
         name={WORLD_DISTRICTS.contact.name}
         subtitle={WORLD_DISTRICTS.contact.subtitle}
@@ -1219,6 +1211,22 @@ export default function CityBlock({
         playerPosRef={playerPosRef}
         onPortalEnter={onPortalEnter}
         onPreload={onPreloadDistrict}
+        themeColor="#ec4899"
+      />
+
+      {/* 4. Green Valley Portal (Valley, Dormant - East Arc) */}
+      <PortalGate
+        position={[12.01, 0, -60.97]}
+        rotationY={1.9635}
+        districtId="valley"
+        name={WORLD_DISTRICTS.valley.name}
+        subtitle={WORLD_DISTRICTS.valley.subtitle}
+        isActive={false}
+        dayFactor={dayFactor}
+        playerPosRef={playerPosRef}
+        onPortalEnter={onPortalEnter}
+        onPreload={onPreloadDistrict}
+        themeColor="#22c55e"
       />
 
       {/* Portal Plaza Street Lamps */}
@@ -1233,17 +1241,6 @@ export default function CityBlock({
       {/* Roadway Milestones along North Avenue */}
       {CITY_ROAD_MILESTONES.map((m) => (
         <RoadMilestoneMarker key={m.id} milestone={m} />
-      ))}
-
-      {/* Blocked Road Warning Signs & Barriers at Dormant Sectors */}
-      {CITY_BLOCKED_ROADS.map((b) => (
-        <BlockedRoadGate
-          key={b.id}
-          position={b.position}
-          rotationY={b.rotationY}
-          destinationName={b.destinationName}
-          distance={b.distance}
-        />
       ))}
 
       {/* Buildings using shared muted architectural materials */}

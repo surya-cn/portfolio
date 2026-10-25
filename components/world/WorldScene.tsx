@@ -96,6 +96,9 @@ function DayNightLighting({
   const districtMoodFactor = useRef(currentDistrict === "arcade" ? 1.0 : 0.0);
 
   useFrame((state, delta) => {
+    if (typeof window !== "undefined" && !(window as unknown as { __threeScene?: unknown }).__threeScene) {
+      (window as unknown as { __threeScene: THREE.Scene }).__threeScene = state.scene;
+    }
     // 1. Advance automatic drift: ~10 minutes (600s) per full cycle (unless frozen by ?freeze=true)
     if (!isTimeFrozen?.current) {
       timeOfDayRef.current = (timeOfDayRef.current + delta / 600) % 1.0;
