@@ -41,7 +41,7 @@ function DayNightLighting({
   const nightMoonColor = useRef(new THREE.Color("#93c5fd"));
   const dayAmbientColor = useRef(new THREE.Color("#ffffff"));
   const nightAmbientColor = useRef(new THREE.Color("#1e1b4b"));
-  const dayFogColor = useRef(new THREE.Color("#94a3b8")); // Clean sky-grey atmospheric fog
+  const dayFogColor = useRef(new THREE.Color("#8fa0b5")); // Soft atmospheric sky fog
   const nightFogColor = useRef(new THREE.Color("#080812")); // Deep dark cyber night
 
   useFrame((state, delta) => {
@@ -62,13 +62,13 @@ function DayNightLighting({
 
     if (dirLightRef.current) {
       dirLightRef.current.position.set(sunX, Math.max(sunY, 8), sunZ);
-      dirLightRef.current.intensity = THREE.MathUtils.lerp(0.25, 2.6, dayFactor);
+      dirLightRef.current.intensity = THREE.MathUtils.lerp(0.25, 2.0, dayFactor);
       dirLightRef.current.color.lerpColors(nightMoonColor.current, daySunColor.current, dayFactor);
     }
 
     // 4. Ambient & Hemisphere Lighting (Provides bright, soft bounce light during daytime)
     if (ambientLightRef.current) {
-      ambientLightRef.current.intensity = THREE.MathUtils.lerp(0.12, 0.95, dayFactor);
+      ambientLightRef.current.intensity = THREE.MathUtils.lerp(0.12, 0.65, dayFactor);
       ambientLightRef.current.color.lerpColors(
         nightAmbientColor.current,
         dayAmbientColor.current,
@@ -77,13 +77,13 @@ function DayNightLighting({
     }
 
     if (hemiLightRef.current) {
-      hemiLightRef.current.intensity = THREE.MathUtils.lerp(0.08, 1.15, dayFactor);
+      hemiLightRef.current.intensity = THREE.MathUtils.lerp(0.08, 0.85, dayFactor);
     }
 
-    // Dynamic camera exposure (Higher in daytime for clear, vibrant street view)
-    state.gl.toneMappingExposure = THREE.MathUtils.lerp(0.85, 1.35, dayFactor);
+    // Dynamic camera exposure (Clear, vibrant, non-blown-out)
+    state.gl.toneMappingExposure = THREE.MathUtils.lerp(0.85, 1.15, dayFactor);
 
-    // 5. Dynamic Fog and Background Color
+    // 5. Dynamic Fog and Background Color (Soft daytime fog preventing white void)
     const currentFog = new THREE.Color().lerpColors(
       nightFogColor.current,
       dayFogColor.current,
@@ -92,8 +92,8 @@ function DayNightLighting({
     state.scene.background = currentFog;
     if (state.scene.fog instanceof THREE.Fog) {
       state.scene.fog.color = currentFog;
-      state.scene.fog.near = THREE.MathUtils.lerp(22, 34, dayFactor);
-      state.scene.fog.far = THREE.MathUtils.lerp(58, 80, dayFactor);
+      state.scene.fog.near = THREE.MathUtils.lerp(22, 32, dayFactor);
+      state.scene.fog.far = THREE.MathUtils.lerp(58, 85, dayFactor);
     }
 
     // 6. Update Sky Uniforms
@@ -120,7 +120,7 @@ function DayNightLighting({
       <hemisphereLight ref={hemiLightRef} args={["#bae6fd", "#e2e8f0", 1.0]} />
 
       {/* Image-Based Lighting / HDRI Environment Map */}
-      <Environment preset="city" environmentIntensity={isNight ? 0.05 : 0.85} />
+      <Environment preset="city" environmentIntensity={isNight ? 0.05 : 0.65} />
 
       {/* Single Main Directional Light (Sun/Moon) - ONLY light that casts shadows */}
       <directionalLight
@@ -315,7 +315,7 @@ export default function WorldScene() {
           powerPreference: "high-performance",
         }}
       >
-        <fog attach="fog" args={["#94a3b8", 25, 70]} />
+        <fog attach="fog" args={["#8fa0b5", 25, 85]} />
 
         {/* Dynamic Day/Night Lighting, Sun/Moon, Sky, and Fog */}
         <DayNightLighting

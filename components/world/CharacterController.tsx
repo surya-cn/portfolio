@@ -174,8 +174,8 @@ export default function CharacterController({
       camState.current.yaw -= deltaX * 0.005;
       camState.current.pitch = THREE.MathUtils.clamp(
         camState.current.pitch + deltaY * 0.004,
-        0.08,
-        1.25
+        -0.2, // Vertical orbit range widened to look up at sky & buildings
+        1.45  // Vertical orbit down with safety margin from straight up (PI/2)
       );
     };
 
@@ -237,7 +237,8 @@ export default function CharacterController({
     }
 
     const playerPos = new THREE.Vector3(translation.x, translation.y, translation.z);
-    const playerHeadPos = new THREE.Vector3(translation.x, translation.y + 1.4, translation.z);
+    // Aim point positioned just above the character's head
+    const playerTargetPos = new THREE.Vector3(translation.x, translation.y + 1.25, translation.z);
 
     // 1. Proximity check to billboard
     const distToBillboard = playerPos.distanceTo(billboardPos);
@@ -324,16 +325,16 @@ export default function CharacterController({
         Math.cos(yaw) * Math.cos(pitch) * distance
       );
 
-      // 5. CAMERA COLLISION AGAINST WALLS
-      // Cast a ray from player head to ideal camera position
+      // 5. CAMERA COLLISION AGAINST WALLS (Ignores ground colliders)
+      // Cast a ray from above player head to ideal camera position
       const rayDir = idealOffset.clone().normalize();
-      const ray = new THREE.Ray(playerHeadPos, rayDir);
+      const ray = new THREE.Ray(playerTargetPos, rayDir);
       let closestDistance = distance;
 
       for (const box of buildingBoxes) {
         const hitPoint = new THREE.Vector3();
         if (ray.intersectBox(box, hitPoint)) {
-          const hitDist = playerHeadPos.distanceTo(hitPoint);
+          const hitDist = playerTargetPos.distanceTo(hitPoint);
           if (hitDist < closestDistance) {
             closestDistance = Math.max(1.3, hitDist - 0.4);
           }
@@ -341,11 +342,14 @@ export default function CharacterController({
       }
 
       const finalOffset = rayDir.multiplyScalar(closestDistance);
-      const targetCamPos = playerHeadPos.clone().add(finalOffset);
+      const targetCamPos = playerTargetPos.clone().add(finalOffset);
+
+      // Prevent camera from dipping below the floor level when tilting up
+      targetCamPos.y = Math.max(0.4, targetCamPos.y);
 
       // Smooth camera motion
       camera.position.lerp(targetCamPos, delta * 15);
-      camera.lookAt(playerHeadPos);
+      camera.lookAt(playerTargetPos);
     }
   });
 

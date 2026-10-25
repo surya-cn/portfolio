@@ -17,41 +17,64 @@ export interface BuildingDef {
   accentColor: string;
 }
 
-// Complete, gapless building layout enclosing the entire city block
+// Local buildings framing the avenue and the cross-street intersections
 export const BUILDINGS: BuildingDef[] = [
-  // --- WEST AVENUE (Left side - continuous wall from Z = -25 to +25) ---
+  // --- WEST AVENUE BUILDINGS ---
   { x: -16, z: -14, w: 10, d: 10, h: 22, color: "#27272a", accentColor: "#10b981" },
-  { x: -15, z: -7, w: 8, d: 5, h: 18, color: "#1f2937", accentColor: "#3b82f6" }, // West Alley Infill 1
-  { x: -16, z: 0, w: 10, d: 10, h: 18, color: "#262626", accentColor: "#06b6d4" },
-  { x: -15, z: 7, w: 8, d: 5, h: 18, color: "#1e293b", accentColor: "#f59e0b" }, // West Alley Infill 2
+  { x: -15, z: -7, w: 8, d: 5, h: 18, color: "#1f2937", accentColor: "#3b82f6" },
+  { x: -16, z: 0, w: 10, d: 10, h: 20, color: "#262626", accentColor: "#06b6d4" },
+  { x: -15, z: 7, w: 8, d: 5, h: 18, color: "#1e293b", accentColor: "#f59e0b" },
   { x: -16, z: 14, w: 10, d: 10, h: 26, color: "#27272a", accentColor: "#8b5cf6" },
-  { x: -15, z: -20, w: 8, d: 6, h: 24, color: "#18181b", accentColor: "#10b981" }, // West Corner North
-  { x: -15, z: 20, w: 8, d: 6, h: 24, color: "#18181b", accentColor: "#06b6d4" }, // West Corner South
 
-  // --- EAST AVENUE (Right side - continuous wall from Z = -25 to +25) ---
+  // --- EAST AVENUE BUILDINGS ---
   { x: 16, z: -14, w: 10, d: 10, h: 24, color: "#27272a", accentColor: "#f59e0b" },
-  { x: 15, z: -7, w: 8, d: 5, h: 18, color: "#1f2937", accentColor: "#ec4899" }, // East Alley Infill 1
+  { x: 15, z: -7, w: 8, d: 5, h: 18, color: "#1f2937", accentColor: "#ec4899" },
   { x: 16, z: 0, w: 10, d: 10, h: 20, color: "#262626", accentColor: "#ef4444" },
-  { x: 15, z: 7, w: 8, d: 5, h: 18, color: "#1e293b", accentColor: "#10b981" }, // East Alley Infill 2
+  { x: 15, z: 7, w: 8, d: 5, h: 18, color: "#1e293b", accentColor: "#10b981" },
   { x: 16, z: 14, w: 10, d: 10, h: 22, color: "#27272a", accentColor: "#10b981" },
-  { x: 15, z: -20, w: 8, d: 6, h: 24, color: "#18181b", accentColor: "#8b5cf6" }, // East Corner North
-  { x: 15, z: 20, w: 8, d: 6, h: 24, color: "#18181b", accentColor: "#f59e0b" }, // East Corner South
 
-  // --- NORTH STREET END (Continuous grand facade closing street from X = -22 to +22) ---
-  { x: -14, z: -25, w: 12, d: 8, h: 28, color: "#1f2937", accentColor: "#06b6d4" },
-  { x: 0, z: -25, w: 16, d: 8, h: 32, color: "#18181b", accentColor: "#10b981" }, // North Grand Terminal (Seals road end)
-  { x: 14, z: -25, w: 12, d: 8, h: 30, color: "#1e293b", accentColor: "#8b5cf6" },
+  // --- CORNER BUILDINGS FRAMING NORTH & SOUTH CROSS-STREETS ---
+  // North corners (leaves central street X in [-8, 8] open into the cross-street)
+  { x: -17, z: -22, w: 12, d: 8, h: 26, color: "#18181b", accentColor: "#10b981" },
+  { x: 17, z: -22, w: 12, d: 8, h: 28, color: "#18181b", accentColor: "#8b5cf6" },
+  // South corners (leaves central street X in [-8, 8] open into the cross-street)
+  { x: -17, z: 22, w: 12, d: 8, h: 24, color: "#18181b", accentColor: "#06b6d4" },
+  { x: 17, z: 22, w: 12, d: 8, h: 26, color: "#18181b", accentColor: "#f59e0b" },
 
-  // --- SOUTH STREET END (Continuous grand facade closing street from X = -22 to +22) ---
-  { x: -14, z: 25, w: 12, d: 8, h: 24, color: "#262626", accentColor: "#f59e0b" },
-  { x: 0, z: 25, w: 16, d: 8, h: 30, color: "#1f2937", accentColor: "#06b6d4" }, // South Grand Plaza (Seals road end)
-  { x: 14, z: 25, w: 12, d: 8, h: 26, color: "#18181b", accentColor: "#10b981" },
+  // --- BUILDINGS ACROSS NORTH CROSS-STREET (Z = -34 to -42) ---
+  { x: -22, z: -34, w: 16, d: 10, h: 32, color: "#1f2937", accentColor: "#06b6d4" },
+  { x: 0, z: -40, w: 22, d: 12, h: 42, color: "#18181b", accentColor: "#10b981" }, // Set back across intersection
+  { x: 22, z: -34, w: 16, d: 10, h: 34, color: "#1e293b", accentColor: "#8b5cf6" },
 
-  // --- OUTER PERIMETER BACKDROP TOWERS (Tall skyline silhouettes, Z = ±34, X = ±26) ---
-  { x: -26, z: 0, w: 14, d: 40, h: 42, color: "#111827", accentColor: "#06b6d4" },
-  { x: 26, z: 0, w: 14, d: 40, h: 44, color: "#111827", accentColor: "#8b5cf6" },
-  { x: 0, z: -35, w: 46, d: 12, h: 48, color: "#0f172a", accentColor: "#10b981" },
-  { x: 0, z: 35, w: 46, d: 12, h: 45, color: "#0f172a", accentColor: "#f59e0b" },
+  // --- BUILDINGS ACROSS SOUTH CROSS-STREET (Z = 34 to 42) ---
+  { x: -22, z: 34, w: 16, d: 10, h: 28, color: "#262626", accentColor: "#f59e0b" },
+  { x: 0, z: 40, w: 22, d: 12, h: 38, color: "#1f2937", accentColor: "#06b6d4" }, // Set back across intersection
+  { x: 22, z: 34, w: 16, d: 10, h: 30, color: "#18181b", accentColor: "#10b981" },
+];
+
+// Distant skyline backdrop: varied silhouettes surrounding the block at 40-75m distance
+const DISTANT_SKYLINE: BuildingDef[] = [
+  // North Skyline
+  { x: -36, z: -55, w: 16, d: 16, h: 52, color: "#0f172a", accentColor: "#06b6d4" },
+  { x: -16, z: -62, w: 20, d: 18, h: 64, color: "#111827", accentColor: "#10b981" },
+  { x: 14, z: -58, w: 18, d: 16, h: 58, color: "#0f172a", accentColor: "#8b5cf6" },
+  { x: 38, z: -52, w: 16, d: 16, h: 48, color: "#111827", accentColor: "#f59e0b" },
+
+  // South Skyline
+  { x: -34, z: 54, w: 18, d: 16, h: 50, color: "#0f172a", accentColor: "#f59e0b" },
+  { x: -12, z: 62, w: 20, d: 18, h: 60, color: "#111827", accentColor: "#06b6d4" },
+  { x: 16, z: 58, w: 18, d: 16, h: 54, color: "#0f172a", accentColor: "#10b981" },
+  { x: 36, z: 52, w: 16, d: 16, h: 46, color: "#111827", accentColor: "#8b5cf6" },
+
+  // West Skyline
+  { x: -38, z: -24, w: 16, d: 20, h: 48, color: "#0f172a", accentColor: "#8b5cf6" },
+  { x: -44, z: 0, w: 18, d: 24, h: 62, color: "#111827", accentColor: "#10b981" },
+  { x: -38, z: 24, w: 16, d: 20, h: 46, color: "#0f172a", accentColor: "#06b6d4" },
+
+  // East Skyline
+  { x: 38, z: -24, w: 16, d: 20, h: 50, color: "#0f172a", accentColor: "#06b6d4" },
+  { x: 44, z: 0, w: 18, d: 24, h: 65, color: "#111827", accentColor: "#f59e0b" },
+  { x: 38, z: 24, w: 16, d: 20, h: 44, color: "#0f172a", accentColor: "#10b981" },
 ];
 
 function Building({ def, isNight = false }: { def: BuildingDef; isNight?: boolean }) {
@@ -85,7 +108,7 @@ function Building({ def, isNight = false }: { def: BuildingDef; isNight?: boolea
     const texture = new THREE.CanvasTexture(canvas);
     texture.wrapS = THREE.RepeatWrapping;
     texture.wrapT = THREE.RepeatWrapping;
-    texture.repeat.set(def.w / 4, def.h / 8);
+    texture.repeat.set(Math.max(1, Math.round(def.w / 4)), Math.max(1, Math.round(def.h / 8)));
     return texture;
   }, [def, isNight]);
 
@@ -96,8 +119,8 @@ function Building({ def, isNight = false }: { def: BuildingDef; isNight?: boolea
         <meshStandardMaterial
           color={isNight ? def.color : "#475569"}
           map={windowTexture}
-          roughness={isNight ? 0.6 : 0.4}
-          metalness={isNight ? 0.4 : 0.25}
+          roughness={isNight ? 0.6 : 0.45}
+          metalness={isNight ? 0.4 : 0.2}
         />
       </mesh>
       {/* Roof rim */}
@@ -106,6 +129,260 @@ function Building({ def, isNight = false }: { def: BuildingDef; isNight?: boolea
         <meshStandardMaterial color={isNight ? "#09090b" : "#1e293b"} roughness={0.8} />
       </mesh>
     </RigidBody>
+  );
+}
+
+// Distant skyline silhouette mesh (no physics colliders needed)
+function DistantTower({ def, isNight = false }: { def: BuildingDef; isNight?: boolean }) {
+  return (
+    <group position={[def.x, def.h / 2, def.z]}>
+      <mesh>
+        <boxGeometry args={[def.w, def.h, def.d]} />
+        <meshStandardMaterial
+          color={isNight ? "#090d16" : "#2d3748"}
+          roughness={0.7}
+          metalness={0.2}
+        />
+      </mesh>
+      {/* Rooftop spire / antenna */}
+      <mesh position={[0, def.h / 2 + 3, 0]}>
+        <cylinderGeometry args={[0.1, 0.2, 6, 6]} />
+        <meshBasicMaterial color={isNight ? "#f59e0b" : "#4a5568"} />
+      </mesh>
+    </group>
+  );
+}
+
+// Realistic Concrete Jersey Barrier with reflector plate
+function JerseyBarrier({
+  position,
+  rotationY = 0,
+  isNight = false,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  isNight?: boolean;
+}) {
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      {/* Base */}
+      <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
+        <boxGeometry args={[2.2, 0.44, 0.6]} />
+        <meshStandardMaterial color={isNight ? "#27272a" : "#64748b"} roughness={0.9} />
+      </mesh>
+      {/* Tapered top */}
+      <mesh position={[0, 0.58, 0]} castShadow>
+        <boxGeometry args={[2.2, 0.32, 0.3]} />
+        <meshStandardMaterial color={isNight ? "#27272a" : "#64748b"} roughness={0.9} />
+      </mesh>
+      {/* Yellow / Black Hazard Stripe Plate */}
+      <mesh position={[0, 0.42, 0.31]}>
+        <planeGeometry args={[1.8, 0.22]} />
+        <meshStandardMaterial
+          color="#eab308"
+          roughness={0.6}
+          emissive="#ca8a04"
+          emissiveIntensity={isNight ? 0.3 : 0.05}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+// Metal Construction Barricade with Warning Sign & Flashing Beacon
+function ConstructionFence({
+  position,
+  rotationY = 0,
+  isNight = false,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  isNight?: boolean;
+}) {
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      {/* Feet */}
+      <mesh position={[-1.1, 0.04, 0]}>
+        <boxGeometry args={[0.12, 0.08, 0.7]} />
+        <meshStandardMaterial color="#3f3f46" metalness={0.8} />
+      </mesh>
+      <mesh position={[1.1, 0.04, 0]}>
+        <boxGeometry args={[0.12, 0.08, 0.7]} />
+        <meshStandardMaterial color="#3f3f46" metalness={0.8} />
+      </mesh>
+      {/* Upright posts */}
+      <mesh position={[-1.1, 0.85, 0]}>
+        <cylinderGeometry args={[0.03, 0.03, 1.6, 8]} />
+        <meshStandardMaterial color="#52525b" metalness={0.8} />
+      </mesh>
+      <mesh position={[1.1, 0.85, 0]}>
+        <cylinderGeometry args={[0.03, 0.03, 1.6, 8]} />
+        <meshStandardMaterial color="#52525b" metalness={0.8} />
+      </mesh>
+      {/* Rails */}
+      <mesh position={[0, 1.6, 0]}>
+        <boxGeometry args={[2.3, 0.06, 0.05]} />
+        <meshStandardMaterial color="#52525b" metalness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.2, 0]}>
+        <boxGeometry args={[2.3, 0.06, 0.05]} />
+        <meshStandardMaterial color="#52525b" metalness={0.8} />
+      </mesh>
+      {/* Striped caution barricade panel */}
+      <mesh position={[0, 0.9, 0]}>
+        <boxGeometry args={[2.2, 0.9, 0.04]} />
+        <meshStandardMaterial
+          color="#ea580c"
+          roughness={0.6}
+          emissive="#c2410c"
+          emissiveIntensity={isNight ? 0.35 : 0.08}
+        />
+      </mesh>
+      {/* Amber Warning Beacon on top */}
+      <mesh position={[0.9, 1.8, 0]}>
+        <cylinderGeometry args={[0.08, 0.08, 0.22, 10]} />
+        <meshStandardMaterial
+          color="#f59e0b"
+          emissive="#f59e0b"
+          emissiveIntensity={isNight ? 1.4 : 0.45}
+        />
+      </mesh>
+    </group>
+  );
+}
+
+// Modern Concrete Planter Box with Green Shrub
+function UrbanPlanter({
+  position,
+  rotationY = 0,
+  isNight = false,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  isNight?: boolean;
+}) {
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      {/* Planter box */}
+      <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
+        <boxGeometry args={[1.4, 0.7, 1.4]} />
+        <meshStandardMaterial color={isNight ? "#27272a" : "#475569"} roughness={0.85} />
+      </mesh>
+      {/* Shrub foliage */}
+      <mesh position={[0, 0.85, 0]} castShadow>
+        <sphereGeometry args={[0.65, 12, 10]} />
+        <meshStandardMaterial color={isNight ? "#14532d" : "#166534"} roughness={0.9} />
+      </mesh>
+    </group>
+  );
+}
+
+// Architectural Street Tree with Tree Grate
+function StreetTree({
+  position,
+  isNight = false,
+}: {
+  position: [number, number, number];
+  isNight?: boolean;
+}) {
+  return (
+    <group position={position}>
+      {/* Tree Grate */}
+      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[1.8, 1.8]} />
+        <meshStandardMaterial color={isNight ? "#18181b" : "#334155"} roughness={0.8} />
+      </mesh>
+      {/* Trunk */}
+      <mesh position={[0, 1.8, 0]} castShadow>
+        <cylinderGeometry args={[0.14, 0.2, 3.6, 8]} />
+        <meshStandardMaterial color="#451a03" roughness={0.9} />
+      </mesh>
+      {/* Lower Canopy */}
+      <mesh position={[0, 4.0, 0]} castShadow>
+        <coneGeometry args={[1.6, 2.6, 8]} />
+        <meshStandardMaterial color={isNight ? "#14532d" : "#15803d"} roughness={0.85} />
+      </mesh>
+      {/* Upper Canopy */}
+      <mesh position={[0, 5.3, 0]} castShadow>
+        <coneGeometry args={[1.2, 2.2, 8]} />
+        <meshStandardMaterial color={isNight ? "#15803d" : "#16a34a"} roughness={0.85} />
+      </mesh>
+    </group>
+  );
+}
+
+// Stylized Parked Vehicle (Delivery Van or City Sedan)
+function ParkedVehicle({
+  position,
+  rotationY = 0,
+  color = "#2563eb",
+  isVan = false,
+  isNight = false,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  color?: string;
+  isVan?: boolean;
+  isNight?: boolean;
+}) {
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      {/* Lower Chassis */}
+      <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
+        <boxGeometry args={[2.0, 0.45, isVan ? 4.6 : 4.2]} />
+        <meshStandardMaterial color={color} metalness={0.5} roughness={0.3} />
+      </mesh>
+      {/* Upper Cabin */}
+      <mesh position={[0, isVan ? 1.25 : 1.05, isVan ? -0.2 : -0.3]} castShadow>
+        <boxGeometry args={[1.8, isVan ? 1.2 : 0.8, isVan ? 3.6 : 2.4]} />
+        <meshStandardMaterial color={isVan ? color : "#0f172a"} metalness={0.6} roughness={0.25} />
+      </mesh>
+      {/* Windshield */}
+      <mesh position={[0, isVan ? 1.25 : 1.08, isVan ? 1.62 : 0.8]} rotation={[0.3, 0, 0]}>
+        <planeGeometry args={[1.6, 0.7]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.1} metalness={0.9} />
+      </mesh>
+      {/* Wheels */}
+      {([-0.95, 0.95] as const).map((wx) =>
+        ([-1.3, 1.3] as const).map((wz) => (
+          <mesh
+            key={`wheel-${wx}-${wz}`}
+            position={[wx, 0.32, wz]}
+            rotation={[0, 0, Math.PI / 2]}
+            castShadow
+          >
+            <cylinderGeometry args={[0.32, 0.32, 0.28, 16]} />
+            <meshStandardMaterial color="#18181b" roughness={0.8} />
+          </mesh>
+        ))
+      )}
+      {/* Headlights */}
+      <mesh position={[-0.7, 0.5, isVan ? 2.32 : 2.12]}>
+        <boxGeometry args={[0.3, 0.15, 0.05]} />
+        <meshStandardMaterial
+          color={isNight ? "#fef08a" : "#cbd5e1"}
+          emissive={isNight ? "#fef08a" : "#000000"}
+          emissiveIntensity={isNight ? 0.8 : 0}
+        />
+      </mesh>
+      <mesh position={[0.7, 0.5, isVan ? 2.32 : 2.12]}>
+        <boxGeometry args={[0.3, 0.15, 0.05]} />
+        <meshStandardMaterial
+          color={isNight ? "#fef08a" : "#cbd5e1"}
+          emissive={isNight ? "#fef08a" : "#000000"}
+          emissiveIntensity={isNight ? 0.8 : 0}
+        />
+      </mesh>
+      {/* Taillights */}
+      <mesh position={[-0.7, 0.5, isVan ? -2.32 : -2.12]}>
+        <boxGeometry args={[0.3, 0.15, 0.05]} />
+        <meshStandardMaterial color="#ef4444" emissive="#ef4444" emissiveIntensity={isNight ? 0.7 : 0.1} />
+      </mesh>
+      <mesh position={[0.7, 0.5, isVan ? -2.32 : -2.12]}>
+        <boxGeometry args={[0.3, 0.15, 0.05]} />
+        <meshStandardMaterial color="#ef4444" emissive="#ef4444" emissiveIntensity={isNight ? 0.7 : 0.1} />
+      </mesh>
+    </group>
   );
 }
 
@@ -234,54 +511,118 @@ export default function CityBlock({
       {/* Main Ground Base */}
       <RigidBody type="fixed" colliders="cuboid">
         <mesh position={[0, -0.5, 0]} receiveShadow>
-          <boxGeometry args={[70, 1, 70]} />
+          <boxGeometry args={[110, 1, 110]} />
           <meshStandardMaterial
-            color={isNight ? "#18181b" : "#64748b"}
-            roughness={0.8}
+            color={isNight ? "#18181b" : "#334155"}
+            roughness={0.85}
             metalness={0.15}
           />
         </mesh>
       </RigidBody>
 
-      {/* Road Asphalt Surface (Clear, natural asphalt in daytime) */}
+      {/* Main Central Avenue Road Asphalt Surface */}
       <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[14, 50]} />
+        <planeGeometry args={[14, 52]} />
         <meshStandardMaterial
-          color={isNight ? "#121216" : "#45474c"}
-          roughness={isNight ? 0.9 : 0.72}
+          color={isNight ? "#121216" : "#363940"}
+          roughness={isNight ? 0.9 : 0.85}
           metalness={isNight ? 0.1 : 0.05}
         />
       </mesh>
 
+      {/* North Cross-Street Road Asphalt (Spans East-West across intersection) */}
+      <mesh position={[0, 0.02, -27]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[65, 8]} />
+        <meshStandardMaterial
+          color={isNight ? "#121216" : "#363940"}
+          roughness={isNight ? 0.9 : 0.85}
+          metalness={isNight ? 0.1 : 0.05}
+        />
+      </mesh>
+
+      {/* South Cross-Street Road Asphalt (Spans East-West across intersection) */}
+      <mesh position={[0, 0.02, 27]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[65, 8]} />
+        <meshStandardMaterial
+          color={isNight ? "#121216" : "#363940"}
+          roughness={isNight ? 0.9 : 0.85}
+          metalness={isNight ? 0.1 : 0.05}
+        />
+      </mesh>
+
+      {/* North End Pedestrian Plaza Pavers (Transition between avenue & cross-street) */}
+      <mesh position={[0, 0.03, -21.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[14, 3.5]} />
+        <meshStandardMaterial
+          color={isNight ? "#1f2937" : "#475569"}
+          roughness={0.85}
+        />
+      </mesh>
+
+      {/* South End Pedestrian Plaza Pavers (Transition between avenue & cross-street) */}
+      <mesh position={[0, 0.03, 21.5]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[14, 3.5]} />
+        <meshStandardMaterial
+          color={isNight ? "#1f2937" : "#475569"}
+          roughness={0.85}
+        />
+      </mesh>
+
       {/* Road Center Line (Dashed yellow line) */}
-      {Array.from({ length: 12 }).map((_, i) => (
-        <mesh key={`yellow-line-${i}`} position={[0, 0.03, -22 + i * 4]} rotation={[-Math.PI / 2, 0, 0]}>
+      {Array.from({ length: 11 }).map((_, i) => (
+        <mesh key={`yellow-line-${i}`} position={[0, 0.03, -20 + i * 4]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[0.25, 2.2]} />
           <meshStandardMaterial
-            color="#fbbf24"
-            roughness={0.4}
-            emissive="#fbbf24"
-            emissiveIntensity={isNight ? 0.4 : 0.05}
+            color="#d97706"
+            roughness={0.7}
+            emissive="#b45309"
+            emissiveIntensity={isNight ? 0.4 : 0.02}
           />
         </mesh>
       ))}
 
-      {/* Pedestrian Crosswalk near spawn / billboard */}
+      {/* Pedestrian Crosswalk near spawn / billboard (Weathered concrete paint, not blown out) */}
       {Array.from({ length: 8 }).map((_, i) => (
         <mesh key={`crosswalk-${i}`} position={[-4.5 + i * 1.3, 0.03, -4]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[0.7, 3]} />
-          <meshStandardMaterial color={isNight ? "#e4e4e7" : "#ffffff"} roughness={0.5} />
+          <meshStandardMaterial
+            color={isNight ? "#cbd5e1" : "#94a3b8"}
+            roughness={0.8}
+          />
         </mesh>
       ))}
 
-      {/* Sidewalks (West and East) with Curbs - Light concrete in daytime */}
+      {/* North Crosswalk across avenue entrance */}
+      {Array.from({ length: 8 }).map((_, i) => (
+        <mesh key={`crosswalk-north-${i}`} position={[-4.5 + i * 1.3, 0.035, -23.5]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.7, 2.5]} />
+          <meshStandardMaterial
+            color={isNight ? "#cbd5e1" : "#94a3b8"}
+            roughness={0.8}
+          />
+        </mesh>
+      ))}
+
+      {/* South Crosswalk across avenue entrance */}
+      {Array.from({ length: 8 }).map((_, i) => (
+        <mesh key={`crosswalk-south-${i}`} position={[-4.5 + i * 1.3, 0.035, 23.5]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[0.7, 2.5]} />
+          <meshStandardMaterial
+            color={isNight ? "#cbd5e1" : "#94a3b8"}
+            roughness={0.8}
+          />
+        </mesh>
+      ))}
+
+      {/* Sidewalks (West and East) with Curbs - Natural concrete texture, non-blown-out */}
       {/* West Sidewalk */}
       <RigidBody type="fixed" colliders="cuboid">
         <mesh position={[-10.5, 0.1, 0]} receiveShadow>
           <boxGeometry args={[7, 0.2, 50]} />
           <meshStandardMaterial
-            color={isNight ? "#27272a" : "#cbd5e1"}
-            roughness={isNight ? 0.7 : 0.6}
+            color={isNight ? "#27272a" : "#566171"}
+            roughness={isNight ? 0.7 : 0.85}
+            metalness={isNight ? 0.1 : 0.04}
           />
         </mesh>
       </RigidBody>
@@ -291,15 +632,21 @@ export default function CityBlock({
         <mesh position={[10.5, 0.1, 0]} receiveShadow>
           <boxGeometry args={[7, 0.2, 50]} />
           <meshStandardMaterial
-            color={isNight ? "#27272a" : "#cbd5e1"}
-            roughness={isNight ? 0.7 : 0.6}
+            color={isNight ? "#27272a" : "#566171"}
+            roughness={isNight ? 0.7 : 0.85}
+            metalness={isNight ? 0.1 : 0.04}
           />
         </mesh>
       </RigidBody>
 
-      {/* Buildings & Continuous Facades */}
+      {/* Buildings framing the avenue and the cross-street intersection */}
       {BUILDINGS.map((b, idx) => (
         <Building key={`building-${idx}`} def={b} isNight={isNight} />
+      ))}
+
+      {/* Distant Skyline Backdrop Silhouettes (lightly fogged horizon in all 360 degrees) */}
+      {DISTANT_SKYLINE.map((d, idx) => (
+        <DistantTower key={`skyline-${idx}`} def={d} isNight={isNight} />
       ))}
 
       {/* Street Lamps (On at night, zero extra shadow overhead) */}
@@ -315,6 +662,35 @@ export default function CityBlock({
 
       {/* Interactive Billboard near spawn */}
       <BillboardStructure isFocused={isBillboardFocused} isNight={isNight} />
+
+      {/* =========================================================================
+          NATURAL IN-WORLD BARRIERS IN FRONT OF PERIMETER COLLIDERS
+          Provides realistic in-world justification for street closure at Z = ±22.4
+          (Jersey barriers, construction fences with flashing beacons, parked vehicles, planters, trees)
+         ========================================================================= */}
+      {/* North Barriers (Z = -22.4) */}
+      <JerseyBarrier position={[-2.5, 0, -22.4]} isNight={isNight} />
+      <ConstructionFence position={[0, 0, -22.4]} isNight={isNight} />
+      <JerseyBarrier position={[2.5, 0, -22.4]} isNight={isNight} />
+      <ParkedVehicle position={[5.2, 0, -22.3]} rotationY={-0.12} color="#0284c7" isVan={true} isNight={isNight} />
+      <UrbanPlanter position={[-5.5, 0, -22.2]} isNight={isNight} />
+      <UrbanPlanter position={[8.2, 0.2, -22.0]} isNight={isNight} />
+      <StreetTree position={[-8.5, 0.2, -20.5]} isNight={isNight} />
+      <StreetTree position={[10.5, 0.2, -20.5]} isNight={isNight} />
+
+      {/* South Barriers (Z = 22.4) */}
+      <JerseyBarrier position={[-2.5, 0, 22.4]} rotationY={Math.PI} isNight={isNight} />
+      <ConstructionFence position={[0, 0, 22.4]} rotationY={Math.PI} isNight={isNight} />
+      <JerseyBarrier position={[2.5, 0, 22.4]} rotationY={Math.PI} isNight={isNight} />
+      <ParkedVehicle position={[-5.2, 0, 22.3]} rotationY={Math.PI + 0.15} color="#3b82f6" isVan={false} isNight={isNight} />
+      <UrbanPlanter position={[5.5, 0, 22.2]} isNight={isNight} />
+      <UrbanPlanter position={[-8.2, 0.2, 22.0]} isNight={isNight} />
+      <StreetTree position={[-10.5, 0.2, 20.5]} isNight={isNight} />
+      <StreetTree position={[8.5, 0.2, 20.5]} isNight={isNight} />
+
+      {/* Mid-Avenue Street Trees on Sidewalks */}
+      <StreetTree position={[-9.5, 0.2, 2]} isNight={isNight} />
+      <StreetTree position={[9.5, 0.2, -10]} isNight={isNight} />
 
       {/* =========================================================================
           INVISIBLE RAPIER COLLIDER PERIMETER WALLS

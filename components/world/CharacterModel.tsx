@@ -46,10 +46,13 @@ export default function CharacterModel({ isMoving, speedRatio = 1, isSitting = f
     if (hipsRef.current) {
       // Idle breathing bob vs Jog vertical bounce
       const idleHipY = Math.sin(t) * 0.015;
-      const jogHipY = Math.abs(Math.sin(t)) * 0.08;
+      const jogHipY = Math.abs(Math.sin(t)) * 0.06;
       const activeHipY = THREE.MathUtils.lerp(idleHipY, jogHipY, blend);
-      // When sitting, lower hips down to the ground
-      hipsRef.current.position.y = THREE.MathUtils.lerp(activeHipY, -0.42, sitBlend);
+      
+      // Base standing hip height is 0.90. When sitting, lower hips down to 0.28 (pelvis on ground)
+      const standingHipY = 0.90 + activeHipY;
+      const sittingHipY = 0.28;
+      hipsRef.current.position.y = THREE.MathUtils.lerp(standingHipY, sittingHipY, sitBlend);
 
       // Hip sway
       hipsRef.current.rotation.z = Math.sin(t) * 0.05 * blend * (1 - sitBlend);
@@ -111,7 +114,7 @@ export default function CharacterModel({ isMoving, speedRatio = 1, isSitting = f
   });
 
   return (
-    <group position={[0, -0.85, 0]}>
+    <group position={[0, -0.90, 0]}>
       {/* Root Hips / Pelvis */}
       <group ref={hipsRef} position={[0, 0.9, 0]}>
         {/* Pelvis Mesh */}
