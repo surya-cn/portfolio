@@ -6,7 +6,7 @@ import { RigidBody, CapsuleCollider, RapierRigidBody } from "@react-three/rapier
 import * as THREE from "three";
 
 import CharacterModel from "./CharacterModel";
-import { BILLBOARD_POSITION, BUILDINGS } from "./CityBlock";
+import { BILLBOARD_POSITION } from "./CityBlock";
 
 interface CharacterControllerProps {
   isBillboardOpen: boolean;
@@ -55,21 +55,33 @@ export default function CharacterController({
     lastMouseY: 0,
   });
 
+  // Smoothed camera collision distance to prevent popping or jitter
+  const smoothedCamDist = useRef(5.5);
+
   // Billboard position vector
   const billboardPos = useMemo(
     () => new THREE.Vector3(BILLBOARD_POSITION[0], BILLBOARD_POSITION[1], BILLBOARD_POSITION[2]),
     []
   );
 
-  // Building bounding boxes for camera wall collision (including perimeter walls)
+  // Continuous building bounding boxes for camera wall collision (single continuous surfaces, 0 internal seams)
   const buildingBoxes = useMemo(() => {
-    const boxes = BUILDINGS.map((b) => {
-      const min = new THREE.Vector3(b.x - b.w / 2, 0, b.z - b.d / 2);
-      const max = new THREE.Vector3(b.x + b.w / 2, b.h, b.z + b.d / 2);
-      return new THREE.Box3(min, max);
-    });
+    const boxes: THREE.Box3[] = [];
 
-    // Add perimeter wall boxes so camera never clips outside playable block
+    // Continuous West and East Avenue building blocks (spanning the entire avenue without internal seams)
+    boxes.push(new THREE.Box3(new THREE.Vector3(-24, 0, -26), new THREE.Vector3(-11, 32, 26)));
+    boxes.push(new THREE.Box3(new THREE.Vector3(11, 0, -26), new THREE.Vector3(24, 32, 26)));
+
+    // Cross-street backdrop buildings
+    boxes.push(new THREE.Box3(new THREE.Vector3(-30, 0, -46), new THREE.Vector3(-14, 35, -26)));
+    boxes.push(new THREE.Box3(new THREE.Vector3(-11, 0, -46), new THREE.Vector3(11, 45, -34)));
+    boxes.push(new THREE.Box3(new THREE.Vector3(14, 0, -46), new THREE.Vector3(30, 35, -26)));
+
+    boxes.push(new THREE.Box3(new THREE.Vector3(-30, 0, 26), new THREE.Vector3(-14, 35, 46)));
+    boxes.push(new THREE.Box3(new THREE.Vector3(-11, 0, 34), new THREE.Vector3(11, 45, 46)));
+    boxes.push(new THREE.Box3(new THREE.Vector3(14, 0, 26), new THREE.Vector3(30, 35, 46)));
+
+    // Perimeter boundary walls
     boxes.push(new THREE.Box3(new THREE.Vector3(-16, 0, -23.5), new THREE.Vector3(16, 18, -22.5)));
     boxes.push(new THREE.Box3(new THREE.Vector3(-16, 0, 22.5), new THREE.Vector3(16, 18, 23.5)));
     boxes.push(new THREE.Box3(new THREE.Vector3(-14.5, 0, -25), new THREE.Vector3(-13.5, 18, 25)));
@@ -229,6 +241,7 @@ export default function CharacterController({
       camState.current.pitch = 0.38;
       camState.current.distance = 5.5;
       camState.current.isDragging = false;
+      smoothedCamDist.current = 5.5;
       camera.position.set(0, 3, 5);
       camera.lookAt(0, 1.4, 0);
 
@@ -331,14 +344,18 @@ export default function CharacterController({
     if (viewDist !== undefined || isBillboardOpen) {
       // CAMERA TAKEOVER / DISTANCE VIEW: Focus cleanly on the billboard screen
       let billboardTargetPos: THREE.Vector3;
-      const billboardLookAt = new THREE.Vector3(0, 6.5, -8.8);
+      let billboardLookAt = new THREE.Vector3(0, 6.5, -8.8);
 
       if (viewDist === 3) {
-        // Exactly 3m from billboard screen
-        billboardTargetPos = new THREE.Vector3(0, 6.5, -5.8);
+        // Exactly 3m from billboard screen: frames top fixtures and wash
+        billboardTargetPos = new THREE.Vector3(0, 7.4, -5.8);
+        billboardLookAt = new THREE.Vector3(0, 7.2, -8.8);
       } else if (viewDist === 15) {
         // Exactly 15m from billboard screen
         billboardTargetPos = new THREE.Vector3(0, 6.5, 6.2);
+      } else if (viewDist === 20) {
+        // Exactly 20m from billboard screen
+        billboardTargetPos = new THREE.Vector3(0, 6.5, 11.2);
       } else if (viewDist === 50) {
         // Exactly 50m from billboard screen
         billboardTargetPos = new THREE.Vector3(0, 7.5, 41.2);
@@ -382,7 +399,18 @@ export default function CharacterController({
         }
       }
 
-      const finalOffset = rayDir.multiplyScalar(closestDistance);
+      // Smooth camera distance with damping & hysteresis margin to completely eliminate flicker at corners
+      if (Math.abs(closestDistance - smoothedCamDist.current) > 0.005) {
+        if (closestDistance < smoothedCamDist.current) {
+          // Obstacle encountered: pull in rapidly so camera never clips through walls
+          smoothedCamDist.current = THREE.MathUtils.damp(smoothedCamDist.current, closestDistance, 24, delta);
+        } else {
+          // Obstacle cleared: ease back out smoothly without snapping
+          smoothedCamDist.current = THREE.MathUtils.damp(smoothedCamDist.current, closestDistance, 8, delta);
+        }
+      }
+
+      const finalOffset = rayDir.multiplyScalar(smoothedCamDist.current);
       const targetCamPos = playerTargetPos.clone().add(finalOffset);
 
       // Prevent camera from dipping below the floor level when tilting up

@@ -18,22 +18,23 @@ export interface BuildingDef {
 }
 
 // Local buildings framing the avenue and the cross-street intersections
+// Contiguous Z boundaries and 0.02m architectural recess on alternating facades to guarantee 0 Z-fighting
 export const BUILDINGS: BuildingDef[] = [
-  // West Avenue
-  { x: -16, z: -14, w: 10, d: 10, h: 22, variant: 0 },
-  { x: -15, z: -7, w: 8, d: 5, h: 18, variant: 1 },
-  { x: -16, z: 0, w: 10, d: 10, h: 20, variant: 2 },
-  { x: -15, z: 7, w: 8, d: 5, h: 18, variant: 1 },
-  { x: -16, z: 14, w: 10, d: 10, h: 26, variant: 0 },
+  // West Avenue (Avenue sidewalk at x = -11, buildings span x from -21/-19 to -11)
+  { x: -16, z: -13.75, w: 10, d: 8.5, h: 22, variant: 0 },
+  { x: -15.02, z: -7.0, w: 8, d: 5.0, h: 18, variant: 1 },
+  { x: -16, z: 0.0, w: 10, d: 9.0, h: 20, variant: 2 },
+  { x: -15.02, z: 7.0, w: 8, d: 5.0, h: 18, variant: 1 },
+  { x: -16, z: 13.75, w: 10, d: 8.5, h: 26, variant: 0 },
 
-  // East Avenue
-  { x: 16, z: -14, w: 10, d: 10, h: 24, variant: 2 },
-  { x: 15, z: -7, w: 8, d: 5, h: 18, variant: 1 },
-  { x: 16, z: 0, w: 10, d: 10, h: 20, variant: 0 },
-  { x: 15, z: 7, w: 8, d: 5, h: 18, variant: 1 },
-  { x: 16, z: 14, w: 10, d: 10, h: 22, variant: 2 },
+  // East Avenue (Avenue sidewalk at x = 11, buildings span x from 11 to 21/19)
+  { x: 16, z: -13.75, w: 10, d: 8.5, h: 24, variant: 2 },
+  { x: 15.02, z: -7.0, w: 8, d: 5.0, h: 18, variant: 1 },
+  { x: 16, z: 0.0, w: 10, d: 9.0, h: 20, variant: 0 },
+  { x: 15.02, z: 7.0, w: 8, d: 5.0, h: 18, variant: 1 },
+  { x: 16, z: 13.75, w: 10, d: 8.5, h: 22, variant: 2 },
 
-  // North & South Corners
+  // North & South Corners (Z from -26 to -18 and +18 to +26, meeting avenue buildings cleanly at z = ±18)
   { x: -17, z: -22, w: 12, d: 8, h: 26, variant: 0 },
   { x: 17, z: -22, w: 12, d: 8, h: 28, variant: 2 },
   { x: -17, z: 22, w: 12, d: 8, h: 24, variant: 1 },
@@ -202,9 +203,9 @@ function Building({
       <mesh material={assets.materials[def.variant]} castShadow receiveShadow>
         <boxGeometry args={[def.w, def.h, def.d]} />
       </mesh>
-      {/* Roof rim */}
+      {/* Roof rim: kept within building footprint in Z so it never pokes into neighboring walls */}
       <mesh position={[0, def.h / 2 + 0.15, 0]} material={assets.roofMaterial}>
-        <boxGeometry args={[def.w + 0.4, 0.3, def.d + 0.4]} />
+        <boxGeometry args={[def.w + 0.1, 0.3, def.d - 0.04]} />
       </mesh>
     </RigidBody>
   );
@@ -431,8 +432,8 @@ function createBulbGlowTexture() {
   if (!ctx) return new THREE.Texture();
 
   const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gradient.addColorStop(0, "rgba(255, 170, 60, 0.95)");
-  gradient.addColorStop(0.25, "rgba(255, 150, 50, 0.55)");
+  gradient.addColorStop(0, "rgba(255, 179, 71, 0.95)"); // #ffb347
+  gradient.addColorStop(0.25, "rgba(255, 155, 55, 0.55)");
   gradient.addColorStop(0.6, "rgba(255, 140, 40, 0.18)");
   gradient.addColorStop(1.0, "rgba(255, 130, 30, 0)");
 
@@ -443,43 +444,43 @@ function createBulbGlowTexture() {
   return texture;
 }
 
-// Short volumetric warm yellow-orange beam texture (alpha 0.18 at bulb, fades to 0 well before text)
-function createShortBeamTexture() {
+// Soft warm wash gradient texture for top ~15% of billboard face (fades out completely well above text)
+function createBillboardTopWashTexture() {
   const canvas = document.createElement("canvas");
-  canvas.width = 128;
-  canvas.height = 128;
+  canvas.width = 512;
+  canvas.height = 256;
   const ctx = canvas.getContext("2d");
   if (!ctx) return new THREE.Texture();
 
-  ctx.clearRect(0, 0, 128, 128);
-  const imgData = ctx.createImageData(128, 128);
-  const data = imgData.data;
+  ctx.clearRect(0, 0, 512, 256);
 
-  // Fades out completely by y = 48 (well before text area, alpha strictly 0 past 48)
-  const fadeLimit = 48;
-  const maxAlpha = 0.18;
+  // Left fixture downward wash (centered at u = 0.025 -> x = 13, y = 0)
+  const gradLeft = ctx.createRadialGradient(16, 0, 0, 16, 0, 210);
+  gradLeft.addColorStop(0, "rgba(255, 179, 71, 0.95)"); // #ffb347
+  gradLeft.addColorStop(0.3, "rgba(255, 160, 50, 0.55)");
+  gradLeft.addColorStop(0.65, "rgba(255, 140, 35, 0.16)");
+  gradLeft.addColorStop(1.0, "rgba(255, 130, 25, 0.0)");
 
-  for (let y = 0; y < 128; y++) {
-    let vFactor = 0;
-    if (y < fadeLimit) {
-      const t = y / fadeLimit;
-      vFactor = maxAlpha * Math.pow(1 - t, 2.0);
-    }
+  ctx.fillStyle = gradLeft;
+  ctx.fillRect(0, 0, 512, 256);
 
-    for (let x = 0; x < 128; x++) {
-      const nx = (x - 64) / 64; // -1 to +1
-      const hFactor = Math.max(0, Math.cos(nx * (Math.PI * 0.5)));
+  // Right fixture downward wash (centered at u = 0.975 -> x = 496, y = 0)
+  const gradRight = ctx.createRadialGradient(496, 0, 0, 496, 0, 210);
+  gradRight.addColorStop(0, "rgba(255, 179, 71, 0.95)"); // #ffb347
+  gradRight.addColorStop(0.3, "rgba(255, 160, 50, 0.55)");
+  gradRight.addColorStop(0.65, "rgba(255, 140, 35, 0.16)");
+  gradRight.addColorStop(1.0, "rgba(255, 130, 25, 0.0)");
 
-      const alpha = Math.round(vFactor * Math.pow(hFactor, 2.0) * 255);
-      const idx = (y * 128 + x) * 4;
-      data[idx] = 255;     // R (#ffa03c)
-      data[idx + 1] = 160; // G
-      data[idx + 2] = 60;  // B
-      data[idx + 3] = alpha;
-    }
-  }
+  ctx.fillStyle = gradRight;
+  ctx.fillRect(0, 0, 512, 256);
 
-  ctx.putImageData(imgData, 0, 0);
+  // Gentle horizontal rim wash across the top 10%
+  const rimGrad = ctx.createLinearGradient(0, 0, 0, 110);
+  rimGrad.addColorStop(0, "rgba(255, 179, 71, 0.35)");
+  rimGrad.addColorStop(1, "rgba(255, 150, 50, 0.0)");
+  ctx.fillStyle = rimGrad;
+  ctx.fillRect(0, 0, 512, 110);
+
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.ClampToEdgeWrapping;
   texture.wrapT = THREE.ClampToEdgeWrapping;
@@ -673,7 +674,7 @@ function BillboardStructure({
     return texture;
   }, []);
 
-  const shortBeamTexture = useMemo(() => createShortBeamTexture(), []);
+  const billboardWashTexture = useMemo(() => createBillboardTopWashTexture(), []);
   const bulbGlowTexture = useMemo(() => createBulbGlowTexture(), []);
 
   // ONLY 2 fixtures: far left and far right ends of top edge
@@ -738,50 +739,94 @@ function BillboardStructure({
         />
       </mesh>
 
-      {/* ONLY 2 TOP LAMP FIXTURES: Far left and far right ends of top edge */}
+      {/* SOFT WARM WASH: Covers top ~15% of the board face only (0.60m height at y=8.20, fading to transparent well above text) */}
+      <mesh position={[0, 8.20, 0.203]}>
+        <planeGeometry args={[8, 0.60]} />
+        <meshBasicMaterial
+          map={billboardWashTexture}
+          transparent
+          opacity={Math.max(0.02, (1 - dayFactor) * 0.16)}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+        />
+      </mesh>
+
+      {/* REAL LAMP FIXTURES: Exactly 2 fixtures bolted to top frame edge extending forward ~0.5m */}
       {fixtureX.map((fx, idx) => (
         <group key={`billboard-lamp-${idx}`} position={[fx, 8.7, 0]}>
-          {/* Extension Arm */}
-          <mesh position={[0, 0.08, 0.16]} rotation={[0.42, 0, 0]}>
-            <cylinderGeometry args={[0.025, 0.025, 0.36, 8]} />
-            <meshStandardMaterial color="#0f172a" metalness={0.9} roughness={0.2} />
+          {/* Bolted Mounting Base Plate on top frame */}
+          <mesh position={[0, 0.02, 0.06]}>
+            <boxGeometry args={[0.18, 0.04, 0.22]} />
+            <meshStandardMaterial color="#334155" metalness={0.85} roughness={0.3} />
           </mesh>
-          {/* Angled Dark Lamp Housing */}
-          <mesh position={[0, 0.14, 0.32]} rotation={[0.65, 0, 0]}>
-            <cylinderGeometry args={[0.05, 0.08, 0.12, 12]} />
-            <meshStandardMaterial color="#090d16" metalness={0.9} roughness={0.2} />
+          {/* Hex Bolts */}
+          <mesh position={[-0.06, 0.045, -0.01]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.015, 6]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
           </mesh>
-          {/* Small Glowing Bulb (Warm yellow-orange #ffa03c) */}
-          <mesh position={[0, 0.09, 0.34]}>
-            <sphereGeometry args={[0.045, 12, 12]} />
-            <meshStandardMaterial
-              color="#ffa03c"
-              emissive="#ffa03c"
-              emissiveIntensity={isNight ? 2.5 : 0.8}
-            />
+          <mesh position={[0.06, 0.045, -0.01]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.015, 6]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
           </mesh>
-          {/* Soft Radial Glow Sprite on Bulb */}
-          <sprite position={[0, 0.09, 0.34]} scale={[0.38, 0.38, 1]}>
-            <spriteMaterial
-              map={bulbGlowTexture}
-              transparent
-              opacity={isNight ? 0.9 : 0.25}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-            />
-          </sprite>
-          {/* Very Short, Soft Beam (~20% board height = 0.80m, alpha 0.18 at bulb, fades to 0 well before text) */}
-          <mesh position={[0, -0.28, 0.35]} rotation={[0.08, 0, 0]}>
-            <cylinderGeometry args={[0.05, 0.22, 0.80, 16, 1, true]} />
-            <meshBasicMaterial
-              map={shortBeamTexture}
-              transparent
-              opacity={isNight ? 1.0 : 0.2}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
-              side={THREE.DoubleSide}
-            />
+          <mesh position={[-0.06, 0.045, 0.13]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.015, 6]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
           </mesh>
+          <mesh position={[0.06, 0.045, 0.13]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.015, 6]} />
+            <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
+          </mesh>
+
+          {/* Short Metal Arm: extending forward about 0.5m */}
+          <mesh position={[0, 0.06, 0.28]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[0.02, 0.02, 0.44, 12]} />
+            <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.25} />
+          </mesh>
+          <mesh position={[0, 0.06, 0.50]}>
+            <sphereGeometry args={[0.028, 12, 12]} />
+            <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.25} />
+          </mesh>
+          {/* Downward Angled Section */}
+          <mesh position={[0, -0.02, 0.54]} rotation={[0.45, 0, 0]}>
+            <cylinderGeometry args={[0.018, 0.018, 0.16, 12]} />
+            <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.25} />
+          </mesh>
+
+          {/* Dark Hooded Lamp Housing pointing downward toward board */}
+          <group position={[0, -0.10, 0.58]} rotation={[-0.25, 0, 0]}>
+            {/* Top dome */}
+            <mesh position={[0, 0.04, 0]}>
+              <cylinderGeometry args={[0.035, 0.06, 0.06, 16]} />
+              <meshStandardMaterial color="#090d16" metalness={0.85} roughness={0.3} />
+            </mesh>
+            {/* Hooded shade/cowl */}
+            <mesh position={[0, -0.02, 0]}>
+              <cylinderGeometry args={[0.06, 0.13, 0.10, 16, 1, false]} />
+              <meshStandardMaterial color="#090d16" metalness={0.85} roughness={0.3} />
+            </mesh>
+
+            {/* Warm Bulb (Emissive, #ffb347) */}
+            <mesh position={[0, -0.04, 0]}>
+              <sphereGeometry args={[0.035, 16, 16]} />
+              <meshStandardMaterial
+                color="#ffb347"
+                emissive="#ffb347"
+                emissiveIntensity={isNight ? 2.5 : 0.4}
+              />
+            </mesh>
+
+            {/* Soft Radial Glow Sprite around Bulb */}
+            <sprite position={[0, -0.04, 0]} scale={[0.32, 0.32, 1]}>
+              <spriteMaterial
+                map={bulbGlowTexture}
+                transparent
+                opacity={Math.max(0.03, (1 - dayFactor) * 0.85)}
+                blending={THREE.AdditiveBlending}
+                depthWrite={false}
+              />
+            </sprite>
+          </group>
         </group>
       ))}
     </RigidBody>

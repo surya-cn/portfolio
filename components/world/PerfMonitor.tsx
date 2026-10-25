@@ -41,7 +41,15 @@ export function PerfHUD({ isDebugPerf }: { isDebugPerf: boolean }) {
   if (!isDebugPerf || !stats) return null;
 
   return (
-    <div className="fixed top-20 left-4 z-[100] p-3 rounded-xl bg-black/85 border border-emerald-500/60 text-white font-mono text-[11px] backdrop-blur-md shadow-[0_0_25px_rgba(0,0,0,0.8)] pointer-events-none select-none space-y-1">
+    <>
+      <style>{`
+        div:has(> canvas[width="80"][height="48"]) {
+          top: auto !important;
+          bottom: 16px !important;
+          left: 16px !important;
+        }
+      `}</style>
+      <div className="fixed top-4 right-4 sm:top-5 sm:right-6 z-[100] p-3 rounded-xl bg-black/85 border border-emerald-500/60 text-white font-mono text-[11px] backdrop-blur-md shadow-[0_0_25px_rgba(0,0,0,0.8)] pointer-events-none select-none space-y-1">
       <div className="text-emerald-400 font-bold border-b border-zinc-800 pb-1 flex items-center justify-between gap-4">
         <span>PERF MONITOR (?debug=perf)</span>
         <span className="text-[10px] text-zinc-400">Fixed 60Hz</span>
@@ -70,6 +78,7 @@ export function PerfHUD({ isDebugPerf }: { isDebugPerf: boolean }) {
         <span className="text-zinc-500"> (Dir: {stats.lights.dir}, Hemi: {stats.lights.hemi}, Pt: {stats.lights.point}, Spot: {stats.lights.spot})</span>
       </div>
     </div>
+    </>
   );
 }
 

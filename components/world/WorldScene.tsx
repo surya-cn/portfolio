@@ -315,6 +315,11 @@ export default function WorldScene() {
       }
       if (params.get("view") === "billboard") {
         setIsBillboardViewOnly(true);
+      } else if (params.has("view")) {
+        const v = parseFloat(params.get("view")!);
+        if (!isNaN(v)) {
+          setViewDist(v);
+        }
       }
       if (params.has("dist")) {
         const d = parseFloat(params.get("dist")!);
@@ -433,7 +438,7 @@ export default function WorldScene() {
       <Canvas
         shadows
         dpr={dpr}
-        camera={{ position: [0, 3, 5], fov: 55, near: 0.1, far: 1000 }}
+        camera={{ position: [0, 3, 5], fov: 55, near: 0.3, far: 600 }}
         className="w-full h-full"
         gl={{
           antialias: true,
