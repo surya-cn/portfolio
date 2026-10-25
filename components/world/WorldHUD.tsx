@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { Zap, ArrowLeft, Eye, Gamepad2, Layers, Compass } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -17,6 +18,8 @@ interface WorldHUDProps {
   timeOfDay?: number;
   dayFactor?: number;
   isPointerLocked?: boolean;
+  distToBillboard?: number;
+  distToNearby?: number;
 }
 
 export default function WorldHUD({
@@ -29,11 +32,46 @@ export default function WorldHUD({
   onCloseInteraction,
   isCustomInteractionOpen = false,
   isPointerLocked = false,
+  distToBillboard = 999,
+  distToNearby = 999,
 }: WorldHUDProps) {
-  const showPrompt =
-    !activeInteraction &&
-    ((nearbyInteraction && !isCustomInteractionOpen) ||
-      (canInteractBillboard && !isBillboardOpen && !nearbyInteraction));
+  // If multiple triggers are in range, show only the nearest
+  const shouldShowNearby =
+    nearbyInteraction &&
+    !isCustomInteractionOpen &&
+    (!canInteractBillboard || isBillboardOpen || distToNearby <= distToBillboard);
+
+  const shouldShowBillboard =
+    canInteractBillboard &&
+    !isBillboardOpen &&
+    (!nearbyInteraction || distToBillboard < distToNearby);
+
+  const showPrompt = !activeInteraction && (shouldShowNearby || shouldShowBillboard);
+
+  // Pointer Lock Hint Lifecycle:
+  // "Click to capture mouse" only while unlocked,
+  // "ESC to release" for about 3 seconds after capturing, then nothing.
+  const [showEscHint, setShowEscHint] = useState(false);
+  const prevLockedRef = useRef(isPointerLocked);
+
+  useEffect(() => {
+    if (isPointerLocked && !prevLockedRef.current) {
+      setShowEscHint(true);
+      const timer = setTimeout(() => {
+        setShowEscHint(false);
+      }, 3000);
+      return () => clearTimeout(timer);
+    } else if (!isPointerLocked) {
+      setShowEscHint(false);
+    }
+    prevLockedRef.current = isPointerLocked;
+  }, [isPointerLocked]);
+
+  const hintMessage = !isPointerLocked
+    ? "Click to capture mouse"
+    : showEscHint
+      ? "ESC to release"
+      : null;
 
   return (
     <div className="absolute inset-0 pointer-events-none z-30 flex flex-col justify-between p-4 sm:p-6 select-none font-mono">
@@ -186,20 +224,22 @@ export default function WorldHUD({
         )}
       </AnimatePresence>
 
-      {/* Subtle Pointer Lock Capture Hint when not captured */}
-      {!isPointerLocked && !isCustomInteractionOpen && !activeInteraction && !isBillboardOpen && (
-        <div className="w-full flex items-center justify-end pointer-events-none mt-auto">
+      {/* Hint text: "Click to capture mouse" while unlocked, "ESC to release" for 3s after capture.
+          Positioned bottom-centre so it NEVER overlaps the minimap (bottom right) */}
+      {hintMessage && !isCustomInteractionOpen && !activeInteraction && !isBillboardOpen && (
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 pointer-events-none">
           <div
+            data-testid="mouse-lock-hint"
             style={{
               backgroundColor: "var(--world-ui-bg, rgba(11, 18, 32, 0.96))",
               borderColor: "var(--world-ui-border, #263349)",
-              color: "var(--world-ui-muted, #aab6cb)",
+              color: "var(--world-ui-text, #f1f5f9)",
+              boxShadow: "0 4px 20px rgba(0, 0, 0, 0.6)",
             }}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-mono shadow-md backdrop-blur-md select-none"
+            className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl border text-xs font-mono shadow-md backdrop-blur-md select-none"
           >
             <span className="w-2 h-2 rounded-full bg-[var(--world-ui-accent,#22d3ee)] animate-pulse" />
-            <span className="text-[var(--world-ui-text,#f1f5f9)] font-medium">Click to capture mouse</span>
-            <span className="text-[10px] text-[var(--world-ui-muted,#aab6cb)]">(ESC to unlock)</span>
+            <span className="font-medium tracking-wide">{hintMessage}</span>
           </div>
         </div>
       )}

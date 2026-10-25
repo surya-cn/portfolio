@@ -23,7 +23,7 @@ import WorldLoadingScreen from "./WorldLoadingScreen";
 import DeviceBenchmarkPrompt from "./DeviceBenchmarkPrompt";
 import { PerfHUD, PerfReporter } from "./PerfMonitor";
 import { useTheme } from "@/components/layout/ThemeProvider";
-import { WORLD_DISTRICTS, DistrictConfig } from "./worldConfig";
+import { WORLD_DISTRICTS, DistrictConfig, BILLBOARD_POSITION } from "./worldConfig";
 import {
   PortalState,
   PortalFramingDef,
@@ -756,7 +756,7 @@ export default function WorldScene() {
       {/* Performance Monitor Overlay (?debug=perf) */}
       <PerfHUD isDebugPerf={isDebugPerf} />
 
-      {/* Top HUD with persistent 'Switch to Classic Site', Time Display, and [E] prompt */}
+      {/* Top HUD with persistent 'Switch to Classic Site', Time Display, and [E] prompt (Shows ONLY nearest prompt) */}
       <WorldHUD
         canInteractBillboard={canInteractBillboard}
         isBillboardOpen={isBillboardOpen}
@@ -772,6 +772,22 @@ export default function WorldScene() {
         timeOfDay={timeOfDayState}
         dayFactor={dayFactorState}
         isPointerLocked={isPointerLocked}
+        distToBillboard={
+          currentDistrict === "city" && playerPosRef.current
+            ? Math.hypot(
+                playerPosRef.current.x - BILLBOARD_POSITION[0],
+                playerPosRef.current.z - BILLBOARD_POSITION[2]
+              )
+            : 999
+        }
+        distToNearby={
+          playerPosRef.current && nearbyInteraction?.cameraPos
+            ? Math.hypot(
+                playerPosRef.current.x - nearbyInteraction.cameraPos[0],
+                playerPosRef.current.z - nearbyInteraction.cameraPos[2]
+              )
+            : 999
+        }
       />
 
       {/* Top Centre Compass Strip (Adapts per district, shows ONLINE marker when active) */}

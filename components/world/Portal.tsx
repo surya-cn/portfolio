@@ -48,21 +48,21 @@ const PORTAL_FRAGMENT_SHADER = /* glsl */ `
     // Normalized coordinates centered at origin: [-1, 1]
     vec2 p = (vUv - 0.5) * 2.0;
 
-    // Aspect ratio adjustment so the circular mask is mathematically circular
+    // Aspect ratio adjustment for circular vortex opening
     // opening width = 3.0, height = 4.2 -> aspect = 3.0 / 4.2 = 0.714285
     vec2 pos = vec2(p.x * 0.714285, p.y);
     float r = length(pos);
     float angle = atan(pos.y, pos.x);
 
-    // Exact circular mask: fits neatly inside the 3.0m width (r_max = 0.714)
-    float archMask = 1.0 - smoothstep(0.66, 0.71, r);
-    if (archMask <= 0.001) discard;
+    // 1. BASE DARK GLASS & FAINT SPECULAR SHEEN (Zero cream/beige disc; reads dark day & night)
+    vec3 deepGlass = vec3(0.012, 0.018, 0.030); // Deep dark obsidian slate
+    float sheenGrad = smoothstep(-0.8, 0.8, p.x * 0.6 + p.y * 0.4);
+    float sheenSpec = pow(sheenGrad, 3.0) * 0.04;
+    vec3 baseGlass = deepGlass + vec3(0.05, 0.08, 0.12) * sheenSpec;
 
-    // 1. BASE DARK GLASS & SLOW AMBER STANDBY GLOW (When OFF / Iris Closed)
-    float amberPulse = sin(uTime * 1.8) * 0.25 + 0.75;
-    vec3 glassCol = vec3(0.043, 0.070, 0.125); // #0b1220 deep panel tone
-    vec3 amberStandby = vec3(0.984, 0.749, 0.141) * 0.16 * amberPulse * (1.0 - uBoot);
-    vec3 baseGlass = glassCol + amberStandby;
+    // Subtle amber standby wash strictly near top lintel where the amber bead is mounted
+    float topAmberGlow = smoothstep(0.88, 1.0, vUv.y) * max(0.0, 1.0 - abs(p.x)) * (1.0 - uBoot) * (sin(uTime * 1.8) * 0.03 + 0.06);
+    baseGlass += vec3(0.984, 0.749, 0.141) * topAmberGlow;
 
     // 2. SCAN LINE SWEEP (Sweeps top to bottom as uBoot goes 0.05 -> 0.60)
     float scanPos = 1.0 - smoothstep(0.05, 0.60, uBoot);
@@ -70,8 +70,8 @@ const PORTAL_FRAGMENT_SHADER = /* glsl */ `
     float scanLine = smoothstep(0.055, 0.0, scanDist) * smoothstep(0.02, 0.15, uBoot) * (1.0 - smoothstep(0.60, 0.75, uBoot));
     vec3 scanCol = mix(vec3(0.984, 0.749, 0.141), uColorA, smoothstep(0.15, 0.45, uBoot)) * scanLine * 3.8;
 
-    // 3. IRIS EXPANSION (Expands from center r=0 to r=0.70 as uBoot goes 0.15 -> 0.85)
-    float maxIris = 0.70;
+    // 3. IRIS EXPANSION (Expands from center r=0 to r=0.72 as uBoot goes 0.15 -> 0.85)
+    float maxIris = 0.72;
     float irisProgress = smoothstep(0.15, 0.85, uBoot);
     float currentIrisRadius = irisProgress * maxIris;
     float irisMask = 1.0 - smoothstep(max(0.0, currentIrisRadius - 0.04), currentIrisRadius + 0.01, r);
@@ -104,7 +104,7 @@ const PORTAL_FRAGMENT_SHADER = /* glsl */ `
 
     // Final color blend: base glass -> swirl through expanding iris + scanline + flash
     vec3 finalCol = mix(baseGlass, swirlCol, irisMask) + scanCol + flashCol;
-    float finalAlpha = mix(0.94, archMask * 0.96, irisMask);
+    float finalAlpha = mix(0.98, 0.96, irisMask);
 
     gl_FragColor = vec4(finalCol, finalAlpha);
   }

@@ -9,6 +9,9 @@ interface CharacterModelProps {
   speedRatio?: number; // 0 to 1
   isSitting?: boolean;
   opacity?: number; // 0 (hidden) to 1 (fully visible)
+  opacityRef?: React.MutableRefObject<number>;
+  materialiseProgress?: number; // 0 (dissolved) to 1 (fully materialised from feet up)
+  arrivalStartTimeRef?: React.MutableRefObject<number>;
 }
 
 export default function CharacterModel({
@@ -16,6 +19,9 @@ export default function CharacterModel({
   speedRatio = 1,
   isSitting = false,
   opacity = 1.0,
+  opacityRef,
+  materialiseProgress = 1.0,
+  arrivalStartTimeRef,
 }: CharacterModelProps) {
   const rootRef = useRef<THREE.Group>(null);
   // Rig references
@@ -119,22 +125,54 @@ export default function CharacterModel({
       rightArmRef.current.rotation.z = THREE.MathUtils.lerp(-0.12, -0.18, sitBlend);
     }
 
-    // 6. Camera Proximity Fading (Fades character out when camera pulls close <= 1.5m)
+    // 6. Materialisation from feet up (0 to 1) & Camera Proximity Fading
+    const currentProgress = arrivalStartTimeRef
+      ? Math.min(1.0, Math.max(0.0, ((performance.now() - arrivalStartTimeRef.current) / 1000 - 0.35) / 0.8))
+      : (typeof materialiseProgress === "number" ? materialiseProgress : 1.0);
+    const curOpacity = opacityRef ? opacityRef.current : opacity;
+    const effectiveOpacity = curOpacity * (currentProgress > 0.01 ? 1.0 : 0.0);
     if (rootRef.current) {
-      if (opacity <= 0.02) {
+      if (effectiveOpacity <= 0.02) {
         rootRef.current.visible = false;
       } else {
         rootRef.current.visible = true;
+
+        // Reveal body segments progressively from feet up
+        if (currentProgress < 0.99) {
+          const sFeet = THREE.MathUtils.clamp((currentProgress - 0.0) / 0.25, 0.01, 1.0);
+          const sKnees = THREE.MathUtils.clamp((currentProgress - 0.20) / 0.25, 0.01, 1.0);
+          const sHips = THREE.MathUtils.clamp((currentProgress - 0.40) / 0.25, 0.01, 1.0);
+          const sTorso = THREE.MathUtils.clamp((currentProgress - 0.60) / 0.25, 0.01, 1.0);
+          const sHead = THREE.MathUtils.clamp((currentProgress - 0.75) / 0.25, 0.01, 1.0);
+
+          if (leftLegRef.current) leftLegRef.current.scale.set(sFeet, sFeet, sFeet);
+          if (rightLegRef.current) rightLegRef.current.scale.set(sFeet, sFeet, sFeet);
+          if (leftKneeRef.current) leftKneeRef.current.scale.set(sKnees, sKnees, sKnees);
+          if (rightKneeRef.current) rightKneeRef.current.scale.set(sKnees, sKnees, sKnees);
+          if (hipsRef.current) hipsRef.current.scale.set(sHips, sHips, sHips);
+          if (spineRef.current) spineRef.current.scale.set(sTorso, sTorso, sTorso);
+          if (headRef.current) headRef.current.scale.set(sHead, sHead, sHead);
+        } else {
+          // Reset all segment scales to 1.0
+          if (leftLegRef.current) leftLegRef.current.scale.set(1, 1, 1);
+          if (rightLegRef.current) rightLegRef.current.scale.set(1, 1, 1);
+          if (leftKneeRef.current) leftKneeRef.current.scale.set(1, 1, 1);
+          if (rightKneeRef.current) rightKneeRef.current.scale.set(1, 1, 1);
+          if (hipsRef.current) hipsRef.current.scale.set(1, 1, 1);
+          if (spineRef.current) spineRef.current.scale.set(1, 1, 1);
+          if (headRef.current) headRef.current.scale.set(1, 1, 1);
+        }
+
         rootRef.current.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
             const mat = (child as THREE.Mesh).material as THREE.Material;
             if (mat) {
-              const needsTrans = opacity < 0.99;
+              const needsTrans = effectiveOpacity < 0.99;
               if (mat.transparent !== needsTrans) {
                 mat.transparent = needsTrans;
                 mat.needsUpdate = true;
               }
-              mat.opacity = opacity;
+              mat.opacity = effectiveOpacity;
             }
           }
         });

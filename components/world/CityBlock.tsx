@@ -12,7 +12,7 @@ import {
 import PortalGate from "./PortalGate";
 import { SpawnWayfindingSign } from "./WorldSignposts";
 import TravelKiosk from "./TravelKiosk";
-import ArrivalPadEffect from "./ArrivalPadEffect";
+import ArrivalLightBeam from "./ArrivalLightBeam";
 import { PortalState } from "./portalState";
 import { InteractionTarget } from "./CharacterController";
 import {
@@ -21,6 +21,7 @@ import {
   toInteractionTarget,
 } from "./signRegistry";
 import { auditAndEnforceMinLuminance } from "./materialAuditor";
+import { checkPortalBuildingOverlaps } from "./portalOverlapChecker";
 
 export interface BuildingDef {
   x: number;
@@ -66,20 +67,21 @@ export const BUILDINGS: BuildingDef[] = [
   { x: 22, z: 34, w: 16, d: 10, h: 30, variant: 0 },
 
   // Continuous Plaza Enclosure Ring (Heights 22 to 32m, finished facade)
+  // Non-intersecting perimeter ring with guaranteed >= 0.5m clearance around all portal groups
   // 1. West Plaza Corner (Meets West Avenue building at z = -44)
-  { x: -17, z: -50, w: 10, d: 10, h: 22, variant: 1 },
+  { x: -17, z: -49, w: 10, d: 8, h: 22, variant: 1 },
   // 2. West Flank (Wraps behind Tech Foundry alcove)
-  { x: -18, z: -62, w: 12, d: 14, h: 26, variant: 2 },
+  { x: -22.5, z: -62, w: 13, d: 16, h: 26, variant: 2 },
   // 3. North-West (Between Tech Foundry and Arcade alcoves)
-  { x: -12, z: -72, w: 12, d: 12, h: 24, variant: 0 },
-  // 4. North Central Landmark Tower (Directly between Arcade and Comms Tower)
-  { x: 0, z: -76, w: 14, d: 12, h: 32, variant: 1 },
+  { x: -14.5, z: -76, w: 11, d: 12, h: 24, variant: 0 },
+  // 4. North Central Landmark Tower (Behind Arcade and Comms Tower)
+  { x: 0, z: -79, w: 18, d: 14, h: 32, variant: 1 },
   // 5. North-East (Between Comms Tower and Green Valley alcoves)
-  { x: 12, z: -72, w: 12, d: 12, h: 24, variant: 2 },
+  { x: 14.5, z: -76, w: 11, d: 12, h: 24, variant: 2 },
   // 6. East Flank (Wraps behind Green Valley alcove)
-  { x: 18, z: -62, w: 12, d: 14, h: 26, variant: 0 },
+  { x: 22.5, z: -62, w: 13, d: 16, h: 26, variant: 0 },
   // 7. East Plaza Corner (Meets East Avenue building at z = -44)
-  { x: 17, z: -50, w: 10, d: 10, h: 22, variant: 1 },
+  { x: 17, z: -49, w: 10, d: 8, h: 22, variant: 1 },
 ];
 
 // Distant skyline silhouettes
@@ -740,16 +742,6 @@ function BillboardStructure({
         <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
       </mesh>
 
-      {/* Cross braces BEHIND the board (z = -0.40) between ground and lower board edge */}
-      <mesh position={[0, 2.15, -0.40]} rotation={[0, 0, 0.537]}>
-        <boxGeometry args={[0.12, 8.4, 0.12]} />
-        <meshStandardMaterial color="#475569" />
-      </mesh>
-      <mesh position={[0, 2.15, -0.40]} rotation={[0, 0, -0.537]}>
-        <boxGeometry args={[0.12, 8.4, 0.12]} />
-        <meshStandardMaterial color="#475569" />
-      </mesh>
-
       {/* Main Board Frame */}
       <mesh position={[0, 6.5, 0]}>
         <boxGeometry args={[8.4, 4.4, 0.35]} />
@@ -1071,6 +1063,19 @@ export default function CityBlock({
       } else {
         console.log(`[MaterialAuditor] All ${res.totalMaterials} materials verified >= 0.08 luminance. Min found: ${res.minLuminanceFound}`);
       }
+      // Run automatic portal vs building overlap check (guarantee >= 0.5m clearance)
+      const overlapRes = checkPortalBuildingOverlaps(BUILDINGS, 0.5);
+      if (typeof window !== "undefined") {
+        (window as unknown as { __portalOverlapAuditResult: unknown }).__portalOverlapAuditResult = overlapRes;
+        (window as unknown as { __checkPortalOverlaps: () => unknown }).__checkPortalOverlaps = () => {
+          return checkPortalBuildingOverlaps(BUILDINGS, 0.5);
+        };
+      }
+      if (!overlapRes.passed) {
+        console.error(`[PortalOverlapChecker] Overlaps detected with portals (<0.5m clearance):`, overlapRes.overlaps);
+      } else {
+        console.log(`[PortalOverlapChecker] All portals verified >= 0.5m clearance. Min clearance: ${overlapRes.minClearanceFound.toFixed(3)}m`);
+      }
     }
   }, []);
 
@@ -1264,15 +1269,22 @@ export default function CityBlock({
         themeColor="#22c55e"
       />
 
-      {/* Arrival Pad Materialise Effect (at Plaza arrival pad [0, 0, -48]) */}
-      <ArrivalPadEffect position={[0, 0.05, -48]} themeColor="#00f0ff" />
+      {/* Vertical Cylindrical Light Beam Arrival Effect (Exact single arrivalPoint [0, 0, -50]) */}
+      <ArrivalLightBeam
+        position={[
+          WORLD_DISTRICTS.city.arrivalPoint[0],
+          0,
+          WORLD_DISTRICTS.city.arrivalPoint[2],
+        ]}
+        themeColor="#22d3ee"
+      />
 
       {/* Portal Plaza Street Lamps */}
       <StreetLamp position={[-7.5, 0.2, -50]} rotationY={Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
       <StreetLamp position={[7.5, 0.2, -50]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
 
-      {/* Single Spawn Wayfinding Sign pointing to Portal Plaza */}
-      <SpawnWayfindingSign position={[4.5, 0.2, -1.5]} rotationY={0} />
+      {/* Single Spawn Wayfinding Sign moved 15m past billboard to [4.5, 0.2, -24.0] facing oncoming player from spawn */}
+      <SpawnWayfindingSign position={[4.5, 0.2, -24.0]} rotationY={0} distanceText="32 M" />
 
       {/* Travel Map Kiosk in Portal Plaza (Spawn kiosk removed per requirements) */}
       <TravelKiosk position={[4.5, 0.2, -50.0]} rotationY={-Math.PI / 2} />

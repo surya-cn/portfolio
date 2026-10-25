@@ -7,8 +7,9 @@ import * as THREE from "three";
 import { InteractionTarget } from "./CharacterController";
 import PortalGate from "./PortalGate";
 import TravelKiosk from "./TravelKiosk";
-import ArrivalPadEffect from "./ArrivalPadEffect";
+import ArrivalLightBeam from "./ArrivalLightBeam";
 import { PortalState } from "./portalState";
+import { WORLD_DISTRICTS } from "./worldConfig";
 import {
   getArcadeSignTargets,
   checkSignProximity,
@@ -769,33 +770,36 @@ export default function ArcadeDistrict({
     const pPos = playerPosRef?.current;
     if (!pPos) return;
 
-    // Check cabinets first (proximity 3.2m)
+    let bestTarget: InteractionTarget | null = null;
+    let closestDist = Number.POSITIVE_INFINITY;
+
+    // Check cabinets (proximity 3.2m)
     for (const cab of ARCADE_CABINETS) {
       const dist = Math.hypot(pPos.x - cab.position[0], pPos.z - cab.position[2]);
-      if (dist < 3.2) {
-        onInteractionTrigger({
+      if (dist < 3.2 && dist < closestDist) {
+        closestDist = dist;
+        bestTarget = {
           id: cab.id,
           name: cab.name,
           type: "cabinet",
           cameraPos: cab.cameraPos,
           lookAt: cab.lookAt,
-        });
-        return;
+        };
       }
     }
 
     // Check project pods (proximity 3.2m)
     for (const pod of PROJECT_PODS) {
       const dist = Math.hypot(pPos.x - pod.position[0], pPos.z - pod.position[2]);
-      if (dist < 3.2) {
-        onInteractionTrigger({
+      if (dist < 3.2 && dist < closestDist) {
+        closestDist = dist;
+        bestTarget = {
           id: pod.id,
           name: pod.name,
           type: "pod",
           cameraPos: pod.cameraPos,
           lookAt: pod.lookAt,
-        });
-        return;
+        };
       }
     }
 
@@ -803,13 +807,16 @@ export default function ArcadeDistrict({
     const signTargets = getArcadeSignTargets(pPos);
     for (const sign of signTargets) {
       if (checkSignProximity(pPos, sign, 3.0, 0.15)) {
-        onInteractionTrigger(toInteractionTarget(sign));
-        return;
+        const dist = Math.hypot(pPos.x - sign.plateCenter[0], pPos.z - sign.plateCenter[2]);
+        if (dist < closestDist) {
+          closestDist = dist;
+          bestTarget = toInteractionTarget(sign);
+        }
       }
     }
 
-    // If none nearby, clear interaction prompt
-    onInteractionTrigger(null);
+    // Show only the nearest interaction prompt if multiple are in range
+    onInteractionTrigger(bestTarget);
   });
 
   return (
@@ -878,8 +885,15 @@ export default function ArcadeDistrict({
         uBoot={uBoot}
       />
 
-      {/* Arrival Pad Materialise Effect (at arrival point [0, 0, 26]) */}
-      <ArrivalPadEffect position={[0, 0.05, 26.0]} themeColor="#10b981" />
+      {/* Vertical Cylindrical Light Beam Arrival Effect (Exact single arrivalPoint [0, 0, 26]) */}
+      <ArrivalLightBeam
+        position={[
+          WORLD_DISTRICTS.arcade.arrivalPoint[0],
+          0,
+          WORLD_DISTRICTS.arcade.arrivalPoint[2],
+        ]}
+        themeColor="#10b981"
+      />
 
       {/* Travel Map Kiosk near Arrival Point */}
       <TravelKiosk position={[3.5, 0, 26.0]} rotationY={-Math.PI / 2} />

@@ -67,15 +67,15 @@ export function getCitySignTargets(playerPos: THREE.Vector3): SignTargetDef[] {
   const distToPlaza = Math.round(Math.hypot(playerPos.x - 0, playerPos.z - -56));
 
   return [
-    // 1. Single Wayfinding Sign at spawn pointing to Portal Plaza (elevated to y = 3.2m for 0 character occlusion)
+    // 1. Single Wayfinding Sign on sidewalk at [4.5, 0.2, -24.0] (15m past billboard, facing oncoming player from spawn)
     {
       id: "spawn-wayfinding-plaza",
       name: "SIGN",
       signType: "spawn_directional",
-      plateCenter: [4.5, 3.2, -1.5],
+      plateCenter: [4.5, 3.2, -24.0],
       faceNormal: [0, 0, 1], // Facing South towards oncoming player from spawn
-      cameraPos: [4.5, 3.2, 1.0], // Squarely 2.5m in front of sign face
-      lookAt: [4.5, 3.2, -1.5],
+      cameraPos: [4.5, 3.2, -21.5], // Squarely 2.5m in front of sign face
+      lookAt: [4.5, 3.2, -24.0],
       destination: "PORTAL PLAZA",
       distance: `${distToPlaza} M`,
       subtitle: "SECTOR PORTALS // ARCADE & TRANSIT NETWORK",

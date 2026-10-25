@@ -91,6 +91,12 @@ export default function CharacterController({
   const pendingMouseDelta = useRef({ x: 0, y: 0 });
   const lastMouseInputTime = useRef(performance.now());
   const characterOpacity = useRef(1.0);
+  const arrivalStartTimeRef = useRef(performance.now());
+
+  // Reset arrival animation when district changes
+  useEffect(() => {
+    arrivalStartTimeRef.current = performance.now();
+  }, [currentDistrict]);
 
   // Frame-rate-independent interpolated positions for zero camera stutter
   const initialPos = useMemo(() => {
@@ -357,7 +363,7 @@ export default function CharacterController({
     }
   }, [isBillboardOpen, isSitting, activeInteraction, portalFramingTarget, isFastTravelOpen, isTransitioning]);
 
-  // Mouse look listeners: raw movementX/Y when locked + drag-to-look fallback when unlocked
+  // Mouse look listeners: raw movementX/Y when pointer locked + mouse wheel zoom
   useEffect(() => {
     const domElement = gl.domElement;
 
@@ -376,35 +382,6 @@ export default function CharacterController({
       lastMouseInputTime.current = performance.now();
     };
 
-    // 2. Drag-to-look fallback when NOT pointer locked
-    const onPointerDown = (e: PointerEvent) => {
-      if (document.pointerLockElement === domElement) return;
-      if (e.button === 0 || e.button === 1) {
-        camState.current.isDragging = true;
-        camState.current.lastMouseX = e.clientX;
-        camState.current.lastMouseY = e.clientY;
-      }
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (document.pointerLockElement === domElement) return;
-      if (!camState.current.isDragging || isBillboardOpen) return;
-
-      const deltaX = Math.max(-50, Math.min(50, e.clientX - camState.current.lastMouseX));
-      const deltaY = Math.max(-50, Math.min(50, e.clientY - camState.current.lastMouseY));
-      camState.current.lastMouseX = e.clientX;
-      camState.current.lastMouseY = e.clientY;
-
-      const DRAG_SENSITIVITY = 0.004;
-      pendingMouseDelta.current.x += deltaX * DRAG_SENSITIVITY;
-      pendingMouseDelta.current.y += deltaY * DRAG_SENSITIVITY;
-      lastMouseInputTime.current = performance.now();
-    };
-
-    const onPointerUp = () => {
-      camState.current.isDragging = false;
-    };
-
     const onWheel = (e: WheelEvent) => {
       if (isBillboardOpen) return;
       camState.current.distance = THREE.MathUtils.clamp(
@@ -415,16 +392,10 @@ export default function CharacterController({
     };
 
     window.addEventListener("mousemove", onMouseMove);
-    domElement.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", onPointerUp);
     domElement.addEventListener("wheel", onWheel, { passive: true });
 
     return () => {
       window.removeEventListener("mousemove", onMouseMove);
-      domElement.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", onPointerUp);
       domElement.removeEventListener("wheel", onWheel);
     };
   }, [gl.domElement, isBillboardOpen, isSitting]);
@@ -462,9 +433,17 @@ export default function CharacterController({
         facing: number
       ) => {
         if (!rigidRef.current) return;
-        rigidRef.current.setTranslation({ x: pos[0], y: pos[1], z: pos[2] }, true);
-        rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
-        rigidRef.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        arrivalStartTimeRef.current = performance.now();
+        if (typeof window !== "undefined" && (window as unknown as { __triggerArrivalEffect?: () => void }).__triggerArrivalEffect) {
+          (window as unknown as { __triggerArrivalEffect: () => void }).__triggerArrivalEffect();
+        }
+        try {
+          rigidRef.current.setTranslation({ x: pos[0], y: pos[1], z: pos[2] }, true);
+          rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+          rigidRef.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        } catch {
+          // Guard against rapier WASM body handle recycling
+        }
 
         interpolatedPos.current.set(pos[0], pos[1], pos[2]);
         cameraLookAt.current.set(pos[0], pos[1] + 1.25, pos[2]);
@@ -505,9 +484,13 @@ export default function CharacterController({
     if (isOutOfBounds) {
       const respawnTarget = getDistrictArrivalPoint(currentDistrict);
       const facing = isArcade ? 0 : Math.PI;
-      rigidRef.current.setTranslation({ x: respawnTarget[0], y: respawnTarget[1], z: respawnTarget[2] }, true);
-      rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
-      rigidRef.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      try {
+        rigidRef.current.setTranslation({ x: respawnTarget[0], y: respawnTarget[1], z: respawnTarget[2] }, true);
+        rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        rigidRef.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      } catch {
+        // Guard against rapier body recycle
+      }
 
       interpolatedPos.current.set(respawnTarget[0], respawnTarget[1], respawnTarget[2]);
       cameraLookAt.current.set(respawnTarget[0], respawnTarget[1] + 1.25, respawnTarget[2]);
@@ -571,7 +554,16 @@ export default function CharacterController({
     // =========================================================================
     let inputZ = 0;
     let inputX = 0;
-    const isControlLocked = isBillboardOpen || isSitting || !!activeInteraction || !!portalFramingTarget;
+    const elapsedArrival = (performance.now() - arrivalStartTimeRef.current) / 1000;
+    const isArrivalLocked = elapsedArrival < 1.6;
+    const materialiseProgress = Math.min(1.0, Math.max(0.0, (elapsedArrival - 0.35) / 0.8));
+
+    if (typeof window !== "undefined") {
+      (window as unknown as { __isArrivalLocked?: boolean }).__isArrivalLocked = isArrivalLocked;
+      (window as unknown as { __materialiseProgress?: number }).__materialiseProgress = materialiseProgress;
+    }
+
+    const isControlLocked = isBillboardOpen || isSitting || !!activeInteraction || !!portalFramingTarget || isArrivalLocked;
 
     if (!isControlLocked) {
       if (keys.current.forward) inputZ -= 1;
@@ -620,27 +612,26 @@ export default function CharacterController({
 
       // =========================================================================
       // Step 2: Auto-follow (GTA-style swing)
-      // Only runs when: forward > 0.3, A or D held, mouse idle for >= 1.2s.
-      // NEVER runs when S is held or when there is no forward input.
+      // Pointer NOT locked: camera yaw chases character heading at max ~90 deg/s, damped.
+      // Pointer locked: auto-follow off completely.
+      // In both modes: S never triggers camera drift.
       // =========================================================================
-      const isForwardInput = keys.current.forward && !keys.current.backward;
-      const isStrafeInput = keys.current.left || keys.current.right;
-      const isMouseIdle = (performance.now() - lastMouseInputTime.current) >= 1200;
+      const isLocked = isPointerLockedRef.current;
+      const hasForwardInput = (keys.current.forward || keys.current.left || keys.current.right) && !keys.current.backward;
 
-      if (isForwardInput && isStrafeInput && isMouseIdle && !camState.current.isDragging) {
-        const moveAngle = Math.atan2(moveDir.x, moveDir.z);
-        const targetCamYaw = moveAngle + Math.PI;
+      if (!isLocked && hasForwardInput) {
+        const charHeading = visualMeshRef.current ? visualMeshRef.current.rotation.y : Math.atan2(moveDir.x, moveDir.z);
+        const targetCamYaw = charHeading + Math.PI;
 
         let yawDiff = (targetCamYaw - camState.current.yaw) % (Math.PI * 2);
         if (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
         if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
 
-        camState.current.yaw = THREE.MathUtils.damp(
-          camState.current.yaw,
-          camState.current.yaw + yawDiff,
-          1.8,
-          safeDelta
-        );
+        const maxTurnRate = Math.PI / 2; // 90 deg/s
+        const maxStep = maxTurnRate * safeDelta;
+        const dampedStep = yawDiff * 2.8 * safeDelta;
+        const finalStep = THREE.MathUtils.clamp(dampedStep, -maxStep, maxStep);
+        camState.current.yaw += finalStep;
       }
     } else {
       // Decelerate smoothly
@@ -798,7 +789,8 @@ export default function CharacterController({
           isMoving={isMoving}
           speedRatio={currentSpeed.current}
           isSitting={isSitting}
-          opacity={characterOpacity.current}
+          opacityRef={characterOpacity}
+          arrivalStartTimeRef={arrivalStartTimeRef}
         />
       </group>
     </RigidBody>
