@@ -87,7 +87,15 @@ function Building({ def }: { def: BuildingDef }) {
   );
 }
 
-function StreetLamp({ position, rotationY = 0 }: { position: [number, number, number]; rotationY?: number }) {
+function StreetLamp({
+  position,
+  rotationY = 0,
+  isNight = false,
+}: {
+  position: [number, number, number];
+  rotationY?: number;
+  isNight?: boolean;
+}) {
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
       {/* Pole */}
@@ -107,12 +115,21 @@ function StreetLamp({ position, rotationY = 0 }: { position: [number, number, nu
         <boxGeometry args={[0.5, 0.15, 0.25]} />
         <meshStandardMaterial color="#18181b" />
       </mesh>
-      {/* Glowing bulb */}
+      {/* Glowing bulb (on at night) */}
       <mesh position={[0.8, 5.0, 0]}>
         <boxGeometry args={[0.4, 0.05, 0.2]} />
-        <meshBasicMaterial color="#fef08a" />
+        <meshBasicMaterial color={isNight ? "#fef08a" : "#52525b"} />
       </mesh>
-      <pointLight position={[0.8, 4.8, 0]} color="#fde047" intensity={2.2} distance={14} decay={2} />
+      {isNight && (
+        <pointLight
+          position={[0.8, 4.8, 0]}
+          color="#fde047"
+          intensity={2.2}
+          distance={14}
+          decay={2}
+          castShadow={false}
+        />
+      )}
     </group>
   );
 }
@@ -178,7 +195,13 @@ function BillboardStructure({ isFocused }: { isFocused?: boolean }) {
   );
 }
 
-export default function CityBlock({ isBillboardFocused }: { isBillboardFocused?: boolean }) {
+export default function CityBlock({
+  isBillboardFocused,
+  isNight = false,
+}: {
+  isBillboardFocused?: boolean;
+  isNight?: boolean;
+}) {
   return (
     <group>
       {/* Main Ground Asphalt */}
@@ -234,16 +257,16 @@ export default function CityBlock({ isBillboardFocused }: { isBillboardFocused?:
         <Building key={`building-${idx}`} def={b} />
       ))}
 
-      {/* Street Lamps */}
-      <StreetLamp position={[-7.5, 0.2, -18]} rotationY={Math.PI / 2} />
-      <StreetLamp position={[-7.5, 0.2, -5]} rotationY={Math.PI / 2} />
-      <StreetLamp position={[-7.5, 0.2, 8]} rotationY={Math.PI / 2} />
-      <StreetLamp position={[-7.5, 0.2, 21]} rotationY={Math.PI / 2} />
+      {/* Street Lamps (On at night, zero extra shadow overhead) */}
+      <StreetLamp position={[-7.5, 0.2, -18]} rotationY={Math.PI / 2} isNight={isNight} />
+      <StreetLamp position={[-7.5, 0.2, -5]} rotationY={Math.PI / 2} isNight={isNight} />
+      <StreetLamp position={[-7.5, 0.2, 8]} rotationY={Math.PI / 2} isNight={isNight} />
+      <StreetLamp position={[-7.5, 0.2, 21]} rotationY={Math.PI / 2} isNight={isNight} />
 
-      <StreetLamp position={[7.5, 0.2, -18]} rotationY={-Math.PI / 2} />
-      <StreetLamp position={[7.5, 0.2, -5]} rotationY={-Math.PI / 2} />
-      <StreetLamp position={[7.5, 0.2, 8]} rotationY={-Math.PI / 2} />
-      <StreetLamp position={[7.5, 0.2, 21]} rotationY={-Math.PI / 2} />
+      <StreetLamp position={[7.5, 0.2, -18]} rotationY={-Math.PI / 2} isNight={isNight} />
+      <StreetLamp position={[7.5, 0.2, -5]} rotationY={-Math.PI / 2} isNight={isNight} />
+      <StreetLamp position={[7.5, 0.2, 8]} rotationY={-Math.PI / 2} isNight={isNight} />
+      <StreetLamp position={[7.5, 0.2, 21]} rotationY={-Math.PI / 2} isNight={isNight} />
 
       {/* Interactive Billboard near spawn */}
       <BillboardStructure isFocused={isBillboardFocused} />

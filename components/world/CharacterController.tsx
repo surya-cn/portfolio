@@ -12,12 +12,14 @@ interface CharacterControllerProps {
   isBillboardOpen: boolean;
   onToggleBillboard: (open: boolean) => void;
   onProximityChange: (inRange: boolean) => void;
+  isSitting?: boolean;
 }
 
 export default function CharacterController({
   isBillboardOpen,
   onToggleBillboard,
   onProximityChange,
+  isSitting = false,
 }: CharacterControllerProps) {
   const { camera, gl } = useThree();
   const rigidRef = useRef<RapierRigidBody>(null);
@@ -90,7 +92,7 @@ export default function CharacterController({
           keys.current.right = true;
           break;
         case "KeyE":
-          if (!isBillboardOpen) {
+          if (!isBillboardOpen && !isSitting) {
             // Check distance
             if (rigidRef.current) {
               const trans = rigidRef.current.translation();
@@ -102,7 +104,7 @@ export default function CharacterController({
           }
           break;
         case "Escape":
-          if (isBillboardOpen) {
+          if (isBillboardOpen && !isSitting) {
             onToggleBillboard(false);
           }
           break;
@@ -137,7 +139,7 @@ export default function CharacterController({
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [isBillboardOpen, billboardPos, onToggleBillboard]);
+  }, [isBillboardOpen, billboardPos, onToggleBillboard, isSitting]);
 
   // Mouse orbit dragging listeners
   useEffect(() => {
@@ -207,11 +209,11 @@ export default function CharacterController({
     const distToBillboard = playerPos.distanceTo(billboardPos);
     onProximityChange(distToBillboard < 4.8);
 
-    // 2. Character Movement Handling (disabled when inspecting billboard)
+    // 2. Character Movement Handling (disabled when inspecting billboard or sitting/sleeping)
     let inputZ = 0;
     let inputX = 0;
 
-    if (!isBillboardOpen) {
+    if (!isBillboardOpen && !isSitting) {
       if (keys.current.forward) inputZ -= 1;
       if (keys.current.backward) inputZ += 1;
       if (keys.current.left) inputX -= 1;
@@ -223,7 +225,7 @@ export default function CharacterController({
 
     const currentLinvel = rigidRef.current.linvel();
 
-    if (moving && !isBillboardOpen) {
+    if (moving && !isBillboardOpen && !isSitting) {
       // Movement relative to camera's horizontal yaw
       const camYaw = camState.current.yaw;
       const forward = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
@@ -326,7 +328,11 @@ export default function CharacterController({
     >
       <CapsuleCollider args={[0.55, 0.35]} />
       <group ref={visualMeshRef}>
-        <CharacterModel isMoving={isMoving} speedRatio={currentSpeed.current} />
+        <CharacterModel
+          isMoving={isMoving}
+          speedRatio={currentSpeed.current}
+          isSitting={isSitting}
+        />
       </group>
     </RigidBody>
   );

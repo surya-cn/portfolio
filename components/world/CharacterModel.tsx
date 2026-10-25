@@ -7,9 +7,10 @@ import * as THREE from "three";
 interface CharacterModelProps {
   isMoving: boolean;
   speedRatio?: number; // 0 to 1
+  isSitting?: boolean;
 }
 
-export default function CharacterModel({ isMoving, speedRatio = 1 }: CharacterModelProps) {
+export default function CharacterModel({ isMoving, speedRatio = 1, isSitting = false }: CharacterModelProps) {
   // Rig references
   const hipsRef = useRef<THREE.Group>(null);
   const spineRef = useRef<THREE.Group>(null);
@@ -23,16 +24,21 @@ export default function CharacterModel({ isMoving, speedRatio = 1 }: CharacterMo
 
   // Animation blend state
   const blendRef = useRef(0);
+  const sitBlendRef = useRef(0);
   const strideRef = useRef(0);
 
   useFrame((_, delta) => {
-    // Smoothly blend idle (0) to jog (1)
-    const targetBlend = isMoving ? Math.min(Math.max(speedRatio, 0.2), 1.0) : 0.0;
+    // Smoothly blend sitting state (0 = standing, 1 = sitting)
+    sitBlendRef.current = THREE.MathUtils.lerp(sitBlendRef.current, isSitting ? 1.0 : 0.0, delta * 5);
+    const sitBlend = sitBlendRef.current;
+
+    // Smoothly blend idle (0) to jog (1) - disabled when sitting
+    const targetBlend = isMoving && !isSitting ? Math.min(Math.max(speedRatio, 0.2), 1.0) : 0.0;
     blendRef.current = THREE.MathUtils.lerp(blendRef.current, targetBlend, delta * 12);
     const blend = blendRef.current;
 
-    // Advance stride time (faster when running, slow breathing pace when idle)
-    const strideSpeed = isMoving ? 11 * blend : 2.5;
+    // Advance stride time (faster when running, slow breathing pace when idle/sitting)
+    const strideSpeed = isMoving && !isSitting ? 11 * blend : 2.0;
     strideRef.current += delta * strideSpeed;
     const t = strideRef.current;
 
@@ -41,57 +47,66 @@ export default function CharacterModel({ isMoving, speedRatio = 1 }: CharacterMo
       // Idle breathing bob vs Jog vertical bounce
       const idleHipY = Math.sin(t) * 0.015;
       const jogHipY = Math.abs(Math.sin(t)) * 0.08;
-      hipsRef.current.position.y = THREE.MathUtils.lerp(idleHipY, jogHipY, blend);
+      const activeHipY = THREE.MathUtils.lerp(idleHipY, jogHipY, blend);
+      // When sitting, lower hips down to the ground
+      hipsRef.current.position.y = THREE.MathUtils.lerp(activeHipY, -0.42, sitBlend);
 
       // Hip sway
-      hipsRef.current.rotation.z = Math.sin(t) * 0.05 * blend;
-      hipsRef.current.rotation.y = Math.sin(t) * 0.06 * blend;
+      hipsRef.current.rotation.z = Math.sin(t) * 0.05 * blend * (1 - sitBlend);
+      hipsRef.current.rotation.y = Math.sin(t) * 0.06 * blend * (1 - sitBlend);
     }
 
     // 2. Torso / Spine
     if (spineRef.current) {
-      // Forward lean during jog
-      spineRef.current.rotation.x = THREE.MathUtils.lerp(0.02, 0.18, blend);
+      // Forward lean during jog vs relaxed posture during sitting
+      const standingSpineX = THREE.MathUtils.lerp(0.02, 0.18, blend);
+      spineRef.current.rotation.x = THREE.MathUtils.lerp(standingSpineX, 0.12, sitBlend);
       // Counter-twist to hips
-      spineRef.current.rotation.y = -Math.sin(t) * 0.08 * blend;
+      spineRef.current.rotation.y = -Math.sin(t) * 0.08 * blend * (1 - sitBlend);
     }
 
     // 3. Head
     if (headRef.current) {
-      headRef.current.rotation.x = THREE.MathUtils.lerp(0.0, -0.08, blend);
+      const standingHeadX = THREE.MathUtils.lerp(0.0, -0.08, blend);
+      // Head tilts down peacefully when sleeping/sitting
+      headRef.current.rotation.x = THREE.MathUtils.lerp(standingHeadX, 0.26, sitBlend);
     }
 
-    // 4. Legs (Swing in counter-phase)
+    // 4. Legs (Swing in counter-phase when running, fold forward when sitting)
     const legSwing = Math.sin(t) * 0.65 * blend;
     if (leftLegRef.current) {
-      leftLegRef.current.rotation.x = legSwing;
+      leftLegRef.current.rotation.x = THREE.MathUtils.lerp(legSwing, -1.45, sitBlend);
+      leftLegRef.current.rotation.z = THREE.MathUtils.lerp(0, -0.1, sitBlend);
     }
     if (rightLegRef.current) {
-      rightLegRef.current.rotation.x = -legSwing;
+      rightLegRef.current.rotation.x = THREE.MathUtils.lerp(-legSwing, -1.45, sitBlend);
+      rightLegRef.current.rotation.z = THREE.MathUtils.lerp(0, 0.1, sitBlend);
     }
 
-    // Knees (Flex on back-swing)
+    // Knees (Flex on back-swing when running, bent 90 degrees when sitting)
     if (leftKneeRef.current) {
       const leftFlex = Math.max(0, -Math.sin(t)) * 0.8 * blend;
-      leftKneeRef.current.rotation.x = leftFlex;
+      leftKneeRef.current.rotation.x = THREE.MathUtils.lerp(leftFlex, 1.45, sitBlend);
     }
     if (rightKneeRef.current) {
       const rightFlex = Math.max(0, Math.sin(t)) * 0.8 * blend;
-      rightKneeRef.current.rotation.x = rightFlex;
+      rightKneeRef.current.rotation.x = THREE.MathUtils.lerp(rightFlex, 1.45, sitBlend);
     }
 
-    // 5. Arms (Swing opposite to legs)
+    // 5. Arms (Swing opposite to legs when running, rest comfortably on knees when sitting)
     if (leftArmRef.current) {
       const idleArmX = Math.sin(t) * 0.04;
       const jogArmX = -Math.sin(t) * 0.6 * blend;
-      leftArmRef.current.rotation.x = THREE.MathUtils.lerp(idleArmX, jogArmX, blend);
-      leftArmRef.current.rotation.z = THREE.MathUtils.lerp(0.12, 0.25, blend);
+      const standingArmX = THREE.MathUtils.lerp(idleArmX, jogArmX, blend);
+      leftArmRef.current.rotation.x = THREE.MathUtils.lerp(standingArmX, -0.45, sitBlend);
+      leftArmRef.current.rotation.z = THREE.MathUtils.lerp(0.12, 0.18, sitBlend);
     }
     if (rightArmRef.current) {
       const idleArmX = -Math.sin(t) * 0.04;
       const jogArmX = Math.sin(t) * 0.6 * blend;
-      rightArmRef.current.rotation.x = THREE.MathUtils.lerp(idleArmX, jogArmX, blend);
-      rightArmRef.current.rotation.z = THREE.MathUtils.lerp(-0.12, -0.25, blend);
+      const standingArmX = THREE.MathUtils.lerp(idleArmX, jogArmX, blend);
+      rightArmRef.current.rotation.x = THREE.MathUtils.lerp(standingArmX, -0.45, sitBlend);
+      rightArmRef.current.rotation.z = THREE.MathUtils.lerp(-0.12, -0.18, sitBlend);
     }
   });
 
