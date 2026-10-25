@@ -54,13 +54,21 @@ export default function CharacterController({
     []
   );
 
-  // Building bounding boxes for camera wall collision
+  // Building bounding boxes for camera wall collision (including perimeter walls)
   const buildingBoxes = useMemo(() => {
-    return BUILDINGS.map((b) => {
+    const boxes = BUILDINGS.map((b) => {
       const min = new THREE.Vector3(b.x - b.w / 2, 0, b.z - b.d / 2);
       const max = new THREE.Vector3(b.x + b.w / 2, b.h, b.z + b.d / 2);
       return new THREE.Box3(min, max);
     });
+
+    // Add perimeter wall boxes so camera never clips outside playable block
+    boxes.push(new THREE.Box3(new THREE.Vector3(-16, 0, -23.5), new THREE.Vector3(16, 18, -22.5)));
+    boxes.push(new THREE.Box3(new THREE.Vector3(-16, 0, 22.5), new THREE.Vector3(16, 18, 23.5)));
+    boxes.push(new THREE.Box3(new THREE.Vector3(-14.5, 0, -25), new THREE.Vector3(-13.5, 18, 25)));
+    boxes.push(new THREE.Box3(new THREE.Vector3(13.5, 0, -25), new THREE.Vector3(14.5, 18, 25)));
+
+    return boxes;
   }, []);
 
   // Keyboard listeners
@@ -202,6 +210,32 @@ export default function CharacterController({
     if (!rigidRef.current) return;
 
     const translation = rigidRef.current.translation();
+
+    // Kill plane & out-of-bounds safety respawn
+    const isOutOfBounds =
+      translation.y < -5.0 ||
+      Math.abs(translation.x) > 28 ||
+      Math.abs(translation.z) > 32;
+
+    if (isOutOfBounds) {
+      // Respawn at spawn point and reset camera
+      rigidRef.current.setTranslation({ x: 0, y: 1.2, z: 0 }, true);
+      rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      rigidRef.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
+
+      camState.current.yaw = 0;
+      camState.current.pitch = 0.38;
+      camState.current.distance = 5.5;
+      camState.current.isDragging = false;
+      camera.position.set(0, 3, 5);
+      camera.lookAt(0, 1.4, 0);
+
+      if (visualMeshRef.current) {
+        visualMeshRef.current.rotation.y = 0;
+      }
+      return;
+    }
+
     const playerPos = new THREE.Vector3(translation.x, translation.y, translation.z);
     const playerHeadPos = new THREE.Vector3(translation.x, translation.y + 1.4, translation.z);
 

@@ -2,7 +2,7 @@
 
 import { useState, useRef, Suspense, useEffect, useCallback } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Stars, Sky } from "@react-three/drei";
+import { Stars, Sky, Environment } from "@react-three/drei";
 import type { Sky as SkyImpl } from "three-stdlib";
 import { Physics } from "@react-three/rapier";
 import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
@@ -22,12 +22,15 @@ import { useTheme } from "@/components/layout/ThemeProvider";
 function DayNightLighting({
   timeOfDayRef,
   onDayNightChange,
+  isNight,
 }: {
   timeOfDayRef: React.MutableRefObject<number>;
   onDayNightChange: (isNight: boolean, timeVal: number) => void;
+  isNight: boolean;
 }) {
   const dirLightRef = useRef<THREE.DirectionalLight>(null);
   const ambientLightRef = useRef<THREE.AmbientLight>(null);
+  const hemiLightRef = useRef<THREE.HemisphereLight>(null);
   const skyRef = useRef<SkyImpl>(null);
 
   const prevIsNight = useRef(false);
@@ -38,7 +41,7 @@ function DayNightLighting({
   const nightMoonColor = useRef(new THREE.Color("#93c5fd"));
   const dayAmbientColor = useRef(new THREE.Color("#ffffff"));
   const nightAmbientColor = useRef(new THREE.Color("#1e1b4b"));
-  const dayFogColor = useRef(new THREE.Color("#b0c4de")); // Light sky haze
+  const dayFogColor = useRef(new THREE.Color("#94a3b8")); // Clean sky-grey atmospheric fog
   const nightFogColor = useRef(new THREE.Color("#080812")); // Deep dark cyber night
 
   useFrame((state, delta) => {
@@ -59,19 +62,26 @@ function DayNightLighting({
 
     if (dirLightRef.current) {
       dirLightRef.current.position.set(sunX, Math.max(sunY, 8), sunZ);
-      dirLightRef.current.intensity = THREE.MathUtils.lerp(0.25, 1.45, dayFactor);
+      dirLightRef.current.intensity = THREE.MathUtils.lerp(0.25, 2.6, dayFactor);
       dirLightRef.current.color.lerpColors(nightMoonColor.current, daySunColor.current, dayFactor);
     }
 
-    // 4. Ambient Light
+    // 4. Ambient & Hemisphere Lighting (Provides bright, soft bounce light during daytime)
     if (ambientLightRef.current) {
-      ambientLightRef.current.intensity = THREE.MathUtils.lerp(0.18, 0.55, dayFactor);
+      ambientLightRef.current.intensity = THREE.MathUtils.lerp(0.12, 0.95, dayFactor);
       ambientLightRef.current.color.lerpColors(
         nightAmbientColor.current,
         dayAmbientColor.current,
         dayFactor
       );
     }
+
+    if (hemiLightRef.current) {
+      hemiLightRef.current.intensity = THREE.MathUtils.lerp(0.08, 1.15, dayFactor);
+    }
+
+    // Dynamic camera exposure (Higher in daytime for clear, vibrant street view)
+    state.gl.toneMappingExposure = THREE.MathUtils.lerp(0.85, 1.35, dayFactor);
 
     // 5. Dynamic Fog and Background Color
     const currentFog = new THREE.Color().lerpColors(
@@ -80,8 +90,10 @@ function DayNightLighting({
       dayFactor
     );
     state.scene.background = currentFog;
-    if (state.scene.fog) {
+    if (state.scene.fog instanceof THREE.Fog) {
       state.scene.fog.color = currentFog;
+      state.scene.fog.near = THREE.MathUtils.lerp(22, 34, dayFactor);
+      state.scene.fog.far = THREE.MathUtils.lerp(58, 80, dayFactor);
     }
 
     // 6. Update Sky Uniforms
@@ -103,8 +115,12 @@ function DayNightLighting({
 
   return (
     <>
-      {/* Ambient Light */}
+      {/* Ambient & Hemisphere Lighting */}
       <ambientLight ref={ambientLightRef} intensity={0.5} />
+      <hemisphereLight ref={hemiLightRef} args={["#bae6fd", "#e2e8f0", 1.0]} />
+
+      {/* Image-Based Lighting / HDRI Environment Map */}
+      <Environment preset="city" environmentIntensity={isNight ? 0.05 : 0.85} />
 
       {/* Single Main Directional Light (Sun/Moon) - ONLY light that casts shadows */}
       <directionalLight
@@ -291,14 +307,21 @@ export default function WorldScene() {
         shadows
         camera={{ position: [0, 3, 5], fov: 55 }}
         className="w-full h-full"
-        gl={{ antialias: true, alpha: false, powerPreference: "high-performance" }}
+        gl={{
+          antialias: true,
+          alpha: false,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.25,
+          powerPreference: "high-performance",
+        }}
       >
-        <fog attach="fog" args={["#b0c4de", 25, 62]} />
+        <fog attach="fog" args={["#94a3b8", 25, 70]} />
 
         {/* Dynamic Day/Night Lighting, Sun/Moon, Sky, and Fog */}
         <DayNightLighting
           timeOfDayRef={timeOfDayRef}
           onDayNightChange={handleDayNightChange}
+          isNight={isNight}
         />
 
         {/* Rapier Physics World */}
@@ -320,12 +343,12 @@ export default function WorldScene() {
         {/* Post-Processing Bloom & Vignette */}
         <EffectComposer>
           <Bloom
-            luminanceThreshold={isNight ? 0.45 : 0.65}
-            luminanceSmoothing={0.3}
-            intensity={isNight ? 0.8 : 0.4}
+            luminanceThreshold={isNight ? 0.55 : 1.15}
+            luminanceSmoothing={0.15}
+            intensity={isNight ? 0.65 : 0.12}
             height={300}
           />
-          <Vignette eskil={false} offset={0.12} darkness={isNight ? 0.85 : 0.4} />
+          <Vignette eskil={false} offset={0.12} darkness={isNight ? 0.85 : 0.25} />
         </EffectComposer>
       </Canvas>
     </div>
