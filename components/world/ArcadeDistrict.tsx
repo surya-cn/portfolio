@@ -6,7 +6,17 @@ import { RigidBody, CuboidCollider, CylinderCollider } from "@react-three/rapier
 import * as THREE from "three";
 import { InteractionTarget } from "./CharacterController";
 import PortalGate from "./PortalGate";
-import { SpawnDirectionalSignpost } from "./WorldSignposts";
+import {
+  SpawnDirectionalSignpost,
+  RoadMilestoneMarker,
+  ArcadeGateSign,
+} from "./WorldSignposts";
+import { ARCADE_ROAD_MILESTONES } from "./worldConfig";
+import {
+  getArcadeSignTargets,
+  checkSignProximity,
+  toInteractionTarget,
+} from "./signRegistry";
 
 // Definitions for 3 Arcade Cabinets (Centered in standalone Arcade scene)
 export interface ArcadeCabinetDef {
@@ -507,17 +517,13 @@ export default function ArcadeDistrict({
       }
     }
 
-    // Check fast-travel signpost near arrival point at [4.5, 0.2, 24]
-    const distSign = Math.hypot(pPos.x - 4.5, pPos.z - 24);
-    if (distSign < 3.2) {
-      onInteractionTrigger({
-        id: "fast-travel-directory",
-        name: "Fast Travel Directory",
-        type: "billboard",
-        cameraPos: [4.5, 2.0, 26.5],
-        lookAt: [4.5, 1.8, 24],
-      });
-      return;
+    // Check all sign targets in Arcade District (gate sign, milestones, directional signpost)
+    const signTargets = getArcadeSignTargets(pPos);
+    for (const sign of signTargets) {
+      if (checkSignProximity(pPos, sign, 3.0, 0.15)) {
+        onInteractionTrigger(toInteractionTarget(sign));
+        return;
+      }
     }
 
     // If none nearby, clear interaction prompt
@@ -587,6 +593,14 @@ export default function ArcadeDistrict({
         onPortalEnter={onPortalEnter}
         onPreload={onPreloadDistrict}
       />
+
+      {/* Arcade Entry Gate Sign (Overhead truss & signboards at z = 24) */}
+      <ArcadeGateSign position={[0, 0, 24]} rotationY={0} />
+
+      {/* Roadway Milestones inside Arcade Plaza */}
+      {ARCADE_ROAD_MILESTONES.map((m) => (
+        <RoadMilestoneMarker key={m.id} milestone={m} />
+      ))}
 
       {/* Directional Fast Travel Directory Sign near Arrival Point */}
       <SpawnDirectionalSignpost position={[4.5, 0.2, 24]} />

@@ -14,6 +14,10 @@ export interface InteractionTarget {
   type: "cabinet" | "pod" | "billboard" | "sign";
   cameraPos: [number, number, number];
   lookAt: [number, number, number];
+  destination?: string;
+  distance?: number | string;
+  subtitle?: string;
+  activeDistrictId?: string;
 }
 
 interface CharacterControllerProps {
@@ -24,6 +28,7 @@ interface CharacterControllerProps {
   nearbyInteraction?: InteractionTarget | null;
   onTriggerInteraction?: (target: InteractionTarget) => void;
   onCloseInteraction?: () => void;
+  onFastTravel?: (districtId: string) => void;
   isSitting?: boolean;
   playerPosRef?: React.MutableRefObject<THREE.Vector3>;
   camYawRef?: React.MutableRefObject<number>;
@@ -39,6 +44,7 @@ export default function CharacterController({
   nearbyInteraction,
   onTriggerInteraction,
   onCloseInteraction,
+  onFastTravel,
   isSitting = false,
   playerPosRef,
   camYawRef,
@@ -154,6 +160,10 @@ export default function CharacterController({
   useEffect(() => {
     onTriggerInteractionRef.current = onTriggerInteraction;
   }, [onTriggerInteraction]);
+  const onFastTravelRef = useRef(onFastTravel);
+  useEffect(() => {
+    onFastTravelRef.current = onFastTravel;
+  }, [onFastTravel]);
 
   // Keyboard listeners
   useEffect(() => {
@@ -189,6 +199,13 @@ export default function CharacterController({
               if (pPos.distanceTo(billboardPos) < 5.0) {
                 onToggleBillboard(true);
               }
+            }
+          }
+          break;
+        case "KeyF":
+          if (activeInteractionRef.current?.type === "sign" && activeInteractionRef.current.activeDistrictId) {
+            if (onFastTravelRef.current) {
+              onFastTravelRef.current(activeInteractionRef.current.activeDistrictId);
             }
           }
           break;

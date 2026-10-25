@@ -18,7 +18,7 @@ export default function InteractionOverlay({
   onClose,
   dayFactor,
 }: InteractionOverlayProps) {
-  if (!target) return null;
+  if (!target || target.type === "sign") return null;
 
   const isNight = dayFactor < 0.5;
   const isCabinet = target.type === "cabinet";

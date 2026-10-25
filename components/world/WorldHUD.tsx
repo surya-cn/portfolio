@@ -10,7 +10,10 @@ interface WorldHUDProps {
   isBillboardOpen: boolean;
   onOpenBillboard: () => void;
   nearbyInteraction?: InteractionTarget | null;
+  activeInteraction?: InteractionTarget | null;
   onTriggerInteraction?: (target: InteractionTarget) => void;
+  onCloseInteraction?: () => void;
+  onFastTravel?: (districtId: string) => void;
   isCustomInteractionOpen?: boolean;
   timeOfDay?: number;
   dayFactor?: number;
@@ -21,15 +24,19 @@ export default function WorldHUD({
   isBillboardOpen,
   onOpenBillboard,
   nearbyInteraction,
+  activeInteraction,
   onTriggerInteraction,
+  onCloseInteraction,
+  onFastTravel,
   isCustomInteractionOpen = false,
   dayFactor = 1.0,
 }: WorldHUDProps) {
   const isNight = dayFactor < 0.5;
 
   const showPrompt =
-    (nearbyInteraction && !isCustomInteractionOpen) ||
-    (canInteractBillboard && !isBillboardOpen && !nearbyInteraction);
+    !activeInteraction &&
+    ((nearbyInteraction && !isCustomInteractionOpen) ||
+      (canInteractBillboard && !isBillboardOpen && !nearbyInteraction));
 
   return (
     <div className="absolute inset-0 pointer-events-none z-30 flex flex-col justify-between p-4 sm:p-6 select-none font-mono">
@@ -127,7 +134,7 @@ export default function WorldHUD({
                     ) : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory" ? (
                       <>
                         <Compass className="w-3.5 h-3.5" />
-                        <span>READ {nearbyInteraction.name.toUpperCase()}</span>
+                        <span>READ SIGN</span>
                       </>
                     ) : (
                       <>
@@ -150,7 +157,7 @@ export default function WorldHUD({
                     ? nearbyInteraction.type === "cabinet"
                       ? "Arcade Retro Cabinet // Press E or Click"
                       : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory"
-                      ? "Fast Travel Signpost // Press E or Click to View Destinations"
+                      ? "Roadway Sign // Press E to Inspect"
                       : "Project Showcase Pod // Press E or Click"
                     : "View Surya CN Career & Anti-Cheat Dossier"}
                 </span>
@@ -159,6 +166,61 @@ export default function WorldHUD({
           )}
         </AnimatePresence>
       </div>
+
+      {/* Read-Sign Small Caption HUD */}
+      <AnimatePresence>
+        {activeInteraction && activeInteraction.type === "sign" && (
+          <motion.div
+            initial={{ opacity: 0, y: 15, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 15, scale: 0.95 }}
+            transition={{ duration: 0.2 }}
+            style={{
+              backgroundColor: "var(--world-ui-bg)",
+              borderColor: "var(--world-ui-accent)",
+              color: "var(--world-ui-text)",
+              textShadow: "var(--world-ui-text-shadow)",
+            }}
+            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 pointer-events-auto flex flex-col items-center gap-1.5 px-6 py-3 rounded-2xl border-2 shadow-[0_0_40px_rgba(0,0,0,0.85)] backdrop-blur-md select-none font-mono"
+          >
+            <div className="flex items-center gap-3">
+              <Compass className="w-4 h-4 text-cyan-400" />
+              <span className="font-heading font-black tracking-wider text-base text-white">
+                {activeInteraction.destination || activeInteraction.name}
+              </span>
+              {activeInteraction.distance !== undefined && (
+                <span className="px-2 py-0.5 rounded text-xs font-bold font-mono bg-cyan-950/80 border border-cyan-500/50 text-cyan-300">
+                  {typeof activeInteraction.distance === "number"
+                    ? `${activeInteraction.distance} M`
+                    : activeInteraction.distance}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 text-xs text-[var(--world-ui-muted)] font-medium">
+              {activeInteraction.subtitle && (
+                <span className="tracking-wide text-zinc-300">
+                  {activeInteraction.subtitle}
+                </span>
+              )}
+              {activeInteraction.activeDistrictId && (
+                <button
+                  onClick={() => onFastTravel?.(activeInteraction.activeDistrictId!)}
+                  className="px-2 py-0.5 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500 text-emerald-300 font-bold tracking-wider cursor-pointer transition-colors"
+                >
+                  [F] TRAVEL THERE
+                </button>
+              )}
+              <button
+                onClick={onCloseInteraction}
+                className="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 border border-[var(--world-ui-border)] text-zinc-300 cursor-pointer transition-colors"
+              >
+                [ESC] RETURN
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

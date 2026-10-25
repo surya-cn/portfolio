@@ -5,10 +5,24 @@ import { useFrame } from "@react-three/fiber";
 import { RigidBody, CuboidCollider, CylinderCollider } from "@react-three/rapier";
 import * as THREE from "three";
 
-import { BILLBOARD_POSITION, WORLD_DISTRICTS } from "./worldConfig";
+import {
+  BILLBOARD_POSITION,
+  WORLD_DISTRICTS,
+  CITY_ROAD_MILESTONES,
+  CITY_BLOCKED_ROADS,
+} from "./worldConfig";
 import PortalGate from "./PortalGate";
-import { SpawnDirectionalSignpost } from "./WorldSignposts";
+import {
+  SpawnDirectionalSignpost,
+  RoadMilestoneMarker,
+  BlockedRoadGate,
+} from "./WorldSignposts";
 import { InteractionTarget } from "./CharacterController";
+import {
+  getCitySignTargets,
+  checkSignProximity,
+  toInteractionTarget,
+} from "./signRegistry";
 
 export interface BuildingDef {
   x: number;
@@ -1001,7 +1015,7 @@ export default function CityBlock({
     sidewalkMaterial.color.lerpColors(new THREE.Color("#2d333b"), new THREE.Color("#475569"), dayFactor);
   }, [dayFactor, asphaltMaterial, sidewalkMaterial]);
 
-  // Signpost proximity check in useFrame
+  // Read-Sign proximity check in useFrame (within 3m and roughly in front)
   const lastSignCheck = useRef(0);
   useFrame((state) => {
     if (!onNearbyInteraction || !playerPosRef?.current) return;
@@ -1010,21 +1024,22 @@ export default function CityBlock({
     lastSignCheck.current = now;
 
     const p = playerPosRef.current;
-    const distSpawnSign = Math.hypot(p.x - 4.6, p.z - -1.5);
-    const distPlazaSign = Math.hypot(p.x - 4.5, p.z - -50);
+    const signTargets = getCitySignTargets(p);
 
-    if (distSpawnSign < 3.5 || distPlazaSign < 3.5) {
-      const isPlaza = distPlazaSign < distSpawnSign;
-      onNearbyInteraction({
-        id: "fast-travel-directory",
-        name: "Fast Travel Directory",
-        type: "sign",
-        cameraPos: isPlaza ? [4.5, 2.0, -47.0] : [4.6, 2.0, 1.2],
-        lookAt: isPlaza ? [4.5, 1.8, -50] : [4.6, 1.8, -1.5],
-      });
-    } else {
-      onNearbyInteraction(null);
+    let foundTarget: InteractionTarget | null = null;
+    let closestDist = 999;
+
+    for (const sign of signTargets) {
+      if (checkSignProximity(p, sign, 3.0, 0.15)) {
+        const d = Math.hypot(p.x - sign.plateCenter[0], p.z - sign.plateCenter[2]);
+        if (d < closestDist) {
+          closestDist = d;
+          foundTarget = toInteractionTarget(sign);
+        }
+      }
     }
+
+    onNearbyInteraction(foundTarget);
   });
 
   // Perimeter collision walls around the 13.5m Portal Plaza
@@ -1214,6 +1229,22 @@ export default function CityBlock({
       <SpawnDirectionalSignpost position={[4.6, 0.2, -1.5]} />
       {/* Portal Plaza Directional Directory Sign */}
       <SpawnDirectionalSignpost position={[4.5, 0.2, -50]} />
+
+      {/* Roadway Milestones along North Avenue */}
+      {CITY_ROAD_MILESTONES.map((m) => (
+        <RoadMilestoneMarker key={m.id} milestone={m} />
+      ))}
+
+      {/* Blocked Road Warning Signs & Barriers at Dormant Sectors */}
+      {CITY_BLOCKED_ROADS.map((b) => (
+        <BlockedRoadGate
+          key={b.id}
+          position={b.position}
+          rotationY={b.rotationY}
+          destinationName={b.destinationName}
+          distance={b.distance}
+        />
+      ))}
 
       {/* Buildings using shared muted architectural materials */}
       {BUILDINGS.map((b, idx) => (

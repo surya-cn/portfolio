@@ -154,6 +154,79 @@ export const WORLD_DISTRICTS: Record<string, DistrictConfig> = {
 // Aliases for compatibility
 export const WORLD_ZONES = WORLD_DISTRICTS;
 
+// Roadway Milestones
+export interface RoadMilestoneDef {
+  id: string;
+  position: [number, number, number];
+  rotationY: number;
+  label: string;
+  destinationName: string;
+  targetPos: [number, number, number];
+}
+
+export const CITY_ROAD_MILESTONES: RoadMilestoneDef[] = [
+  {
+    id: "city-milestone-1",
+    position: [-6.8, 0.2, -22],
+    rotationY: -Math.PI / 2, // West sidewalk facing East towards the avenue
+    label: "PORTAL PLAZA // 34 M",
+    destinationName: "PORTAL PLAZA & ARCADE",
+    targetPos: [0, 0, -56],
+  },
+  {
+    id: "city-milestone-2",
+    position: [6.8, 0.2, -42],
+    rotationY: Math.PI / 2, // East sidewalk facing West towards the avenue
+    label: "PORTAL PLAZA GATE // 14 M",
+    destinationName: "PORTAL GATEWAY",
+    targetPos: [0, 0, -56],
+  },
+];
+
+export const ARCADE_ROAD_MILESTONES: RoadMilestoneDef[] = [
+  {
+    id: "arcade-milestone-1",
+    position: [-6.8, 0.2, 16],
+    rotationY: -Math.PI / 2, // West walkway facing East towards Holo-Tower
+    label: "CENTRAL HOLO-TOWER // 16 M",
+    destinationName: "CENTRAL HOLO-TOWER",
+    targetPos: [0, 0, 0],
+  },
+];
+
+// Blocked Destination Road Barriers
+export interface BlockedRoadDef {
+  id: string;
+  position: [number, number, number];
+  rotationY: number;
+  destinationName: string;
+  distance: number;
+}
+
+export const CITY_BLOCKED_ROADS: BlockedRoadDef[] = [
+  {
+    id: "blocked-valley",
+    position: [13.5, 0.2, -56],
+    rotationY: -Math.PI / 2, // East exit facing West towards plaza
+    destinationName: "GREEN VALLEY",
+    distance: 160,
+  },
+  {
+    id: "blocked-skills",
+    position: [-13.5, 0.2, -56],
+    rotationY: Math.PI / 2, // West exit facing East towards plaza
+    destinationName: "TECH FOUNDRY",
+    distance: 150,
+  },
+  {
+    id: "blocked-contact",
+    position: [9.5, 0.2, -65.5],
+    rotationY: -(3 * Math.PI) / 4, // North-East exit facing South-West towards plaza
+    destinationName: "COMMS TOWER",
+    distance: 190,
+  },
+];
+
 // Helper to get district arrival point for kill plane respawn
 export function getDistrictArrivalPoint(districtId: string): [number, number, number] {
   const district = WORLD_DISTRICTS[districtId];

@@ -442,15 +442,10 @@ export default function WorldScene() {
     [isTransitioning]
   );
 
-  // Custom Interaction Trigger (Handles Cabinets, Pods, and Fast Travel Directory Signs)
+  // Custom Interaction Trigger (Handles Signs, Cabinets, and Pods)
   const handleTriggerInteraction = useCallback(
     (target: InteractionTarget) => {
-      if (target.id === "fast-travel-directory" || target.type === "sign") {
-        setIsFastTravelOpen(true);
-        setActiveInteraction(target);
-      } else {
-        setActiveInteraction(target);
-      }
+      setActiveInteraction(target);
     },
     []
   );
@@ -607,8 +602,14 @@ export default function WorldScene() {
         isBillboardOpen={isBillboardOpen}
         onOpenBillboard={() => setIsBillboardOpen(true)}
         nearbyInteraction={nearbyInteraction}
+        activeInteraction={activeInteraction}
         onTriggerInteraction={handleTriggerInteraction}
-        isCustomInteractionOpen={!!activeInteraction || isFastTravelOpen}
+        onCloseInteraction={() => {
+          setActiveInteraction(null);
+          setIsFastTravelOpen(false);
+        }}
+        onFastTravel={handlePortalTransition}
+        isCustomInteractionOpen={!!activeInteraction && activeInteraction.type !== "sign"}
         timeOfDay={timeOfDayState}
         dayFactor={dayFactorState}
       />
@@ -739,6 +740,7 @@ export default function WorldScene() {
                 setActiveInteraction(null);
                 setIsFastTravelOpen(false);
               }}
+              onFastTravel={handlePortalTransition}
               isSitting={isSitting}
               playerPosRef={playerPosRef}
               camYawRef={camYawRef}
