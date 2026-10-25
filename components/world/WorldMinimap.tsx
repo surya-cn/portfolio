@@ -2,18 +2,19 @@
 
 import { useEffect, useState, useRef } from "react";
 import * as THREE from "three";
-import { getArcadeRoadCenterAtZ, WORLD_ZONES } from "./worldConfig";
 
 interface WorldMinimapProps {
   playerPosRef?: React.MutableRefObject<THREE.Vector3>;
   camYawRef?: React.MutableRefObject<number>;
   dayFactor: number;
+  currentDistrict?: string;
 }
 
 export default function WorldMinimap({
   playerPosRef,
   camYawRef,
   dayFactor,
+  currentDistrict = "city",
 }: WorldMinimapProps) {
   // Start open on desktop (>=768px), closed on narrow screens
   const [isOpen, setIsOpen] = useState(true);
@@ -74,54 +75,42 @@ export default function WorldMinimap({
     return () => cancelAnimationFrame(animId);
   }, [playerPosRef, camYawRef]);
 
-  // World Bounds for Map Projection
-  // X: -55 to 25 (span 80m)
-  // Z: -230 to 20 (span 250m)
-  // SVG ViewBox: 0 0 140 220
   const mapWidth = 140;
-  const mapHeight = 220;
-  const padX = 14;
-  const padY = 16;
-  const innerW = mapWidth - padX * 2;
-  const innerH = mapHeight - padY * 2;
+  const mapHeight = 180;
+  const pad = 12;
+  const innerW = mapWidth - pad * 2;
+  const innerH = mapHeight - pad * 2;
 
+  const isArcade = currentDistrict === "arcade";
+
+  // Coordinates projection
+  // City Bounds: X: [-20, 20] (span 40), Z: [-75, 25] (span 100)
+  // Arcade Bounds: X: [-45, 45] (span 90), Z: [-45, 45] (span 90)
   const toMapX = (worldX: number) => {
-    const norm = (worldX - -55) / 80;
-    return padX + norm * innerW;
+    if (isArcade) {
+      const norm = (worldX - -45) / 90;
+      return pad + norm * innerW;
+    } else {
+      const norm = (worldX - -20) / 40;
+      return pad + norm * innerW;
+    }
   };
 
   const toMapY = (worldZ: number) => {
-    // North (negative Z) is TOP (Y = padY)
-    // South (positive Z) is BOTTOM (Y = mapHeight - padY)
-    const norm = (worldZ - -230) / 250;
-    return padY + norm * innerH;
+    if (isArcade) {
+      // North (-Z) at top, South (+Z) at bottom
+      const norm = (worldZ - -45) / 90;
+      return pad + norm * innerH;
+    } else {
+      // City: Z from -75 (North/Plaza) to +25 (South)
+      const norm = (worldZ - -75) / 100;
+      return pad + norm * innerH;
+    }
   };
 
-  // Generate Road Polyline points
-  const roadPoints: string[] = [];
-  for (let z = 20; z >= -155; z -= 5) {
-    let x = 0;
-    if (z < -24) {
-      x = getArcadeRoadCenterAtZ(z);
-    }
-    roadPoints.push(`${toMapX(x).toFixed(1)},${toMapY(z).toFixed(1)}`);
-  }
-  const roadPolyline = roadPoints.join(" ");
-
-  // Arcade Plaza Center
-  const arcadeCenter = WORLD_ZONES.arcade.center;
-  const arcadeMapX = toMapX(arcadeCenter[0]);
-  const arcadeMapY = toMapY(arcadeCenter[2]);
-  const arcadeRadiusPx = (42 / 250) * innerH;
-
-  // City Center
-  const cityCenter = WORLD_ZONES.city.center;
-  const cityMapX = toMapX(cityCenter[0]);
-  const cityMapY = toMapY(cityCenter[2]);
-
-  // Player Map Position
-  const playerMapX = Math.max(padX, Math.min(mapWidth - padX, toMapX(playerCoord.x)));
-  const playerMapY = Math.max(padY, Math.min(mapHeight - padY, toMapY(playerCoord.z)));
+  // Player Map Position clamped to inner bounds
+  const playerMapX = Math.max(pad, Math.min(mapWidth - pad, toMapX(playerCoord.x)));
+  const playerMapY = Math.max(pad, Math.min(mapHeight - pad, toMapY(playerCoord.z)));
 
   return (
     <div className="absolute bottom-4 right-4 z-20 pointer-events-auto select-none font-mono">
@@ -138,8 +127,8 @@ export default function WorldMinimap({
           {/* Header with Title & Close/Toggle */}
           <div className="flex items-center justify-between text-[10px] font-bold tracking-wider mb-1 px-1">
             <span className="flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
-              <span>MINIMAP</span>
+              <span className={`w-1.5 h-1.5 rounded-full ${isArcade ? "bg-fuchsia-400" : "bg-cyan-400"} animate-ping`} />
+              <span>{isArcade ? "ARCADE" : "CITY"} MAP</span>
             </span>
             <button
               onClick={() => setIsOpen(false)}
@@ -151,123 +140,275 @@ export default function WorldMinimap({
           </div>
 
           {/* SVG Radar Map */}
-          <div className={`relative w-full aspect-[140/220] rounded-xl overflow-hidden border ${
-            dayFactor < 0.5 ? "bg-black/60 border-white/10" : "bg-slate-900/40 border-black/10"
-          }`}>
-            <svg
-              viewBox={`0 0 ${mapWidth} ${mapHeight}`}
-              className="w-full h-full"
-            >
-              {/* Subtle Grid Lines */}
-              <line x1={0} y1={cityMapY} x2={mapWidth} y2={cityMapY} stroke="#334155" strokeWidth="0.5" strokeDasharray="2,2" />
-              <line x1={0} y1={arcadeMapY} x2={mapWidth} y2={arcadeMapY} stroke="#334155" strokeWidth="0.5" strokeDasharray="2,2" />
-              <line x1={toMapX(0)} y1={0} x2={toMapX(0)} y2={mapHeight} stroke="#334155" strokeWidth="0.5" strokeDasharray="2,2" />
+          <div
+            className={`relative w-full aspect-[140/180] rounded-xl overflow-hidden border ${
+              dayFactor < 0.5 ? "bg-black/60 border-white/10" : "bg-slate-900/40 border-black/10"
+            }`}
+          >
+            <svg viewBox={`0 0 ${mapWidth} ${mapHeight}`} className="w-full h-full">
+              {isArcade ? (
+                /* ================= ARCADE DISTRICT MAP ================= */
+                <>
+                  {/* Outer Plaza Ring */}
+                  <circle
+                    cx={toMapX(0)}
+                    cy={toMapY(0)}
+                    r={(40 / 90) * innerW}
+                    fill="#090d16"
+                    stroke="#00f0ff"
+                    strokeWidth="1.2"
+                  />
+                  {/* Concentric Decorative Rings */}
+                  <circle
+                    cx={toMapX(0)}
+                    cy={toMapY(0)}
+                    r={(24 / 90) * innerW}
+                    fill="none"
+                    stroke="#f000ff"
+                    strokeWidth="0.8"
+                    strokeDasharray="2,2"
+                  />
+                  <circle
+                    cx={toMapX(0)}
+                    cy={toMapY(0)}
+                    r={(12 / 90) * innerW}
+                    fill="none"
+                    stroke="#00f0ff"
+                    strokeWidth="0.8"
+                  />
 
-              {/* Arcade Plaza Circle */}
-              <circle
-                cx={arcadeMapX}
-                cy={arcadeMapY}
-                r={arcadeRadiusPx}
-                fill="#0f172a"
-                stroke="#00f0ff"
-                strokeWidth="1.2"
-                opacity="0.85"
-              />
-              <circle
-                cx={arcadeMapX}
-                cy={arcadeMapY}
-                r={arcadeRadiusPx * 0.3}
-                fill="none"
-                stroke="#f000ff"
-                strokeWidth="0.8"
-                strokeDasharray="2,2"
-              />
+                  {/* Central Holo-Tower */}
+                  <circle
+                    cx={toMapX(0)}
+                    cy={toMapY(0)}
+                    r={4}
+                    fill="#00f0ff"
+                  />
+                  <text
+                    x={toMapX(0)}
+                    y={toMapY(0) - 7}
+                    fill="#38bdf8"
+                    fontSize="5"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                  >
+                    HOLO-TOWER
+                  </text>
 
-              {/* Curving Road Corridor */}
-              <polyline
-                points={roadPolyline}
-                fill="none"
-                stroke="#1e293b"
-                strokeWidth="9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <polyline
-                points={roadPolyline}
-                fill="none"
-                stroke="#475569"
-                strokeWidth="7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <polyline
-                points={roadPolyline}
-                fill="none"
-                stroke="#f59e0b"
-                strokeWidth="0.8"
-                strokeDasharray="2,2"
-              />
+                  {/* Arcade Cabinets (West) */}
+                  <rect
+                    x={toMapX(-14)}
+                    y={toMapY(-6)}
+                    width={toMapX(-10) - toMapX(-14)}
+                    height={toMapY(6) - toMapY(-6)}
+                    fill="#0284c7"
+                    stroke="#38bdf8"
+                    strokeWidth="0.8"
+                    rx="1"
+                  />
+                  <text
+                    x={toMapX(-12)}
+                    y={toMapY(-8)}
+                    fill="#38bdf8"
+                    fontSize="4.5"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                  >
+                    GAMES
+                  </text>
 
-              {/* City Central Block Footprint */}
-              <rect
-                x={toMapX(-14)}
-                y={toMapY(-24)}
-                width={toMapX(14) - toMapX(-14)}
-                height={toMapY(20) - toMapY(-24)}
-                fill="#1e293b"
-                stroke="#10b981"
-                strokeWidth="1"
-                opacity="0.7"
-                rx="2"
-              />
+                  {/* Project Pods (East) */}
+                  <rect
+                    x={toMapX(10)}
+                    y={toMapY(-6)}
+                    width={toMapX(14) - toMapX(10)}
+                    height={toMapY(6) - toMapY(-6)}
+                    fill="#a21caf"
+                    stroke="#f472b6"
+                    strokeWidth="0.8"
+                    rx="1"
+                  />
+                  <text
+                    x={toMapX(12)}
+                    y={toMapY(-8)}
+                    fill="#f472b6"
+                    fontSize="4.5"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                  >
+                    PODS
+                  </text>
 
-              {/* District Labels */}
-              <text
-                x={cityMapX}
-                y={cityMapY - 4}
-                fill="#34d399"
-                fontSize="6"
-                fontWeight="bold"
-                textAnchor="middle"
-              >
-                CITY
-              </text>
-              <text
-                x={arcadeMapX}
-                y={arcadeMapY - arcadeRadiusPx - 2}
-                fill="#38bdf8"
-                fontSize="6"
-                fontWeight="bold"
-                textAnchor="middle"
-              >
-                ARCADE
-              </text>
+                  {/* Return Portal (South at z = 32) */}
+                  <circle
+                    cx={toMapX(0)}
+                    cy={toMapY(32)}
+                    r={4.5}
+                    fill="#10b981"
+                    stroke="#34d399"
+                    strokeWidth="1"
+                  />
+                  <text
+                    x={toMapX(0)}
+                    y={toMapY(32) + 8}
+                    fill="#34d399"
+                    fontSize="5"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                  >
+                    CITY RETURN
+                  </text>
+                </>
+              ) : (
+                /* ================= CITY DISTRICT MAP ================= */
+                <>
+                  {/* Central Avenue Road */}
+                  <rect
+                    x={toMapX(-7.5)}
+                    y={toMapY(-46)}
+                    width={toMapX(7.5) - toMapX(-7.5)}
+                    height={toMapY(23) - toMapY(-46)}
+                    fill="#1e293b"
+                    stroke="#334155"
+                    strokeWidth="0.8"
+                  />
+                  {/* Avenue Center Line */}
+                  <line
+                    x1={toMapX(0)}
+                    y1={toMapY(-46)}
+                    x2={toMapX(0)}
+                    y2={toMapY(23)}
+                    stroke="#f59e0b"
+                    strokeWidth="0.7"
+                    strokeDasharray="2,2"
+                  />
 
-              {/* Blocked Destinations arrows */}
-              <text x={mapWidth - 10} y={cityMapY + 2} fill="#eab308" fontSize="5" textAnchor="end">VALLEY→</text>
-              <text x={10} y={cityMapY + 2} fill="#c084fc" fontSize="5" textAnchor="start">←SKILLS</text>
+                  {/* West & East Sidewalks & Buildings */}
+                  <rect
+                    x={toMapX(-14)}
+                    y={toMapY(-24)}
+                    width={toMapX(-7.5) - toMapX(-14)}
+                    height={toMapY(20) - toMapY(-24)}
+                    fill="#0f172a"
+                    stroke="#475569"
+                    strokeWidth="0.6"
+                  />
+                  <rect
+                    x={toMapX(7.5)}
+                    y={toMapY(-24)}
+                    width={toMapX(14) - toMapX(7.5)}
+                    height={toMapY(20) - toMapY(-24)}
+                    fill="#0f172a"
+                    stroke="#475569"
+                    strokeWidth="0.6"
+                  />
+
+                  {/* Career Billboard */}
+                  <rect
+                    x={toMapX(-6.5)}
+                    y={toMapY(-9.2)}
+                    width={toMapX(6.5) - toMapX(-6.5)}
+                    height={2.5}
+                    fill="#eab308"
+                  />
+                  <text
+                    x={toMapX(0)}
+                    y={toMapY(-9.2) - 3}
+                    fill="#fbbf24"
+                    fontSize="4.5"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                  >
+                    BILLBOARD
+                  </text>
+
+                  {/* Spawn Point */}
+                  <circle cx={toMapX(0)} cy={toMapY(0)} r={2} fill="#94a3b8" />
+                  <text
+                    x={toMapX(0)}
+                    y={toMapY(0) + 6}
+                    fill="#94a3b8"
+                    fontSize="4"
+                    textAnchor="middle"
+                  >
+                    SPAWN
+                  </text>
+
+                  {/* Portal Plaza Circle at z = -56 */}
+                  <circle
+                    cx={toMapX(0)}
+                    cy={toMapY(-56)}
+                    r={(13.5 / 100) * innerH}
+                    fill="#090d16"
+                    stroke="#00f0ff"
+                    strokeWidth="1"
+                  />
+                  <text
+                    x={toMapX(0)}
+                    y={toMapY(-56) - 1}
+                    fill="#38bdf8"
+                    fontSize="4.5"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                  >
+                    PORTAL PLAZA
+                  </text>
+
+                  {/* Arcade Portal (Active, North at z = -67) */}
+                  <circle
+                    cx={toMapX(0)}
+                    cy={toMapY(-67)}
+                    r={3}
+                    fill="#00f0ff"
+                    stroke="#f000ff"
+                    strokeWidth="0.8"
+                  />
+                  <text
+                    x={toMapX(0)}
+                    y={toMapY(-67) - 4}
+                    fill="#38bdf8"
+                    fontSize="4.5"
+                    fontWeight="bold"
+                    textAnchor="middle"
+                  >
+                    ARCADE ↑
+                  </text>
+                </>
+              )}
 
               {/* Player Marker (dot + directional cone) */}
               <g transform={`translate(${playerMapX}, ${playerMapY})`}>
-                {/* Heading Arrow Cone */}
                 <g transform={`rotate(${headingDeg})`}>
-                  <polygon
-                    points="0,-8 4,2 -4,2"
-                    fill="#38bdf8"
-                    opacity="0.9"
-                  />
+                  <polygon points="0,-7 3.5,2 -3.5,2" fill="#38bdf8" opacity="0.95" />
                 </g>
-                {/* Glowing Player Dot */}
-                <circle cx={0} cy={0} r={3.2} fill="#ffffff" />
-                <circle cx={0} cy={0} r={2} fill="#0284c7" />
+                <circle cx={0} cy={0} r={3} fill="#ffffff" />
+                <circle cx={0} cy={0} r={1.8} fill="#0284c7" />
               </g>
             </svg>
           </div>
 
           {/* Coordinates Footer */}
           <div className="flex items-center justify-between text-[8px] text-muted-foreground mt-1 px-1">
-            <span>X:{Math.round(playerCoord.x)} Z:{Math.round(playerCoord.z)}</span>
-            <span>{headingDeg > 337 || headingDeg < 23 ? "N" : headingDeg < 68 ? "NE" : headingDeg < 113 ? "E" : headingDeg < 158 ? "SE" : headingDeg < 203 ? "S" : headingDeg < 248 ? "SW" : headingDeg < 293 ? "W" : "NW"}</span>
+            <span>
+              X:{Math.round(playerCoord.x)} Z:{Math.round(playerCoord.z)}
+            </span>
+            <span>
+              {headingDeg > 337 || headingDeg < 23
+                ? "N"
+                : headingDeg < 68
+                ? "NE"
+                : headingDeg < 113
+                ? "E"
+                : headingDeg < 158
+                ? "SE"
+                : headingDeg < 203
+                ? "S"
+                : headingDeg < 248
+                ? "SW"
+                : headingDeg < 293
+                ? "W"
+                : "NW"}
+            </span>
           </div>
         </div>
       ) : (
@@ -283,7 +424,7 @@ export default function WorldMinimap({
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs shadow-pixel backdrop-blur-md hover:scale-105 active:scale-95 transition-all"
           title="Open Minimap (M)"
         >
-          <span className="w-2 h-2 rounded-full bg-cyan-400" />
+          <span className={`w-2 h-2 rounded-full ${isArcade ? "bg-fuchsia-400" : "bg-cyan-400"}`} />
           <span className="text-[10px] font-bold">MAP [M]</span>
         </button>
       )}

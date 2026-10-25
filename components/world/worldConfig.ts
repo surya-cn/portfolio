@@ -10,13 +10,17 @@ export interface ZoneMood {
   musicId?: string;
 }
 
-export interface ZoneConfig {
-  id: string;
+export interface DistrictConfig {
+  id: string; // "city" | "arcade" | "valley" | "skills" | "contact"
   name: string;
   subtitle: string;
-  center: [number, number, number];
-  entryRoadDirection: [number, number, number];
-  streamingRadius: number; // in meters
+  description: string;
+  isActive: boolean;
+  arrivalPoint: [number, number, number];
+  arrivalFacing: number; // In radians (0 = North, Math.PI = South)
+  returnPortalPos: [number, number, number]; // Position of return portal inside this district
+  portalPosInCity: [number, number, number]; // Position of this district's portal in City Portal Plaza
+  portalFacingInCity: number; // Facing angle of the portal arch in City
   mood: ZoneMood;
 }
 
@@ -33,32 +37,29 @@ export const REFERENCE_SCALES = {
   lampHeight: 6.0,      // municipal street light fixture
 } as const;
 
-// Safe Respawn Checkpoints for Kill-Plane
-export const SAFE_CHECKPOINTS: [number, number, number][] = [
-  [0, 1.2, 0],         // City Spawn
-  [-15, 1.2, -185],     // Arcade Plaza Centre
-];
+// Portal Plaza Center & Return Arrival in Central Block
+export const CITY_PORTAL_PLAZA_CENTER: [number, number, number] = [0, 0, -56];
+export const CITY_RETURN_ARRIVAL: [number, number, number] = [0, 1.2, -50];
+export const CITY_RETURN_FACING: number = Math.PI; // Facing South towards the avenue
 
-export function getNearestCheckpoint(pos: { x: number; y: number; z: number }): [number, number, number] {
-  const distSpawn = Math.hypot(pos.x - SAFE_CHECKPOINTS[0][0], pos.z - SAFE_CHECKPOINTS[0][2]);
-  const distPlaza = Math.hypot(pos.x - SAFE_CHECKPOINTS[1][0], pos.z - SAFE_CHECKPOINTS[1][2]);
-  return distPlaza < distSpawn ? SAFE_CHECKPOINTS[1] : SAFE_CHECKPOINTS[0];
-}
-
-// Central World Layout Configuration
-export const WORLD_ZONES: Record<string, ZoneConfig> = {
+// Central Districts Configuration
+export const WORLD_DISTRICTS: Record<string, DistrictConfig> = {
   city: {
     id: "city",
     name: "Central Block",
     subtitle: "Career Dossier & Avenue",
-    center: [0, 0, 0],
-    entryRoadDirection: [0, 0, -1],
-    streamingRadius: 70,
+    description: "Main urban boulevard featuring the interactive career dossier billboard, urban architecture, and the northern Portal Gateway Plaza.",
+    isActive: true,
+    arrivalPoint: [0, 1.2, -50], // Portal plaza return arrival
+    arrivalFacing: Math.PI, // Facing South towards the avenue
+    returnPortalPos: [0, 0, -66], // Arcade portal in portal plaza
+    portalPosInCity: [0, 0, 0],
+    portalFacingInCity: 0,
     mood: {
       skyTint: "#f97316",
-      fogColor: "#9fc0d8",
-      fogNear: 90,
-      fogFar: 220,
+      fogColor: "#8cb2ce",
+      fogNear: 55,
+      fogFar: 200,
       ambientColor: "#bae6fd",
       lampColor: "#fef08a",
       musicId: "city_ambient",
@@ -68,14 +69,18 @@ export const WORLD_ZONES: Record<string, ZoneConfig> = {
     id: "arcade",
     name: "Arcade District",
     subtitle: "Cyber Plaza & Retro Games",
-    center: [-15, 0, -185],
-    entryRoadDirection: [0, 0, 1], // Entering from south along the curving road
-    streamingRadius: 85,
+    description: "Futuristic neon plaza equipped with playable retro arcade cabinets, floating project pods, a central hologram tower, and cyber perimeter towers.",
+    isActive: true,
+    arrivalPoint: [0, 1.2, 26], // Spawn near return portal facing North into plaza
+    arrivalFacing: 0, // Facing North towards Holo-Tower
+    returnPortalPos: [0, 0, 32], // South edge return portal
+    portalPosInCity: [0, 0, -67], // North edge of City Portal Plaza
+    portalFacingInCity: Math.PI, // Facing South towards plaza center
     mood: {
       skyTint: "#06b6d4", // Cyber cyan tint
       fogColor: "#0f172a", // Deep slate blue/cyan fog
-      fogNear: 85,
-      fogFar: 210,
+      fogNear: 50,
+      fogFar: 190,
       ambientColor: "#0ea5e9", // Cyan ambient bounce
       lampColor: "#00f0ff", // Electric neon cyan
       musicId: "arcade_synth",
@@ -84,15 +89,19 @@ export const WORLD_ZONES: Record<string, ZoneConfig> = {
   valley: {
     id: "valley",
     name: "Green Valley",
-    subtitle: "Nature & Zen (Coming Soon)",
-    center: [160, 0, 0],
-    entryRoadDirection: [-1, 0, 0],
-    streamingRadius: 65,
+    subtitle: "Nature & Zen Audio Lab",
+    description: "Sprawling natural landscape with procedural foliage, ambient field recordings, and an acoustic zen garden.",
+    isActive: false,
+    arrivalPoint: [0, 1.2, 0],
+    arrivalFacing: 0,
+    returnPortalPos: [0, 0, 20],
+    portalPosInCity: [12, 0, -56], // East edge of City Portal Plaza
+    portalFacingInCity: -Math.PI / 2, // Facing West towards plaza center
     mood: {
       skyTint: "#22c55e",
       fogColor: "#dcfce7",
-      fogNear: 80,
-      fogFar: 200,
+      fogNear: 60,
+      fogFar: 190,
       ambientColor: "#86efac",
       lampColor: "#fef08a",
       musicId: "valley_birds",
@@ -101,15 +110,19 @@ export const WORLD_ZONES: Record<string, ZoneConfig> = {
   skills: {
     id: "skills",
     name: "Tech Foundry",
-    subtitle: "Skills Matrix (Coming Soon)",
-    center: [-150, 0, 0],
-    entryRoadDirection: [1, 0, 0],
-    streamingRadius: 65,
+    subtitle: "Skills Matrix & Shader Forge",
+    description: "Industrial tech laboratory featuring interactive GPU shader demonstrations, live physics sandboxes, and skill matrices.",
+    isActive: false,
+    arrivalPoint: [0, 1.2, 0],
+    arrivalFacing: 0,
+    returnPortalPos: [0, 0, 20],
+    portalPosInCity: [-12, 0, -56], // West edge of City Portal Plaza
+    portalFacingInCity: Math.PI / 2, // Facing East towards plaza center
     mood: {
       skyTint: "#a855f7",
       fogColor: "#3b0764",
-      fogNear: 75,
-      fogFar: 190,
+      fogNear: 55,
+      fogFar: 180,
       ambientColor: "#c084fc",
       lampColor: "#e879f9",
       musicId: "foundry_pulse",
@@ -118,15 +131,19 @@ export const WORLD_ZONES: Record<string, ZoneConfig> = {
   contact: {
     id: "contact",
     name: "Comms Tower",
-    subtitle: "Transmission Hub (Coming Soon)",
-    center: [0, 0, 150],
-    entryRoadDirection: [0, 0, -1],
-    streamingRadius: 65,
+    subtitle: "Transmission Hub & Direct Uplink",
+    description: "High-altitude transmission spire with terminal matrixes, direct messaging relays, and audio spectrograms.",
+    isActive: false,
+    arrivalPoint: [0, 1.2, 0],
+    arrivalFacing: 0,
+    returnPortalPos: [0, 0, 20],
+    portalPosInCity: [8.5, 0, -64.5], // North-East edge of City Portal Plaza
+    portalFacingInCity: -(3 * Math.PI) / 4, // Facing South-West towards plaza center
     mood: {
       skyTint: "#ec4899",
       fogColor: "#1e1b4b",
-      fogNear: 80,
-      fogFar: 200,
+      fogNear: 60,
+      fogFar: 190,
       ambientColor: "#f472b6",
       lampColor: "#fb7185",
       musicId: "comms_transmission",
@@ -134,54 +151,35 @@ export const WORLD_ZONES: Record<string, ZoneConfig> = {
   },
 };
 
-// Road Waypoint Spline function for the curving Arcade Road
-export function getArcadeRoadCenterAtZ(z: number): number {
-  // Road goes from z = -24 (City north end) to z = -155 (Arcade Gate)
-  if (z >= -24) return 0;
-  if (z <= -155) return -15;
+// Aliases for compatibility
+export const WORLD_ZONES = WORLD_DISTRICTS;
 
-  // Normalized progress from 0 (at z = -24) to 1 (at z = -155)
-  const t = (-24 - z) / (-24 - -155);
-  // Smooth cubic S-curve
-  const smoothT = t * t * (3 - 2 * t);
-  return -15 * smoothT;
+// Helper to get district arrival point for kill plane respawn
+export function getDistrictArrivalPoint(districtId: string): [number, number, number] {
+  const district = WORLD_DISTRICTS[districtId];
+  return district ? district.arrivalPoint : WORLD_SPAWN;
 }
 
-// Milestone marker configurations along the Arcade road (every 50m)
-export interface RoadMilestone {
-  position: [number, number, number];
-  rotationY: number;
-  label: string;
-  distanceToArcade: number;
+export function getNearestCheckpoint(
+  pos: { x: number; y: number; z: number },
+  districtId: string = "city"
+): [number, number, number] {
+  if (districtId === "arcade") {
+    return WORLD_DISTRICTS.arcade.arrivalPoint;
+  }
+  // In city: respawn at spawn or portal plaza depending on distance
+  const distSpawn = Math.hypot(pos.x - WORLD_SPAWN[0], pos.z - WORLD_SPAWN[2]);
+  const distPlaza = Math.hypot(pos.x - CITY_RETURN_ARRIVAL[0], pos.z - CITY_RETURN_ARRIVAL[2]);
+  return distPlaza < distSpawn ? CITY_RETURN_ARRIVAL : WORLD_SPAWN;
 }
 
-export const ARCADE_ROAD_MILESTONES: RoadMilestone[] = [
-  {
-    position: [getArcadeRoadCenterAtZ(-50) - 7.2, 0.2, -50],
-    rotationY: Math.PI / 2,
-    label: "ARCADE DISTRICT // 135 M",
-    distanceToArcade: 135,
-  },
-  {
-    position: [getArcadeRoadCenterAtZ(-95) + 7.2, 0.2, -95],
-    rotationY: -Math.PI / 2,
-    label: "ARCADE DISTRICT // 90 M",
-    distanceToArcade: 90,
-  },
-  {
-    position: [getArcadeRoadCenterAtZ(-140) - 7.2, 0.2, -140],
-    rotationY: Math.PI / 2,
-    label: "ARCADE DISTRICT // 45 M",
-    distanceToArcade: 45,
-  },
-];
+// Helper to compute live 2D ground distance between player and a landmark
+export function getDistanceToPoint(playerPos: THREE.Vector3, target: [number, number, number]): number {
+  return Math.hypot(playerPos.x - target[0], playerPos.z - target[2]);
+}
 
-// Arcade Gate Position
-export const ARCADE_GATE_POSITION: [number, number, number] = [-15, 0, -155];
-
-// Helper to compute live 2D ground distance between player and a zone
 export function getDistanceToZone(playerPos: THREE.Vector3, zoneId: string): number {
-  const zone = WORLD_ZONES[zoneId];
-  if (!zone) return 9999;
-  return Math.hypot(playerPos.x - zone.center[0], playerPos.z - zone.center[2]);
+  const district = WORLD_DISTRICTS[zoneId];
+  if (!district) return 9999;
+  return Math.hypot(playerPos.x - district.arrivalPoint[0], playerPos.z - district.arrivalPoint[2]);
 }

@@ -1,10 +1,14 @@
 "use client";
 
-import { useMemo, useEffect } from "react";
+import { useMemo, useEffect, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import { RigidBody, CuboidCollider, CylinderCollider } from "@react-three/rapier";
 import * as THREE from "three";
 
-import { BILLBOARD_POSITION } from "./worldConfig";
+import { BILLBOARD_POSITION, WORLD_DISTRICTS } from "./worldConfig";
+import PortalGate from "./PortalGate";
+import { SpawnDirectionalSignpost } from "./WorldSignposts";
+import { InteractionTarget } from "./CharacterController";
 
 export interface BuildingDef {
   x: number;
@@ -135,9 +139,13 @@ function createMutedWindowTexture(variantSeed: number) {
   return texture;
 }
 
-// Pre-create shared building textures and materials
-function useSharedBuildingAssets(dayFactor: number) {
-  const assets = useMemo(() => {
+let CACHED_BUILDING_ASSETS: {
+  materials: THREE.MeshStandardMaterial[];
+  roofMaterial: THREE.MeshStandardMaterial;
+} | null = null;
+
+function getSharedBuildingAssets() {
+  if (!CACHED_BUILDING_ASSETS) {
     const tex0 = createMutedWindowTexture(101);
     const tex1 = createMutedWindowTexture(202);
     const tex2 = createMutedWindowTexture(303);
@@ -179,8 +187,14 @@ function useSharedBuildingAssets(dayFactor: number) {
       roughness: 0.8,
     });
 
-    return { materials, roofMaterial };
-  }, []);
+    CACHED_BUILDING_ASSETS = { materials, roofMaterial };
+  }
+  return CACHED_BUILDING_ASSETS;
+}
+
+// Pre-create shared building textures and materials
+function useSharedBuildingAssets(dayFactor: number) {
+  const assets = useMemo(() => getSharedBuildingAssets(), []);
 
   useEffect(() => {
     const intensity = (1 - dayFactor) * 0.42;
@@ -401,21 +415,47 @@ function createBillboardTopWashTexture() {
   return texture;
 }
 
-// Interactive Billboard with Unlit Material (Immune to dusk/fog) & 2 Far-End Warm Fixtures
-function BillboardStructure({
-  dayFactor,
-}: {
-  dayFactor: number;
-}) {
-  const isNight = dayFactor < 0.55;
+let CACHED_BILLBOARD_TEXTURE: THREE.Texture | null = null;
+let CACHED_BILLBOARD_WASH_TEX: THREE.Texture | null = null;
+let CACHED_BULB_GLOW_TEX: THREE.Texture | null = null;
+let CACHED_LAMP_GLOW_TEX: THREE.Texture | null = null;
+let CACHED_WARM_POOL_TEX: THREE.Texture | null = null;
 
-  // 2x Resolution Crisp Billboard Texture with Inner Padding, Wrapped Tech Tags, and Keycap
-  const billboardTexture = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 2048;
-    canvas.height = 1024;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return new THREE.Texture();
+function getBillboardWashTexture(): THREE.Texture {
+  if (!CACHED_BILLBOARD_WASH_TEX) {
+    CACHED_BILLBOARD_WASH_TEX = createBillboardTopWashTexture();
+  }
+  return CACHED_BILLBOARD_WASH_TEX;
+}
+
+function getBulbGlowTexture(): THREE.Texture {
+  if (!CACHED_BULB_GLOW_TEX) {
+    CACHED_BULB_GLOW_TEX = createBulbGlowTexture();
+  }
+  return CACHED_BULB_GLOW_TEX;
+}
+
+function getLampGlowTexture(): THREE.Texture {
+  if (!CACHED_LAMP_GLOW_TEX) {
+    CACHED_LAMP_GLOW_TEX = createLampGlowTexture();
+  }
+  return CACHED_LAMP_GLOW_TEX;
+}
+
+function getWarmWhiteGroundPoolTexture(): THREE.Texture {
+  if (!CACHED_WARM_POOL_TEX) {
+    CACHED_WARM_POOL_TEX = createWarmWhiteGroundPoolTexture();
+  }
+  return CACHED_WARM_POOL_TEX;
+}
+
+function generateBillboardTexture(): THREE.Texture {
+  if (typeof document === "undefined") return new THREE.Texture();
+  const canvas = document.createElement("canvas");
+  canvas.width = 2048;
+  canvas.height = 1024;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return new THREE.Texture();
 
     // 1. Deep tech emerald background gradient
     const grad = ctx.createLinearGradient(0, 0, 2048, 1024);
@@ -586,10 +626,26 @@ function BillboardStructure({
     texture.magFilter = THREE.LinearFilter;
     texture.needsUpdate = true;
     return texture;
-  }, []);
+}
 
-  const billboardWashTexture = useMemo(() => createBillboardTopWashTexture(), []);
-  const bulbGlowTexture = useMemo(() => createBulbGlowTexture(), []);
+function getBillboardTexture(): THREE.Texture {
+  if (!CACHED_BILLBOARD_TEXTURE) {
+    CACHED_BILLBOARD_TEXTURE = generateBillboardTexture();
+  }
+  return CACHED_BILLBOARD_TEXTURE;
+}
+
+// Interactive Billboard with Unlit Material (Immune to dusk/fog) & 2 Far-End Warm Fixtures
+function BillboardStructure({
+  dayFactor,
+}: {
+  dayFactor: number;
+}) {
+  const isNight = dayFactor < 0.55;
+
+  const billboardTexture = useMemo(() => getBillboardTexture(), []);
+  const billboardWashTexture = useMemo(() => getBillboardWashTexture(), []);
+  const bulbGlowTexture = useMemo(() => getBulbGlowTexture(), []);
 
   // ONLY 2 fixtures: far left and far right ends of top edge
   const fixtureX = [-3.8, 3.8];
@@ -902,20 +958,28 @@ function DistantTower({ def, dayFactor }: { def: typeof DISTANT_SKYLINE[0]; dayF
 
 export default function CityBlock({
   dayFactor = 1.0,
+  playerPosRef,
+  onPortalEnter,
+  onPreloadDistrict,
+  onNearbyInteraction,
 }: {
   isBillboardFocused?: boolean;
   dayFactor?: number;
   playerPosRef?: React.MutableRefObject<THREE.Vector3>;
+  onPortalEnter?: (districtId: string) => void;
+  onPreloadDistrict?: (districtId: string) => void;
+  onNearbyInteraction?: (target: InteractionTarget | null) => void;
 }) {
+  const rootRef = useRef<THREE.Group>(null);
   const buildingAssets = useSharedBuildingAssets(dayFactor);
 
-  // Shared textures for street lamps
-  const lampGlowTexture = useMemo(() => createLampGlowTexture(), []);
-  const warmWhiteGroundPoolTexture = useMemo(() => createWarmWhiteGroundPoolTexture(), []);
+  // Shared textures for street lamps (Cached singletons to prevent memory leaks)
+  const lampGlowTexture = useMemo(() => getLampGlowTexture(), []);
+  const warmWhiteGroundPoolTexture = useMemo(() => getWarmWhiteGroundPoolTexture(), []);
 
   // Shared road, sidewalk and ground materials
   const groundMaterial = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: "#1e293b", roughness: 0.85, metalness: 0.15 }),
+    () => new THREE.MeshStandardMaterial({ color: "#090d16", roughness: 0.95, metalness: 0.1 }),
     []
   );
   const asphaltMaterial = useMemo(
@@ -937,18 +1001,75 @@ export default function CityBlock({
     sidewalkMaterial.color.lerpColors(new THREE.Color("#2d333b"), new THREE.Color("#475569"), dayFactor);
   }, [dayFactor, asphaltMaterial, sidewalkMaterial]);
 
+  // Signpost proximity check in useFrame
+  const lastSignCheck = useRef(0);
+  useFrame((state) => {
+    if (!onNearbyInteraction || !playerPosRef?.current) return;
+    const now = state.clock.getElapsedTime();
+    if (now - lastSignCheck.current < 0.15) return;
+    lastSignCheck.current = now;
+
+    const p = playerPosRef.current;
+    const distSpawnSign = Math.hypot(p.x - 4.6, p.z - -1.5);
+    const distPlazaSign = Math.hypot(p.x - 4.5, p.z - -50);
+
+    if (distSpawnSign < 3.5 || distPlazaSign < 3.5) {
+      const isPlaza = distPlazaSign < distSpawnSign;
+      onNearbyInteraction({
+        id: "fast-travel-directory",
+        name: "Fast Travel Directory",
+        type: "sign",
+        cameraPos: isPlaza ? [4.5, 2.0, -47.0] : [4.6, 2.0, 1.2],
+        lookAt: isPlaza ? [4.5, 1.8, -50] : [4.6, 1.8, -1.5],
+      });
+    } else {
+      onNearbyInteraction(null);
+    }
+  });
+
+  // Perimeter collision walls around the 13.5m Portal Plaza
+  const plazaPerimeterWalls = useMemo(() => {
+    const walls: { x: number; z: number; angle: number; width: number }[] = [];
+    const count = 18;
+    const radius = 13.8;
+    for (let i = 0; i < count; i++) {
+      const theta = (i / count) * Math.PI * 2;
+      const wx = 0 + Math.cos(theta) * radius;
+      const wz = -56 + Math.sin(theta) * radius;
+
+      // Skip the south entrance where the avenue enters (z >= -48 and |x| <= 7.5)
+      if (wz > -48 && Math.abs(wx) < 7.5) {
+        continue;
+      }
+
+      const segWidth = (2 * Math.PI * radius) / count + 0.6;
+      walls.push({ x: wx, z: wz, angle: theta + Math.PI / 2, width: segWidth });
+    }
+    return walls;
+  }, []);
+
   return (
-    <group>
-      {/* Ground Base Collider */}
+    <group ref={rootRef}>
+      {/* =========================================================================
+          GIANT DARK BASE GROUND PLANE (Extending past fog far, 0 white voids)
+         ========================================================================= */}
+      <mesh position={[0, -0.6, -20]} rotation={[-Math.PI / 2, 0, 0]} material={groundMaterial}>
+        <planeGeometry args={[800, 800]} />
+      </mesh>
+
+      {/* =========================================================================
+          CONTINUOUS WALKABLE COLLIDER SLAB UNDER AVENUE & PORTAL PLAZA
+         ========================================================================= */}
       <RigidBody type="fixed" colliders="cuboid">
-        <mesh position={[0, -0.5, 0]} material={groundMaterial} receiveShadow>
-          <boxGeometry args={[110, 1, 110]} />
+        <mesh position={[0, -0.5, -20]}>
+          <boxGeometry args={[110, 1, 140]} />
+          <meshBasicMaterial visible={false} />
         </mesh>
       </RigidBody>
 
-      {/* Main Avenue Road */}
-      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} material={asphaltMaterial} receiveShadow>
-        <planeGeometry args={[14, 52]} />
+      {/* Main Avenue Road (Z: +23 to -46, length 69m) */}
+      <mesh position={[0, 0.02, -11.5]} rotation={[-Math.PI / 2, 0, 0]} material={asphaltMaterial} receiveShadow>
+        <planeGeometry args={[14, 69]} />
       </mesh>
 
       {/* North Cross-Street Asphalt */}
@@ -961,19 +1082,14 @@ export default function CityBlock({
         <planeGeometry args={[65, 8]} />
       </mesh>
 
-      {/* North End Plaza Pavers */}
-      <mesh position={[0, 0.03, -21.5]} rotation={[-Math.PI / 2, 0, 0]} material={sidewalkMaterial} receiveShadow>
-        <planeGeometry args={[14, 3.5]} />
-      </mesh>
-
       {/* South End Plaza Pavers */}
       <mesh position={[0, 0.03, 21.5]} rotation={[-Math.PI / 2, 0, 0]} material={sidewalkMaterial} receiveShadow>
         <planeGeometry args={[14, 3.5]} />
       </mesh>
 
-      {/* Dashed Yellow Line */}
-      {Array.from({ length: 11 }).map((_, i) => (
-        <mesh key={`yellow-line-${i}`} position={[0, 0.03, -20 + i * 4]} rotation={[-Math.PI / 2, 0, 0]}>
+      {/* Dashed Yellow Line up to Portal Plaza */}
+      {Array.from({ length: 16 }).map((_, i) => (
+        <mesh key={`yellow-line-${i}`} position={[0, 0.03, -42 + i * 4]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[0.25, 2.2]} />
           <meshStandardMaterial color="#d97706" roughness={0.7} emissive="#b45309" emissiveIntensity={0.05 + (1 - dayFactor) * 0.4} />
         </mesh>
@@ -996,17 +1112,108 @@ export default function CityBlock({
         </mesh>
       ))}
 
-      {/* Sidewalks with fixed Rapier cuboid colliders */}
+      {/* Avenue Sidewalks with fixed Rapier cuboid colliders */}
       <RigidBody type="fixed" colliders="cuboid">
-        <mesh position={[-10.5, 0.1, 0]} material={sidewalkMaterial} receiveShadow>
-          <boxGeometry args={[7, 0.2, 50]} />
+        <mesh position={[-10.5, 0.1, -11.5]} material={sidewalkMaterial} receiveShadow>
+          <boxGeometry args={[7, 0.2, 69]} />
         </mesh>
       </RigidBody>
       <RigidBody type="fixed" colliders="cuboid">
-        <mesh position={[10.5, 0.1, 0]} material={sidewalkMaterial} receiveShadow>
-          <boxGeometry args={[7, 0.2, 50]} />
+        <mesh position={[10.5, 0.1, -11.5]} material={sidewalkMaterial} receiveShadow>
+          <boxGeometry args={[7, 0.2, 69]} />
         </mesh>
       </RigidBody>
+
+      {/* =========================================================================
+          PORTAL PLAZA (Circular plaza at Z = -56, radius 13.5m)
+         ========================================================================= */}
+      {/* Circular Paver Floor */}
+      <mesh position={[0, 0.025, -56]} rotation={[-Math.PI / 2, 0, 0]} material={sidewalkMaterial} receiveShadow>
+        <circleGeometry args={[13.5, 48]} />
+      </mesh>
+
+      {/* Glowing Plaza Center Neon Ring */}
+      <mesh position={[0, 0.028, -56]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[4.8, 5.2, 48]} />
+        <meshBasicMaterial color="#00f0ff" toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 0.028, -56]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[8.8, 9.2, 48]} />
+        <meshBasicMaterial color="#f000ff" toneMapped={false} />
+      </mesh>
+
+      {/* Invisible Perimeter Walls around the Portal Plaza */}
+      {plazaPerimeterWalls.map((w, idx) => (
+        <RigidBody key={`plaza-wall-${idx}`} type="fixed" colliders={false} position={[w.x, 2.5, w.z]} rotation={[0, w.angle, 0]}>
+          <CuboidCollider args={[w.width / 2, 3.5, 0.4]} />
+        </RigidBody>
+      ))}
+
+      {/* 4 PORTAL GATES IN PORTAL PLAZA */}
+      {/* 1. Arcade District Portal (Active, North edge facing South) */}
+      <PortalGate
+        position={[0, 0, -67]}
+        rotationY={Math.PI}
+        districtId="arcade"
+        name={WORLD_DISTRICTS.arcade.name}
+        subtitle={WORLD_DISTRICTS.arcade.subtitle}
+        isActive={true}
+        dayFactor={dayFactor}
+        playerPosRef={playerPosRef}
+        onPortalEnter={onPortalEnter}
+        onPreload={onPreloadDistrict}
+      />
+
+      {/* 2. Green Valley Portal (Dormant, East edge facing West) */}
+      <PortalGate
+        position={[12, 0, -56]}
+        rotationY={-Math.PI / 2}
+        districtId="valley"
+        name={WORLD_DISTRICTS.valley.name}
+        subtitle={WORLD_DISTRICTS.valley.subtitle}
+        isActive={false}
+        dayFactor={dayFactor}
+        playerPosRef={playerPosRef}
+        onPortalEnter={onPortalEnter}
+        onPreload={onPreloadDistrict}
+      />
+
+      {/* 3. Tech Foundry Portal (Dormant, West edge facing East) */}
+      <PortalGate
+        position={[-12, 0, -56]}
+        rotationY={Math.PI / 2}
+        districtId="skills"
+        name={WORLD_DISTRICTS.skills.name}
+        subtitle={WORLD_DISTRICTS.skills.subtitle}
+        isActive={false}
+        dayFactor={dayFactor}
+        playerPosRef={playerPosRef}
+        onPortalEnter={onPortalEnter}
+        onPreload={onPreloadDistrict}
+      />
+
+      {/* 4. Comms Tower Portal (Dormant, North-East edge facing South-West) */}
+      <PortalGate
+        position={[8.5, 0, -64.5]}
+        rotationY={-(3 * Math.PI) / 4}
+        districtId="contact"
+        name={WORLD_DISTRICTS.contact.name}
+        subtitle={WORLD_DISTRICTS.contact.subtitle}
+        isActive={false}
+        dayFactor={dayFactor}
+        playerPosRef={playerPosRef}
+        onPortalEnter={onPortalEnter}
+        onPreload={onPreloadDistrict}
+      />
+
+      {/* Portal Plaza Street Lamps */}
+      <StreetLamp position={[-7.5, 0.2, -50]} rotationY={Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
+      <StreetLamp position={[7.5, 0.2, -50]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
+
+      {/* Directional Signposts */}
+      <SpawnDirectionalSignpost position={[4.6, 0.2, -1.5]} />
+      {/* Portal Plaza Directional Directory Sign */}
+      <SpawnDirectionalSignpost position={[4.5, 0.2, -50]} />
 
       {/* Buildings using shared muted architectural materials */}
       {BUILDINGS.map((b, idx) => (
@@ -1018,7 +1225,7 @@ export default function CityBlock({
         <DistantTower key={`skyline-${idx}`} def={d} dayFactor={dayFactor} />
       ))}
 
-      {/* 8 Street Lamps: NO cone meshes, soft billboard glow sprite + soft warm-white circular ground pool */}
+      {/* 8 Avenue Street Lamps */}
       <StreetLamp position={[-7.5, 0.2, -18]} rotationY={Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
       <StreetLamp position={[-7.5, 0.2, -5]} rotationY={Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
       <StreetLamp position={[-7.5, 0.2, 8]} rotationY={Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
@@ -1028,15 +1235,10 @@ export default function CityBlock({
       <StreetLamp position={[7.5, 0.2, 8]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
       <StreetLamp position={[7.5, 0.2, 18]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
 
-
-
       {/* Interactive Billboard Structure (Unlit face, 2 far-end fixtures, short warm beams) */}
       <BillboardStructure dayFactor={dayFactor} />
 
-      {/* =========================================================================
-          SOLID PROPS WITH RAPIER COLLIDERS
-         ========================================================================= */}
-      {/* North End Sidewalk Props (Roadway is open towards Arcade District) */}
+      {/* Solid Props */}
       <UrbanPlanter position={[-5.5, 0, -22.2]} dayFactor={dayFactor} />
       <UrbanPlanter position={[8.2, 0.2, -22.0]} dayFactor={dayFactor} />
       <StreetTree position={[-8.5, 0.2, -20.5]} />
@@ -1066,12 +1268,10 @@ export default function CityBlock({
       <StreetBin position={[-9.2, 0.2, -1.8]} />
       <StreetBin position={[9.2, 0.2, 4.2]} />
 
-      {/* Invisible Perimeter Walls (North roadway is open into Arcade Road!) */}
-      <RigidBody type="fixed" colliders="cuboid" position={[-16, 8, -23]}><mesh><boxGeometry args={[14, 16, 0.6]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>
-      <RigidBody type="fixed" colliders="cuboid" position={[16, 8, -23]}><mesh><boxGeometry args={[14, 16, 0.6]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>
+      {/* Invisible Perimeter Safety Walls */}
+      <RigidBody type="fixed" colliders="cuboid" position={[-14, 8, -12]}><mesh><boxGeometry args={[0.6, 16, 70]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>
+      <RigidBody type="fixed" colliders="cuboid" position={[14, 8, -12]}><mesh><boxGeometry args={[0.6, 16, 70]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>
       <RigidBody type="fixed" colliders="cuboid" position={[0, 8, 23]}><mesh><boxGeometry args={[32, 16, 0.6]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>
-      <RigidBody type="fixed" colliders="cuboid" position={[-14, 8, 0]}><mesh><boxGeometry args={[0.6, 16, 48]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>
-      <RigidBody type="fixed" colliders="cuboid" position={[14, 8, 0]}><mesh><boxGeometry args={[0.6, 16, 48]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>
     </group>
   );
 }

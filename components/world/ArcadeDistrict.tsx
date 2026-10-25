@@ -4,12 +4,11 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RigidBody, CuboidCollider, CylinderCollider } from "@react-three/rapier";
 import * as THREE from "three";
-import { WORLD_ZONES } from "./worldConfig";
 import { InteractionTarget } from "./CharacterController";
+import PortalGate from "./PortalGate";
+import { SpawnDirectionalSignpost } from "./WorldSignposts";
 
-const ARCADE_CENTER = WORLD_ZONES.arcade.center; // [-15, 0, -185]
-
-// Definitions for 3 Arcade Cabinets
+// Definitions for 3 Arcade Cabinets (Centered in standalone Arcade scene)
 export interface ArcadeCabinetDef {
   id: string;
   name: string;
@@ -26,35 +25,35 @@ export const ARCADE_CABINETS: ArcadeCabinetDef[] = [
     id: "mario-run",
     name: "Mario Retro Run",
     subtitle: "Classic 8-Bit Jump & Run Platformer",
-    position: [-22.5, 0, -177.5],
+    position: [-10.5, 0, 7.5],
     rotationY: 0.65,
-    neonColor: "#ef4444", // Red/orange neon
-    cameraPos: [-21.2, 1.8, -175.8],
-    lookAt: [-22.5, 1.6, -177.5],
+    neonColor: "#ef4444",
+    cameraPos: [-9.2, 1.8, 9.2],
+    lookAt: [-10.5, 1.6, 7.5],
   },
   {
     id: "space-invaders",
     name: "Space Invaders DX",
     subtitle: "Arcade Retro Alien Defence",
-    position: [-25.5, 0, -185.0],
+    position: [-13.5, 0, 0.0],
     rotationY: 0.0,
-    neonColor: "#00f0ff", // Electric cyan neon
-    cameraPos: [-23.8, 1.8, -185.0],
-    lookAt: [-25.5, 1.6, -185.0],
+    neonColor: "#00f0ff",
+    cameraPos: [-11.8, 1.8, 0.0],
+    lookAt: [-13.5, 1.6, 0.0],
   },
   {
     id: "tetris-matrix",
     name: "Tetris Matrix",
     subtitle: "Falling Polyominoes Puzzle",
-    position: [-22.5, 0, -192.5],
+    position: [-10.5, 0, -7.5],
     rotationY: -0.65,
-    neonColor: "#f000ff", // Magenta neon
-    cameraPos: [-21.2, 1.8, -194.2],
-    lookAt: [-22.5, 1.6, -192.5],
+    neonColor: "#f000ff",
+    cameraPos: [-9.2, 1.8, -9.2],
+    lookAt: [-10.5, 1.6, -7.5],
   },
 ];
 
-// Definitions for 3 Project Pod Pads
+// Definitions for 3 Project Pod Pads (Centered in standalone Arcade scene)
 export interface ProjectPodDef {
   id: string;
   name: string;
@@ -71,41 +70,40 @@ export const PROJECT_PODS: ProjectPodDef[] = [
     id: "javelin-anticheat",
     name: "Javelin Anti-Cheat Engine",
     subtitle: "Kernel-Level Game Security & Testing at EA",
-    position: [-7.5, 0, -177.5],
+    position: [10.5, 0, 7.5],
     rotationY: -0.65,
-    neonColor: "#10b981", // Emerald neon
-    cameraPos: [-8.8, 1.8, -175.8],
-    lookAt: [-7.5, 1.6, -177.5],
+    neonColor: "#10b981",
+    cameraPos: [9.2, 1.8, 9.2],
+    lookAt: [10.5, 1.6, 7.5],
   },
   {
     id: "playstation-compliance",
     name: "PlayStation Compliance Suite",
     subtitle: "TRC & Console Certification Audits",
-    position: [-4.5, 0, -185.0],
+    position: [13.5, 0, 0.0],
     rotationY: Math.PI,
-    neonColor: "#3b82f6", // PlayStation blue neon
-    cameraPos: [-6.2, 1.8, -185.0],
-    lookAt: [-4.5, 1.6, -185.0],
+    neonColor: "#3b82f6",
+    cameraPos: [11.8, 1.8, 0.0],
+    lookAt: [13.5, 1.6, 0.0],
   },
   {
     id: "adtech-pipeline",
     name: "AdTech Network Validator",
     subtitle: "Telemetry Proxies & Data Privacy Compliance",
-    position: [-7.5, 0, -192.5],
+    position: [10.5, 0, -7.5],
     rotationY: -2.45,
-    neonColor: "#eab308", // Amber gold neon
-    cameraPos: [-8.8, 1.8, -194.2],
-    lookAt: [-7.5, 1.6, -192.5],
+    neonColor: "#eab308",
+    cameraPos: [9.2, 1.8, -9.2],
+    lookAt: [10.5, 1.6, -7.5],
   },
 ];
 
-// 3D Model: Arcade Cabinet
-function ArcadeCabinetMesh({
-  cab,
-}: {
-  cab: ArcadeCabinetDef;
-}) {
-  const marqueeTex = useMemo(() => {
+const CACHED_MARQUEE_TEX = new Map<string, THREE.Texture>();
+const CACHED_SCREEN_TEX = new Map<string, THREE.Texture>();
+
+function getMarqueeTexture(cab: ArcadeCabinetDef): THREE.Texture {
+  if (!CACHED_MARQUEE_TEX.has(cab.id)) {
+    if (typeof document === "undefined") return new THREE.Texture();
     const canvas = document.createElement("canvas");
     canvas.width = 256;
     canvas.height = 80;
@@ -125,10 +123,14 @@ function ArcadeCabinetMesh({
     ctx.textBaseline = "middle";
     ctx.fillText(cab.name.toUpperCase(), 128, 40);
 
-    return new THREE.CanvasTexture(canvas);
-  }, [cab]);
+    CACHED_MARQUEE_TEX.set(cab.id, new THREE.CanvasTexture(canvas));
+  }
+  return CACHED_MARQUEE_TEX.get(cab.id)!;
+}
 
-  const screenTex = useMemo(() => {
+function getScreenTexture(cab: ArcadeCabinetDef): THREE.Texture {
+  if (!CACHED_SCREEN_TEX.has(cab.id)) {
+    if (typeof document === "undefined") return new THREE.Texture();
     const canvas = document.createElement("canvas");
     canvas.width = 256;
     canvas.height = 256;
@@ -142,7 +144,6 @@ function ArcadeCabinetMesh({
     ctx.lineWidth = 6;
     ctx.strokeRect(6, 6, 244, 244);
 
-    // Pixel scanlines
     ctx.fillStyle = "rgba(0, 240, 255, 0.08)";
     for (let y = 0; y < 256; y += 8) {
       ctx.fillRect(0, y, 256, 2);
@@ -161,32 +162,31 @@ function ArcadeCabinetMesh({
     ctx.font = "bold 20px monospace";
     ctx.fillText("TO PLAY GAME", 128, 175);
 
-    return new THREE.CanvasTexture(canvas);
-  }, [cab]);
+    CACHED_SCREEN_TEX.set(cab.id, new THREE.CanvasTexture(canvas));
+  }
+  return CACHED_SCREEN_TEX.get(cab.id)!;
+}
+
+// 3D Model: Arcade Cabinet
+function ArcadeCabinetMesh({ cab }: { cab: ArcadeCabinetDef }) {
+  const marqueeTex = useMemo(() => getMarqueeTexture(cab), [cab]);
+  const screenTex = useMemo(() => getScreenTexture(cab), [cab]);
 
   return (
     <RigidBody type="fixed" colliders={false} position={cab.position} rotation={[0, cab.rotationY, 0]}>
-      {/* Physics Collider */}
       <CuboidCollider args={[0.55, 1.05, 0.55]} position={[0, 1.05, 0]} />
-
-      {/* Main Base Housing */}
       <mesh position={[0, 0.65, 0]} castShadow>
         <boxGeometry args={[0.9, 1.3, 0.85]} />
         <meshStandardMaterial color="#0b0f19" metalness={0.8} roughness={0.3} />
       </mesh>
-
-      {/* Coin Door Detail */}
       <mesh position={[0, 0.45, 0.44]}>
         <planeGeometry args={[0.35, 0.45]} />
         <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.2} />
       </mesh>
-
-      {/* Angled Control Deck */}
       <mesh position={[0, 0.95, 0.38]} rotation={[-0.25, 0, 0]}>
         <boxGeometry args={[0.88, 0.12, 0.4]} />
         <meshStandardMaterial color="#111827" metalness={0.7} roughness={0.3} />
       </mesh>
-      {/* Joystick & Buttons */}
       <mesh position={[-0.2, 1.06, 0.35]}>
         <cylinderGeometry args={[0.015, 0.015, 0.12, 8]} />
         <meshStandardMaterial color="#e2e8f0" metalness={0.9} />
@@ -203,26 +203,18 @@ function ArcadeCabinetMesh({
         <cylinderGeometry args={[0.025, 0.025, 0.03, 8]} />
         <meshStandardMaterial color="#3b82f6" emissive="#3b82f6" emissiveIntensity={1.0} />
       </mesh>
-
-      {/* Angled CRT Screen */}
       <mesh position={[0, 1.38, 0.22]} rotation={[0.25, 0, 0]}>
         <planeGeometry args={[0.72, 0.65]} />
         <meshBasicMaterial map={screenTex} toneMapped={false} fog={false} />
       </mesh>
-
-      {/* Upper Cabinet Hood */}
       <mesh position={[0, 1.82, 0.12]}>
         <boxGeometry args={[0.9, 0.4, 0.95]} />
         <meshStandardMaterial color="#0b0f19" metalness={0.8} roughness={0.3} />
       </mesh>
-
-      {/* Marquee Sign */}
       <mesh position={[0, 1.9, 0.52]} rotation={[-0.15, 0, 0]}>
         <planeGeometry args={[0.82, 0.26]} />
         <meshBasicMaterial map={marqueeTex} toneMapped={false} fog={false} />
       </mesh>
-
-      {/* Neon Edge Strips */}
       <mesh position={[-0.45, 1.2, 0.44]}>
         <planeGeometry args={[0.04, 1.9]} />
         <meshBasicMaterial color={cab.neonColor} toneMapped={false} />
@@ -236,11 +228,7 @@ function ArcadeCabinetMesh({
 }
 
 // 3D Model: Project Pod Pad
-function ProjectPodMesh({
-  pod,
-}: {
-  pod: ProjectPodDef;
-}) {
+function ProjectPodMesh({ pod }: { pod: ProjectPodDef }) {
   const holoMeshRef = useRef<THREE.Mesh>(null);
 
   useFrame((_, delta) => {
@@ -251,121 +239,66 @@ function ProjectPodMesh({
 
   return (
     <group position={pod.position} rotation={[0, pod.rotationY, 0]}>
-      {/* Circular Glowing Floor Pad */}
-      <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1.4, 1.6, 32]} />
-        <meshBasicMaterial color={pod.neonColor} toneMapped={false} />
-      </mesh>
-      <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[1.4, 32]} />
-        <meshStandardMaterial color="#050811" roughness={0.3} metalness={0.7} />
-      </mesh>
-
-      {/* Central Holographic Podium with Rapier Collider */}
       <RigidBody type="fixed" colliders={false}>
-        <CylinderCollider args={[0.55, 0.4]} position={[0, 0.55, 0]} />
-        <mesh position={[0, 0.55, 0]}>
-          <cylinderGeometry args={[0.35, 0.45, 1.1, 16]} />
-          <meshStandardMaterial color="#0f172a" metalness={0.9} roughness={0.2} />
+        <CylinderCollider args={[0.25, 1.6]} position={[0, 0.25, 0]} />
+        <mesh position={[0, 0.25, 0]} receiveShadow>
+          <cylinderGeometry args={[1.6, 1.75, 0.5, 32]} />
+          <meshStandardMaterial color="#0f172a" metalness={0.85} roughness={0.25} />
         </mesh>
-        {/* Neon ring trim */}
-        <mesh position={[0, 1.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.3, 0.38, 24]} />
+        <mesh position={[0, 0.51, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[1.35, 1.48, 32]} />
           <meshBasicMaterial color={pod.neonColor} toneMapped={false} />
         </mesh>
       </RigidBody>
-
-      {/* Floating Holographic Project Emblem (Spins slowly) */}
-      <mesh ref={holoMeshRef} position={[0, 1.6, 0]}>
-        <octahedronGeometry args={[0.32, 0]} />
-        <meshStandardMaterial
-          color={pod.neonColor}
-          emissive={pod.neonColor}
-          emissiveIntensity={1.8}
-          wireframe
-        />
+      <mesh ref={holoMeshRef} position={[0, 1.8, 0]}>
+        <octahedronGeometry args={[0.45, 0]} />
+        <meshStandardMaterial color={pod.neonColor} emissive={pod.neonColor} emissiveIntensity={2.0} wireframe />
       </mesh>
+      <sprite position={[0, 1.8, 0]} scale={[2.4, 2.4, 1]}>
+        <spriteMaterial color={pod.neonColor} transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} />
+      </sprite>
     </group>
   );
 }
 
-// Central Holo-Tower / Holo-Ring
+// Central Holo-Tower
 function CentralHoloTower() {
-  const outerRingRef = useRef<THREE.Group>(null);
-  const innerRingRef = useRef<THREE.Group>(null);
+  const ringsRef = useRef<THREE.Group>(null);
   const coreRef = useRef<THREE.Mesh>(null);
 
   useFrame((_, delta) => {
-    if (outerRingRef.current) outerRingRef.current.rotation.y += delta * 0.4;
-    if (innerRingRef.current) {
-      innerRingRef.current.rotation.y -= delta * 0.6;
-      innerRingRef.current.rotation.z += delta * 0.2;
+    if (ringsRef.current) ringsRef.current.rotation.y += delta * 0.45;
+    if (coreRef.current) {
+      coreRef.current.rotation.x += delta * 0.8;
+      coreRef.current.rotation.y += delta * 0.6;
     }
-    if (coreRef.current) coreRef.current.rotation.y += delta * 0.8;
   });
 
   return (
-    <group position={ARCADE_CENTER}>
-      {/* Tiered Hexagonal Pedestal with Rapier Collider */}
+    <group position={[0, 0, 0]}>
       <RigidBody type="fixed" colliders={false}>
-        <CylinderCollider args={[0.6, 4.2]} position={[0, 0.6, 0]} />
-        <mesh position={[0, 0.3, 0]}>
-          <cylinderGeometry args={[4.4, 4.8, 0.6, 6]} />
-          <meshStandardMaterial color="#0b0f19" roughness={0.4} metalness={0.7} />
-        </mesh>
-        <mesh position={[0, 0.8, 0]}>
-          <cylinderGeometry args={[3.2, 3.6, 0.6, 6]} />
-          <meshStandardMaterial color="#111827" roughness={0.3} metalness={0.8} />
-        </mesh>
-        {/* Core base column */}
-        <mesh position={[0, 3.5, 0]}>
-          <cylinderGeometry args={[0.8, 1.2, 5.0, 12]} />
-          <meshStandardMaterial color="#0f172a" metalness={0.9} roughness={0.2} />
+        <CylinderCollider args={[1.8, 2.2]} position={[0, 1.8, 0]} />
+        <mesh position={[0, 1.8, 0]} receiveShadow>
+          <cylinderGeometry args={[1.8, 2.4, 3.6, 24]} />
+          <meshStandardMaterial color="#0b1220" metalness={0.9} roughness={0.2} />
         </mesh>
       </RigidBody>
-
-      {/* Neon Base Emissive Lines */}
-      <mesh position={[0, 1.12, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[2.8, 3.1, 6]} />
-        <meshBasicMaterial color="#00f0ff" toneMapped={false} />
-      </mesh>
-
-      {/* Floating Outer Holo-Ring */}
-      <group ref={outerRingRef} position={[0, 5.2, 0]}>
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[3.8, 0.08, 12, 48]} />
+      <group ref={ringsRef} position={[0, 4.4, 0]}>
+        <mesh rotation={[Math.PI / 3, 0, 0]}>
+          <torusGeometry args={[2.8, 0.05, 16, 48]} />
           <meshBasicMaterial color="#00f0ff" toneMapped={false} />
         </mesh>
-      </group>
-
-      {/* Floating Inner Holo-Ring (Tilted) */}
-      <group ref={innerRingRef} position={[0, 5.2, 0]} rotation={[0.4, 0, 0.4]}>
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[2.6, 0.07, 12, 36]} />
+        <mesh rotation={[-Math.PI / 3, 0, 0]}>
+          <torusGeometry args={[2.5, 0.04, 16, 48]} />
           <meshBasicMaterial color="#f000ff" toneMapped={false} />
         </mesh>
       </group>
-
-      {/* Pulsing Energy Core */}
       <mesh ref={coreRef} position={[0, 5.2, 0]}>
         <dodecahedronGeometry args={[0.7, 0]} />
-        <meshStandardMaterial
-          color="#38bdf8"
-          emissive="#00f0ff"
-          emissiveIntensity={2.5}
-          wireframe
-        />
+        <meshStandardMaterial color="#38bdf8" emissive="#00f0ff" emissiveIntensity={2.5} wireframe />
       </mesh>
-
-      {/* Soft fake glow sprite around energy core */}
       <sprite position={[0, 5.2, 0]} scale={[4.5, 4.5, 1]}>
-        <spriteMaterial
-          color="#00f0ff"
-          transparent
-          opacity={0.35}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-        />
+        <spriteMaterial color="#00f0ff" transparent opacity={0.35} blending={THREE.AdditiveBlending} depthWrite={false} />
       </sprite>
     </group>
   );
@@ -383,7 +316,6 @@ function createCyberFacadeTexture() {
   ctx.fillStyle = "#090d16";
   ctx.fillRect(0, 0, 128, 256);
 
-  // Subtle sci-fi panel grid
   ctx.strokeStyle = "#1e293b";
   ctx.lineWidth = 1;
   for (let y = 16; y < 256; y += 32) {
@@ -399,7 +331,6 @@ function createCyberFacadeTexture() {
     ctx.stroke();
   }
 
-  // Soft glowing office & terminal window slits
   const colors = ["#00f0ff", "#38bdf8", "#f000ff", "#0ea5e9"];
   for (let y = 20; y < 240; y += 32) {
     for (let x = 20; x < 120; x += 32) {
@@ -419,7 +350,7 @@ function createCyberFacadeTexture() {
   return texture;
 }
 
-// Finished Cyber Perimeter Buildings with Storey Entrance, Window Facade, Roof Trim & Antenna Spire
+// Finished Cyber Perimeter Buildings
 function CyberBuilding({
   position,
   size,
@@ -436,24 +367,19 @@ function CyberBuilding({
   const [w, h, d] = size;
   return (
     <RigidBody type="fixed" colliders="cuboid" position={[position[0], h / 2, position[2]]}>
-      {/* Finished Facade with Sci-Fi Grid Windows */}
       <mesh material={facadeMat} castShadow receiveShadow>
         <boxGeometry args={[w, h, d]} />
       </mesh>
-      {/* Ground Floor Tech Base (Storey height 3.2m) */}
       <mesh position={[0, -h / 2 + 1.6, 0.04]} material={trimMat}>
         <boxGeometry args={[w + 0.1, 3.2, d + 0.1]} />
       </mesh>
-      {/* Roof Parapet Rim */}
       <mesh position={[0, h / 2 + 0.2, 0]} material={trimMat}>
         <boxGeometry args={[w + 0.4, 0.4, d + 0.4]} />
       </mesh>
-      {/* Rooftop Antenna Spire */}
       <mesh position={[0, h / 2 + 1.6, 0]}>
         <cylinderGeometry args={[0.06, 0.15, 2.8, 8]} />
         <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.2} />
       </mesh>
-      {/* Vertical Neon Corner Trims (Inside Arcade District) */}
       <mesh position={[w / 2 + 0.02, 0, 0]}>
         <planeGeometry args={[0.15, h - 4]} />
         <meshBasicMaterial color={neonColor} toneMapped={false} />
@@ -466,76 +392,24 @@ function CyberBuilding({
   );
 }
 
-// Low-Detail Unlit Silhouette Proxy of the Arcade District (Rendered when > 85m away)
-export function ArcadeProxy({ visible = true }: { visible?: boolean }) {
-  if (!visible) return null;
+let CACHED_CYBER_FACADE_TEX: THREE.Texture | null = null;
+let CACHED_CYBER_MATERIALS: {
+  facadeMat: THREE.MeshStandardMaterial;
+  trimMat: THREE.MeshStandardMaterial;
+  groundMat: THREE.MeshStandardMaterial;
+} | null = null;
 
-  return (
-    <group position={[ARCADE_CENTER[0], 0, ARCADE_CENTER[2]]}>
-      {/* Plaza Floor Disc Proxy */}
-      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[41, 24]} />
-        <meshBasicMaterial color="#080c16" />
-      </mesh>
-      <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[23.8, 24.2, 24]} />
-        <meshBasicMaterial color="#00f0ff" />
-      </mesh>
-
-      {/* Holo-Tower Unlit Silhouette */}
-      <mesh position={[0, 1.8, 0]}>
-        <cylinderGeometry args={[1.8, 2.4, 3.6, 12]} />
-        <meshBasicMaterial color="#0b1220" />
-      </mesh>
-      <mesh position={[0, 5.2, 0]}>
-        <dodecahedronGeometry args={[0.7, 0]} />
-        <meshBasicMaterial color="#00f0ff" wireframe />
-      </mesh>
-
-      {/* Cyber Skyline Silhouettes with Emissive Trims */}
-      <mesh position={[-29, 21, -23]}>
-        <boxGeometry args={[20, 42, 20]} />
-        <meshBasicMaterial color="#080e1a" />
-      </mesh>
-      <mesh position={[0, 21, -40]}>
-        <boxGeometry args={[26, 42, 22]} />
-        <meshBasicMaterial color="#050a14" />
-      </mesh>
-      <mesh position={[29, 20, -23]}>
-        <boxGeometry args={[20, 40, 20]} />
-        <meshBasicMaterial color="#080e1a" />
-      </mesh>
-      <mesh position={[39, 18, 3]}>
-        <boxGeometry args={[18, 36, 18]} />
-        <meshBasicMaterial color="#060b16" />
-      </mesh>
-      <mesh position={[-37, 19, 3]}>
-        <boxGeometry args={[18, 38, 18]} />
-        <meshBasicMaterial color="#060b16" />
-      </mesh>
-    </group>
-  );
-}
-
-export default function ArcadeDistrict({
-  playerPosRef,
-  onInteractionTrigger,
-}: {
-  dayFactor?: number;
-  playerPosRef?: React.MutableRefObject<THREE.Vector3>;
-  onInteractionTrigger: (target: InteractionTarget | null) => void;
-}) {
-  const lastCheckTime = useRef(0);
-
-  // Shared finished materials for perimeter buildings
-  const { facadeMat, trimMat } = useMemo(() => {
-    const tex = createCyberFacadeTexture();
+function getCyberMaterials() {
+  if (!CACHED_CYBER_MATERIALS) {
+    if (!CACHED_CYBER_FACADE_TEX) {
+      CACHED_CYBER_FACADE_TEX = createCyberFacadeTexture();
+    }
     const facade = new THREE.MeshStandardMaterial({
       color: "#0f172a",
-      map: tex,
+      map: CACHED_CYBER_FACADE_TEX,
       roughness: 0.5,
       metalness: 0.5,
-      emissiveMap: tex,
+      emissiveMap: CACHED_CYBER_FACADE_TEX,
       emissive: new THREE.Color("#38bdf8"),
       emissiveIntensity: 0.25,
     });
@@ -544,21 +418,47 @@ export default function ArcadeDistrict({
       roughness: 0.7,
       metalness: 0.6,
     });
-    return { facadeMat: facade, trimMat: trim };
-  }, []);
+    const ground = new THREE.MeshStandardMaterial({
+      color: "#050811",
+      roughness: 0.95,
+      metalness: 0.1,
+    });
+    CACHED_CYBER_MATERIALS = { facadeMat: facade, trimMat: trim, groundMat: ground };
+  }
+  return CACHED_CYBER_MATERIALS;
+}
 
-  // Continuous invisible perimeter collision walls around the 80m plaza (skipping south gate at z = -155)
+export default function ArcadeDistrict({
+  dayFactor = 1.0,
+  playerPosRef,
+  onPortalEnter,
+  onPreloadDistrict,
+  onInteractionTrigger,
+}: {
+  dayFactor?: number;
+  playerPosRef?: React.MutableRefObject<THREE.Vector3>;
+  onPortalEnter?: (districtId: string) => void;
+  onPreloadDistrict?: (districtId: string) => void;
+  onInteractionTrigger: (target: InteractionTarget | null) => void;
+}) {
+  const rootRef = useRef<THREE.Group>(null);
+  const lastCheckTime = useRef(0);
+
+  // Shared finished materials for perimeter buildings (Cached singletons to guarantee 0 memory leaks)
+  const { facadeMat, trimMat, groundMat } = useMemo(() => getCyberMaterials(), []);
+
+  // Continuous invisible perimeter collision walls around the 80m plaza
   const perimeterWalls = useMemo(() => {
     const walls: { x: number; z: number; angle: number; width: number }[] = [];
     const count = 24;
     const radius = 41.5;
     for (let i = 0; i < count; i++) {
       const theta = (i / count) * Math.PI * 2;
-      const wx = ARCADE_CENTER[0] + Math.cos(theta) * radius;
-      const wz = ARCADE_CENTER[2] + Math.sin(theta) * radius;
+      const wx = Math.cos(theta) * radius;
+      const wz = Math.sin(theta) * radius;
 
-      // Skip the gate entrance at the south (facing towards the incoming road at z >= -160 and |x - (-15)| <= 10)
-      if (wz > -162 && Math.abs(wx - ARCADE_CENTER[0]) < 10) {
+      // Skip the south entrance portal opening where z >= 30 and |x| <= 4.0
+      if (wz > 30 && Math.abs(wx) < 4.0) {
         continue;
       }
 
@@ -568,7 +468,7 @@ export default function ArcadeDistrict({
     return walls;
   }, []);
 
-  // Proximity check for cabinets and pods (runs in useFrame throttled)
+  // Proximity check for cabinets, pods and signposts in useFrame
   useFrame((state) => {
     const now = state.clock.getElapsedTime();
     if (now - lastCheckTime.current < 0.15) return;
@@ -607,18 +507,38 @@ export default function ArcadeDistrict({
       }
     }
 
+    // Check fast-travel signpost near arrival point at [4.5, 0.2, 24]
+    const distSign = Math.hypot(pPos.x - 4.5, pPos.z - 24);
+    if (distSign < 3.2) {
+      onInteractionTrigger({
+        id: "fast-travel-directory",
+        name: "Fast Travel Directory",
+        type: "billboard",
+        cameraPos: [4.5, 2.0, 26.5],
+        lookAt: [4.5, 1.8, 24],
+      });
+      return;
+    }
+
     // If none nearby, clear interaction prompt
     onInteractionTrigger(null);
   });
 
   return (
-    <group>
+    <group ref={rootRef}>
+      {/* =========================================================================
+          GIANT DARK BASE GROUND PLANE (Extending past fog far, 0 white voids)
+         ========================================================================= */}
+      <mesh position={[0, -0.6, 0]} rotation={[-Math.PI / 2, 0, 0]} material={groundMat}>
+        <planeGeometry args={[800, 800]} />
+      </mesh>
+
       {/* =========================================================================
           80M GLOSSY SCI-FI PLAZA GROUND & CONCENTRIC NEON LANES
          ========================================================================= */}
-      {/* Ground Physics Collider (Width 86m, depth 86m - overlaps road by > 10m) */}
+      {/* Ground Physics Collider */}
       <RigidBody type="fixed" colliders="cuboid">
-        <mesh position={[ARCADE_CENTER[0], -0.5, ARCADE_CENTER[2]]}>
+        <mesh position={[0, -0.5, 0]}>
           <boxGeometry args={[86, 1, 86]} />
           <meshStandardMaterial color="#050811" roughness={0.3} metalness={0.7} />
         </mesh>
@@ -632,27 +552,44 @@ export default function ArcadeDistrict({
       ))}
 
       {/* Glossy Dark Plaza Surface */}
-      <mesh position={[ARCADE_CENTER[0], 0.02, ARCADE_CENTER[2]]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[41, 48]} />
         <meshStandardMaterial color="#0a0f1d" roughness={0.25} metalness={0.65} />
       </mesh>
 
       {/* Concentric Emissive Neon Rings */}
-      <mesh position={[ARCADE_CENTER[0], 0.025, ARCADE_CENTER[2]]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[11.8, 12.2, 48]} />
         <meshBasicMaterial color="#00f0ff" toneMapped={false} />
       </mesh>
-      <mesh position={[ARCADE_CENTER[0], 0.025, ARCADE_CENTER[2]]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[23.8, 24.2, 48]} />
         <meshBasicMaterial color="#f000ff" toneMapped={false} />
       </mesh>
-      <mesh position={[ARCADE_CENTER[0], 0.025, ARCADE_CENTER[2]]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[35.8, 36.2, 48]} />
         <meshBasicMaterial color="#00f0ff" toneMapped={false} />
       </mesh>
 
       {/* Central Holo-Tower */}
       <CentralHoloTower />
+
+      {/* RETURN PORTAL TO CENTRAL BLOCK (South perimeter at Z = 32, facing North into plaza) */}
+      <PortalGate
+        position={[0, 0, 32]}
+        rotationY={Math.PI}
+        districtId="city"
+        name="Central Block"
+        subtitle="Return to City Portal Plaza"
+        isActive={true}
+        dayFactor={dayFactor}
+        playerPosRef={playerPosRef}
+        onPortalEnter={onPortalEnter}
+        onPreload={onPreloadDistrict}
+      />
+
+      {/* Directional Fast Travel Directory Sign near Arrival Point */}
+      <SpawnDirectionalSignpost position={[4.5, 0.2, 24]} />
 
       {/* =========================================================================
           3 ARCADE CABINETS (Solid props with Rapier colliders & interactive previews)
@@ -671,11 +608,11 @@ export default function ArcadeDistrict({
       {/* =========================================================================
           PERIMETER CYBER BUILDINGS (Finished Facades, Max height <= 42m, 0 white voids)
          ========================================================================= */}
-      <CyberBuilding position={[-44, 0, -208]} size={[20, 42, 20]} neonColor="#00f0ff" facadeMat={facadeMat} trimMat={trimMat} />
-      <CyberBuilding position={[-15, 0, -225]} size={[26, 42, 22]} neonColor="#f000ff" facadeMat={facadeMat} trimMat={trimMat} />
-      <CyberBuilding position={[14, 0, -208]} size={[20, 40, 20]} neonColor="#00f0ff" facadeMat={facadeMat} trimMat={trimMat} />
-      <CyberBuilding position={[24, 0, -182]} size={[18, 36, 18]} neonColor="#f000ff" facadeMat={facadeMat} trimMat={trimMat} />
-      <CyberBuilding position={[-52, 0, -182]} size={[18, 38, 18]} neonColor="#00f0ff" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[-29, 0, -23]} size={[20, 42, 20]} neonColor="#00f0ff" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[0, 0, -38]} size={[26, 42, 22]} neonColor="#f000ff" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[29, 0, -23]} size={[20, 40, 20]} neonColor="#00f0ff" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[37, 0, 3]} size={[18, 36, 18]} neonColor="#f000ff" facadeMat={facadeMat} trimMat={trimMat} />
+      <CyberBuilding position={[-37, 0, 3]} size={[18, 38, 18]} neonColor="#00f0ff" facadeMat={facadeMat} trimMat={trimMat} />
     </group>
   );
 }

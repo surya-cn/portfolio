@@ -1,13 +1,8 @@
 "use client";
 
 import { useMemo } from "react";
-import { RigidBody, CylinderCollider, CuboidCollider } from "@react-three/rapier";
+import { RigidBody, CylinderCollider } from "@react-three/rapier";
 import * as THREE from "three";
-import {
-  ARCADE_ROAD_MILESTONES,
-  ARCADE_GATE_POSITION,
-  getDistanceToZone,
-} from "./worldConfig";
 
 // Canvas helper for directional arrow sign plates
 function createSignPlateTexture(
@@ -63,35 +58,49 @@ function createSignPlateTexture(
   return texture;
 }
 
+const SIGN_PLATE_CACHE = new Map<string, THREE.Texture>();
+
+function getSignPlateTexture(
+  title: string,
+  sub: string,
+  accentColor: string,
+  arrowDirection: "up" | "down" | "left" | "right"
+): THREE.Texture {
+  const key = `${title}_${sub}_${accentColor}_${arrowDirection}`;
+  if (!SIGN_PLATE_CACHE.has(key)) {
+    SIGN_PLATE_CACHE.set(key, createSignPlateTexture(title, sub, accentColor, arrowDirection));
+  }
+  return SIGN_PLATE_CACHE.get(key)!;
+}
+
 // Spawn Directional Signpost
 export function SpawnDirectionalSignpost({
-  playerPosRef,
+  position = [4.6, 0.2, -1.5],
+  rotationY = 0,
 }: {
-  playerPosRef?: React.MutableRefObject<THREE.Vector3>;
-}) {
-  const pPos = playerPosRef?.current || new THREE.Vector3(0, 1.2, 0);
-  const distToArcade = Math.round(getDistanceToZone(pPos, "arcade"));
-
-  // Textures for 4 directional plates
+  position?: [number, number, number];
+  rotationY?: number;
+} = {}) {
+  // Textures for 4 directional plates (Cached statically for 0 runtime allocations)
   const arcadePlateTex = useMemo(
-    () => createSignPlateTexture("ARCADE DISTRICT", `↑ ${distToArcade} M // RETRO & PODS`, "#00f0ff", "up"),
-    [distToArcade]
+    () => getSignPlateTexture("ARCADE DISTRICT", "↑ ACTIVE // RETRO & PODS", "#00f0ff", "up"),
+    []
   );
   const cityPlateTex = useMemo(
-    () => createSignPlateTexture("CENTRAL BLOCK", "↓ CAREER DOSSIER // HERE", "#10b981", "down"),
+    () => getSignPlateTexture("CENTRAL BLOCK", "↓ CAREER DOSSIER // HERE", "#10b981", "down"),
     []
   );
   const valleyPlateTex = useMemo(
-    () => createSignPlateTexture("GREEN VALLEY", "→ 160 M [COMING SOON]", "#eab308", "right"),
+    () => getSignPlateTexture("GREEN VALLEY", "→ 160 M [COMING SOON]", "#eab308", "right"),
     []
   );
   const skillsPlateTex = useMemo(
-    () => createSignPlateTexture("TECH FOUNDRY", "← 150 M [COMING SOON]", "#c084fc", "left"),
+    () => getSignPlateTexture("TECH FOUNDRY", "← 150 M [COMING SOON]", "#c084fc", "left"),
     []
   );
 
   return (
-    <group position={[4.6, 0.2, -1.5]}>
+    <group position={position} rotation={[0, rotationY, 0]}>
       {/* Post with Rapier cylinder collider */}
       <RigidBody type="fixed" colliders={false}>
         <CylinderCollider args={[1.9, 0.12]} position={[0, 1.9, 0]} />
@@ -157,198 +166,7 @@ export function SpawnDirectionalSignpost({
   );
 }
 
-// 50m Milestone Marker along Arcade Road
-export function RoadMilestoneMarker({
-  milestone,
-}: {
-  milestone: (typeof ARCADE_ROAD_MILESTONES)[0];
-}) {
-  const plateTex = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 512;
-    canvas.height = 160;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return new THREE.Texture();
 
-    ctx.fillStyle = "#090d16";
-    ctx.fillRect(0, 0, 512, 160);
-
-    ctx.strokeStyle = "#00f0ff";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(6, 6, 500, 148);
-
-    ctx.fillStyle = "#00f0ff";
-    ctx.font = "bold 26px monospace";
-    ctx.fillText("// ROADWAY MILESTONE", 24, 44);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "900 38px monospace";
-    ctx.fillText(milestone.label, 24, 96);
-
-    ctx.fillStyle = "#a5f3fc";
-    ctx.font = "bold 24px monospace";
-    ctx.fillText(`DISTANCE: ${milestone.distanceToArcade} M`, 24, 136);
-
-    const texture = new THREE.CanvasTexture(canvas);
-    return texture;
-  }, [milestone]);
-
-  return (
-    <RigidBody type="fixed" colliders={false} position={milestone.position} rotation={[0, milestone.rotationY, 0]}>
-      <CylinderCollider args={[1.1, 0.12]} position={[0, 1.1, 0]} />
-      {/* Heavy bollard post */}
-      <mesh position={[0, 1.1, 0]}>
-        <cylinderGeometry args={[0.08, 0.1, 2.2, 12]} />
-        <meshStandardMaterial color="#334155" metalness={0.85} roughness={0.3} />
-      </mesh>
-      {/* Milestone plate */}
-      <mesh position={[0, 1.7, 0.02]}>
-        <boxGeometry args={[1.3, 0.44, 0.06]} />
-        <meshStandardMaterial color="#1e293b" metalness={0.8} />
-      </mesh>
-      <mesh position={[0, 1.7, 0.052]}>
-        <planeGeometry args={[1.26, 0.4]} />
-        <meshBasicMaterial map={plateTex} toneMapped={false} fog={false} />
-      </mesh>
-      {/* Glowing beacon cap */}
-      <mesh position={[0, 2.24, 0]}>
-        <sphereGeometry args={[0.05, 12, 12]} />
-        <meshStandardMaterial color="#00f0ff" emissive="#00f0ff" emissiveIntensity={2.0} />
-      </mesh>
-    </RigidBody>
-  );
-}
-
-// Large Arcade District Entry Gate Sign
-export function ArcadeGateSign() {
-  const frontTex = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 256;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return new THREE.Texture();
-
-    // Dark cyber gradient
-    const grad = ctx.createLinearGradient(0, 0, 1024, 0);
-    grad.addColorStop(0, "#030712");
-    grad.addColorStop(0.5, "#0b1329");
-    grad.addColorStop(1, "#030712");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1024, 256);
-
-    // Glowing dual border: cyan & magenta
-    ctx.strokeStyle = "#00f0ff";
-    ctx.lineWidth = 8;
-    ctx.strokeRect(10, 10, 1004, 236);
-
-    ctx.strokeStyle = "#f000ff";
-    ctx.lineWidth = 3;
-    ctx.strokeRect(20, 20, 984, 216);
-
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-
-    // Header tag
-    ctx.fillStyle = "#38bdf8";
-    ctx.font = "bold 28px monospace";
-    ctx.fillText("⚡ DISTRICT SECTOR 02 // ACCESS GRANTED", 512, 54);
-
-    // Main sign title
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "900 68px sans-serif";
-    ctx.fillText("ARCADE DISTRICT", 512, 125);
-
-    // Subtitle
-    ctx.fillStyle = "#f0abfc";
-    ctx.font = "bold 28px monospace";
-    ctx.fillText("RETRO GAMES • PROJECT PODS • CYBER PLAZA", 512, 195);
-
-    const texture = new THREE.CanvasTexture(canvas);
-    return texture;
-  }, []);
-
-  const backTex = useMemo(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 256;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return new THREE.Texture();
-
-    ctx.fillStyle = "#090d16";
-    ctx.fillRect(0, 0, 1024, 256);
-
-    ctx.strokeStyle = "#10b981";
-    ctx.lineWidth = 8;
-    ctx.strokeRect(10, 10, 1004, 236);
-
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-
-    ctx.fillStyle = "#34d399";
-    ctx.font = "bold 28px monospace";
-    ctx.fillText("// RETURNING TO SECTOR 01", 512, 54);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "900 64px sans-serif";
-    ctx.fillText("CENTRAL CITY BLOCK", 512, 125);
-
-    ctx.fillStyle = "#6ee7b7";
-    ctx.font = "bold 28px monospace";
-    ctx.fillText("↑ SURYA CN CAREER DOSSIER • 180 M", 512, 195);
-
-    const texture = new THREE.CanvasTexture(canvas);
-    return texture;
-  }, []);
-
-  return (
-    <group position={ARCADE_GATE_POSITION}>
-      {/* Left and Right Arch Pylons with Rapier colliders (Straddling 19m roadway corridor) */}
-      <RigidBody type="fixed" colliders={false} position={[-10.8, 0, 0]}>
-        <CuboidCollider args={[0.5, 3.8, 0.5]} position={[0, 3.8, 0]} />
-        <mesh position={[0, 3.8, 0]}>
-          <boxGeometry args={[1.0, 7.6, 1.0]} />
-          <meshStandardMaterial color="#0f172a" metalness={0.9} roughness={0.2} />
-        </mesh>
-        {/* Neon vertical edge trim */}
-        <mesh position={[0.51, 3.8, 0]}>
-          <planeGeometry args={[0.08, 7.2]} />
-          <meshBasicMaterial color="#00f0ff" toneMapped={false} />
-        </mesh>
-      </RigidBody>
-
-      <RigidBody type="fixed" colliders={false} position={[10.8, 0, 0]}>
-        <CuboidCollider args={[0.5, 3.8, 0.5]} position={[0, 3.8, 0]} />
-        <mesh position={[0, 3.8, 0]}>
-          <boxGeometry args={[1.0, 7.6, 1.0]} />
-          <meshStandardMaterial color="#0f172a" metalness={0.9} roughness={0.2} />
-        </mesh>
-        {/* Neon vertical edge trim */}
-        <mesh position={[-0.51, 3.8, 0]}>
-          <planeGeometry args={[0.08, 7.2]} />
-          <meshBasicMaterial color="#00f0ff" toneMapped={false} />
-        </mesh>
-      </RigidBody>
-
-      {/* Overhead Truss Bar */}
-      <mesh position={[0, 6.8, 0]}>
-        <boxGeometry args={[22.5, 0.6, 0.8]} />
-        <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.3} />
-      </mesh>
-
-      {/* Main Overhead Gate Signboard (Front: entering Arcade) */}
-      <mesh position={[0, 6.8, 0.42]}>
-        <planeGeometry args={[14, 2.8]} />
-        <meshBasicMaterial map={frontTex} toneMapped={false} fog={false} />
-      </mesh>
-
-      {/* Back Signboard (Exiting Arcade towards City) */}
-      <mesh position={[0, 6.8, -0.42]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[14, 2.8]} />
-        <meshBasicMaterial map={backTex} toneMapped={false} fog={false} />
-      </mesh>
-    </group>
-  );
-}
 
 // Blocked Destination Road Sign & Barrier
 export function BlockedRoadGate({

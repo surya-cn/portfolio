@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Zap, ArrowLeft, Eye, Gamepad2, Layers } from "lucide-react";
+import { Zap, ArrowLeft, Eye, Gamepad2, Layers, Compass } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { InteractionTarget } from "./CharacterController";
 
@@ -82,6 +82,8 @@ export default function WorldHUD({
                 borderColor: nearbyInteraction
                   ? nearbyInteraction.type === "cabinet"
                     ? "#00f0ff"
+                    : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory"
+                    ? "#38bdf8"
                     : "#a855f7"
                   : "var(--world-ui-accent)",
                 color: "var(--world-ui-text)",
@@ -94,6 +96,8 @@ export default function WorldHUD({
                   nearbyInteraction
                     ? nearbyInteraction.type === "cabinet"
                       ? "bg-cyan-400 text-black"
+                      : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory"
+                      ? "bg-sky-400 text-black"
                       : "bg-purple-500 text-white"
                     : isNight
                     ? "bg-emerald-500 text-black"
@@ -108,6 +112,8 @@ export default function WorldHUD({
                     nearbyInteraction
                       ? nearbyInteraction.type === "cabinet"
                         ? "text-cyan-400 group-hover:text-cyan-300"
+                        : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory"
+                        ? "text-sky-400 group-hover:text-sky-300"
                         : "text-purple-400 group-hover:text-purple-300"
                       : "text-emerald-500 group-hover:text-emerald-400"
                   }`}
@@ -117,6 +123,11 @@ export default function WorldHUD({
                       <>
                         <Gamepad2 className="w-3.5 h-3.5" />
                         <span>PLAY {nearbyInteraction.name.toUpperCase()}</span>
+                      </>
+                    ) : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory" ? (
+                      <>
+                        <Compass className="w-3.5 h-3.5" />
+                        <span>READ {nearbyInteraction.name.toUpperCase()}</span>
                       </>
                     ) : (
                       <>
@@ -138,6 +149,8 @@ export default function WorldHUD({
                   {nearbyInteraction
                     ? nearbyInteraction.type === "cabinet"
                       ? "Arcade Retro Cabinet // Press E or Click"
+                      : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory"
+                      ? "Fast Travel Signpost // Press E or Click to View Destinations"
                       : "Project Showcase Pod // Press E or Click"
                     : "View Surya CN Career & Anti-Cheat Dossier"}
                 </span>

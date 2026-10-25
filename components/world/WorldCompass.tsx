@@ -2,13 +2,13 @@
 
 import { useEffect, useState, useRef } from "react";
 import * as THREE from "three";
-import { getDistanceToZone } from "./worldConfig";
 
 interface WorldCompassProps {
   playerPosRef?: React.MutableRefObject<THREE.Vector3>;
   camYawRef?: React.MutableRefObject<number>;
   dayFactor?: number;
   isHidden?: boolean;
+  currentDistrict?: string;
 }
 
 export default function WorldCompass({
@@ -16,12 +16,14 @@ export default function WorldCompass({
   camYawRef,
   dayFactor = 1.0,
   isHidden = false,
+  currentDistrict = "city",
 }: WorldCompassProps) {
   const [yawDeg, setYawDeg] = useState(0);
-  const [distCity, setDistCity] = useState(0);
-  const [distArcade, setDistArcade] = useState(185);
+  const [distPrimary, setDistPrimary] = useState(0);
+  const [distSecondary, setDistSecondary] = useState(0);
 
   const isNight = dayFactor < 0.5;
+  const isArcade = currentDistrict === "arcade";
 
   const lastUpdate = useRef(0);
 
@@ -42,15 +44,24 @@ export default function WorldCompass({
 
         if (playerPosRef?.current) {
           const p = playerPosRef.current;
-          setDistCity(Math.round(getDistanceToZone(p, "city")));
-          setDistArcade(Math.round(getDistanceToZone(p, "arcade")));
+          if (isArcade) {
+            // Distance to Holo-Tower at (0, 0)
+            setDistPrimary(Math.round(Math.hypot(p.x, p.z)));
+            // Distance to Return Portal at (0, 32)
+            setDistSecondary(Math.round(Math.hypot(p.x, p.z - 32)));
+          } else {
+            // Distance to Spawn at (0, 0)
+            setDistPrimary(Math.round(Math.hypot(p.x, p.z)));
+            // Distance to Arcade Portal at (0, -67)
+            setDistSecondary(Math.round(Math.hypot(p.x, p.z - -67)));
+          }
         }
       }
       animId = requestAnimationFrame(update);
     };
     animId = requestAnimationFrame(update);
     return () => cancelAnimationFrame(animId);
-  }, [camYawRef, playerPosRef]);
+  }, [camYawRef, playerPosRef, isArcade]);
 
   if (isHidden) return null;
 
@@ -66,9 +77,6 @@ export default function WorldCompass({
     { label: "NW", deg: 315 },
   ];
 
-  // Which zone is closer / active
-  const isArcadeCloser = distArcade < distCity;
-
   return (
     <div
       style={{
@@ -83,13 +91,13 @@ export default function WorldCompass({
       <div className="w-full flex items-center justify-between text-[11px] font-bold tracking-wider mb-1">
         <span className="flex items-center gap-1.5 text-emerald-400">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span>{isArcadeCloser ? "ARCADE" : "CITY"}</span>
+          <span>{isArcade ? "ARCADE DISTRICT" : "CENTRAL BLOCK"}</span>
         </span>
         <span className="text-[10px] text-muted-foreground opacity-80">
-          {isArcadeCloser ? `${distArcade}m to Plaza` : `${distCity}m to Spawn`}
+          {isArcade ? `${distPrimary}m to Tower` : `${distPrimary}m to Spawn`}
         </span>
         <span className="text-[11px] text-cyan-400">
-          {isArcadeCloser ? `CITY ${distCity}m` : `ARCADE ${distArcade}m`}
+          {isArcade ? `RETURN ${distSecondary}m` : `PORTAL ${distSecondary}m`}
         </span>
       </div>
 

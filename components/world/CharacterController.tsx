@@ -6,12 +6,12 @@ import { RigidBody, CapsuleCollider, RapierRigidBody } from "@react-three/rapier
 import * as THREE from "three";
 
 import CharacterModel from "./CharacterModel";
-import { BILLBOARD_POSITION, WORLD_SPAWN, getNearestCheckpoint } from "./worldConfig";
+import { BILLBOARD_POSITION, getDistrictArrivalPoint } from "./worldConfig";
 
 export interface InteractionTarget {
   id: string;
   name: string;
-  type: "cabinet" | "pod" | "billboard";
+  type: "cabinet" | "pod" | "billboard" | "sign";
   cameraPos: [number, number, number];
   lookAt: [number, number, number];
 }
@@ -28,6 +28,7 @@ interface CharacterControllerProps {
   playerPosRef?: React.MutableRefObject<THREE.Vector3>;
   camYawRef?: React.MutableRefObject<number>;
   viewDist?: number;
+  currentDistrict?: string;
 }
 
 export default function CharacterController({
@@ -42,6 +43,7 @@ export default function CharacterController({
   playerPosRef,
   camYawRef,
   viewDist,
+  currentDistrict = "city",
 }: CharacterControllerProps) {
   const { camera, gl } = useThree();
   const rigidRef = useRef<RapierRigidBody>(null);
@@ -69,9 +71,12 @@ export default function CharacterController({
           return parts as [number, number, number];
         }
       }
+      if (params.get("zone") !== "arcade" && currentDistrict === "city") {
+        return [0, 1.2, 0] as [number, number, number];
+      }
     }
-    return (WORLD_SPAWN || [0, 1.2, 0]) as [number, number, number];
-  }, []);
+    return getDistrictArrivalPoint(currentDistrict);
+  }, [currentDistrict]);
 
   const interpolatedPos = useRef(new THREE.Vector3(...initialPos));
   const cameraLookAt = useRef(new THREE.Vector3(initialPos[0], initialPos[1] + 1.25, initialPos[2]));
@@ -99,34 +104,38 @@ export default function CharacterController({
   const buildingBoxes = useMemo(() => {
     const boxes: THREE.Box3[] = [];
 
-    // Continuous West and East Avenue building blocks (spanning the entire avenue without internal seams)
-    boxes.push(new THREE.Box3(new THREE.Vector3(-24, 0, -26), new THREE.Vector3(-11, 32, 26)));
-    boxes.push(new THREE.Box3(new THREE.Vector3(11, 0, -26), new THREE.Vector3(24, 32, 26)));
+    if (currentDistrict === "arcade") {
+      // Arcade Plaza Perimeter (Plaza center at [0, 0, 0], radius ~41m)
+      boxes.push(new THREE.Box3(new THREE.Vector3(-45, 0, -45), new THREE.Vector3(45, 30, -41)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(-45, 0, 41), new THREE.Vector3(45, 30, 45)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(-45, 0, -45), new THREE.Vector3(-41, 30, 45)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(41, 0, -45), new THREE.Vector3(45, 30, 45)));
+    } else {
+      // Continuous West and East Avenue building blocks (spanning the entire avenue without internal seams)
+      boxes.push(new THREE.Box3(new THREE.Vector3(-24, 0, -26), new THREE.Vector3(-11, 32, 26)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(11, 0, -26), new THREE.Vector3(24, 32, 26)));
 
-    // Cross-street backdrop buildings
-    boxes.push(new THREE.Box3(new THREE.Vector3(-35, 0, -50), new THREE.Vector3(-12, 35, -24)));
-    boxes.push(new THREE.Box3(new THREE.Vector3(12, 0, -50), new THREE.Vector3(35, 35, -24)));
+      // Cross-street backdrop buildings
+      boxes.push(new THREE.Box3(new THREE.Vector3(-35, 0, -50), new THREE.Vector3(-12, 35, -24)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(12, 0, -50), new THREE.Vector3(35, 35, -24)));
 
-    boxes.push(new THREE.Box3(new THREE.Vector3(-30, 0, 26), new THREE.Vector3(-14, 35, 46)));
-    boxes.push(new THREE.Box3(new THREE.Vector3(-11, 0, 34), new THREE.Vector3(11, 45, 46)));
-    boxes.push(new THREE.Box3(new THREE.Vector3(14, 0, 26), new THREE.Vector3(30, 35, 46)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(-30, 0, 26), new THREE.Vector3(-14, 35, 46)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(-11, 0, 34), new THREE.Vector3(11, 45, 46)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(14, 0, 26), new THREE.Vector3(30, 35, 46)));
 
-    // Perimeter boundary walls for City Block (North is open!)
-    boxes.push(new THREE.Box3(new THREE.Vector3(-16, 0, 22.5), new THREE.Vector3(16, 18, 23.5)));
-    boxes.push(new THREE.Box3(new THREE.Vector3(-14.5, 0, -25), new THREE.Vector3(-13.5, 18, 25)));
-    boxes.push(new THREE.Box3(new THREE.Vector3(13.5, 0, -25), new THREE.Vector3(14.5, 18, 25)));
+      // Perimeter boundary walls for City Block
+      boxes.push(new THREE.Box3(new THREE.Vector3(-16, 0, 22.5), new THREE.Vector3(16, 18, 23.5)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(-14.5, 0, -50), new THREE.Vector3(-13.5, 18, 25)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(13.5, 0, -50), new THREE.Vector3(14.5, 18, 25)));
 
-    // Arcade Road Boundary Colliders (Camera collision along curving road)
-    boxes.push(new THREE.Box3(new THREE.Vector3(-45, 0, -155), new THREE.Vector3(-25, 24, -24)));
-    boxes.push(new THREE.Box3(new THREE.Vector3(10, 0, -155), new THREE.Vector3(45, 24, -24)));
-
-    // Arcade Plaza Perimeter (Plaza center at x = -15, z = -185, radius ~42m)
-    boxes.push(new THREE.Box3(new THREE.Vector3(-65, 0, -232), new THREE.Vector3(-55, 32, -145)));
-    boxes.push(new THREE.Box3(new THREE.Vector3(25, 0, -232), new THREE.Vector3(35, 32, -145)));
-    boxes.push(new THREE.Box3(new THREE.Vector3(-65, 0, -235), new THREE.Vector3(35, 32, -225)));
+      // Portal Plaza Perimeter (North end around z = -56, radius 14m)
+      boxes.push(new THREE.Box3(new THREE.Vector3(-20, 0, -75), new THREE.Vector3(20, 18, -69)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(-18, 0, -75), new THREE.Vector3(-13, 18, -45)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(13, 0, -75), new THREE.Vector3(18, 18, -45)));
+    }
 
     return boxes;
-  }, []);
+  }, [currentDistrict]);
 
   // Interaction references for keyboard handlers without re-binding
   const activeInteractionRef = useRef(activeInteraction);
@@ -285,19 +294,51 @@ export default function CharacterController({
       (window as unknown as { __setCamYaw?: (y: number) => void }).__setCamYaw = (y: number) => {
         camState.current.yaw = y;
       };
+      (window as unknown as { __teleportPlayer?: (pos: [number, number, number], facing: number) => void }).__teleportPlayer = (
+        pos: [number, number, number],
+        facing: number
+      ) => {
+        if (!rigidRef.current) return;
+        rigidRef.current.setTranslation({ x: pos[0], y: pos[1], z: pos[2] }, true);
+        rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+        rigidRef.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
+
+        interpolatedPos.current.set(pos[0], pos[1], pos[2]);
+        cameraLookAt.current.set(pos[0], pos[1] + 1.25, pos[2]);
+
+        camState.current.yaw = facing + Math.PI;
+        camState.current.pitch = 0.32;
+        camState.current.distance = 5.6;
+        camState.current.isDragging = false;
+        smoothedCamDist.current = 5.6;
+
+        camera.position.set(
+          pos[0] - Math.sin(facing) * 5.6,
+          pos[1] + 2.0,
+          pos[2] - Math.cos(facing) * 5.6
+        );
+        camera.lookAt(cameraLookAt.current);
+
+        if (visualMeshRef.current) {
+          visualMeshRef.current.rotation.y = facing;
+        }
+      };
     }
 
-    // Kill plane & out-of-bounds safety respawn (supporting entire world bounds)
-    const isOutOfBounds =
-      translation.y < -5.0 ||
-      translation.x < -68 ||
-      translation.x > 50 ||
-      translation.z > 35 ||
-      translation.z < -245;
+    // Kill plane & out-of-bounds safety respawn (supporting district bounds)
+    const isArcade = currentDistrict === "arcade";
+    const isOutOfBounds = isArcade
+      ? translation.y < -5.0 || Math.hypot(translation.x, translation.z) > 55
+      : translation.y < -5.0 ||
+        translation.x < -22 ||
+        translation.x > 22 ||
+        translation.z < -82 ||
+        translation.z > 32;
 
     if (isOutOfBounds) {
-      // Respawn at nearest safe checkpoint (spawn or plaza centre)
-      const respawnTarget = getNearestCheckpoint(translation);
+      // Respawn at district arrival point
+      const respawnTarget = getDistrictArrivalPoint(currentDistrict);
+      const facing = isArcade ? 0 : Math.PI;
       rigidRef.current.setTranslation({ x: respawnTarget[0], y: respawnTarget[1], z: respawnTarget[2] }, true);
       rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
       rigidRef.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
@@ -305,16 +346,20 @@ export default function CharacterController({
       interpolatedPos.current.set(respawnTarget[0], respawnTarget[1], respawnTarget[2]);
       cameraLookAt.current.set(respawnTarget[0], respawnTarget[1] + 1.25, respawnTarget[2]);
 
-      camState.current.yaw = 0;
+      camState.current.yaw = facing + Math.PI;
       camState.current.pitch = 0.32;
       camState.current.distance = 5.6;
       camState.current.isDragging = false;
       smoothedCamDist.current = 5.6;
-      camera.position.set(respawnTarget[0], respawnTarget[1] + 2.0, respawnTarget[2] + 5.6);
-      camera.lookAt(respawnTarget[0], respawnTarget[1] + 1.25, respawnTarget[2]);
+      camera.position.set(
+        respawnTarget[0] - Math.sin(facing) * 5.6,
+        respawnTarget[1] + 2.0,
+        respawnTarget[2] - Math.cos(facing) * 5.6
+      );
+      camera.lookAt(cameraLookAt.current);
 
       if (visualMeshRef.current) {
-        visualMeshRef.current.rotation.y = 0;
+        visualMeshRef.current.rotation.y = facing;
       }
       return;
     }
