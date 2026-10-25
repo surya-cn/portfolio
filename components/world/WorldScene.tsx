@@ -2,7 +2,7 @@
 
 import { useState, useRef, Suspense, useEffect, useCallback } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Stars, Sky, Environment } from "@react-three/drei";
+import { Stars, Sky } from "@react-three/drei";
 import type { Sky as SkyImpl } from "three-stdlib";
 import { Physics } from "@react-three/rapier";
 import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
@@ -22,11 +22,9 @@ import { useTheme } from "@/components/layout/ThemeProvider";
 function DayNightLighting({
   timeOfDayRef,
   onDayNightChange,
-  isNight,
 }: {
   timeOfDayRef: React.MutableRefObject<number>;
   onDayNightChange: (isNight: boolean, timeVal: number) => void;
-  isNight: boolean;
 }) {
   const dirLightRef = useRef<THREE.DirectionalLight>(null);
   const ambientLightRef = useRef<THREE.AmbientLight>(null);
@@ -118,9 +116,6 @@ function DayNightLighting({
       {/* Ambient & Hemisphere Lighting */}
       <ambientLight ref={ambientLightRef} intensity={0.5} />
       <hemisphereLight ref={hemiLightRef} args={["#bae6fd", "#e2e8f0", 1.0]} />
-
-      {/* Image-Based Lighting / HDRI Environment Map */}
-      <Environment preset="city" environmentIntensity={isNight ? 0.05 : 0.65} />
 
       {/* Single Main Directional Light (Sun/Moon) - ONLY light that casts shadows */}
       <directionalLight
@@ -321,7 +316,6 @@ export default function WorldScene() {
         <DayNightLighting
           timeOfDayRef={timeOfDayRef}
           onDayNightChange={handleDayNightChange}
-          isNight={isNight}
         />
 
         {/* Rapier Physics World */}
