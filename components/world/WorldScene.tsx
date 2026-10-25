@@ -206,6 +206,7 @@ export default function WorldScene() {
   // Interaction states
   const [isBillboardOpen, setIsBillboardOpen] = useState(false);
   const [isBillboardViewOnly, setIsBillboardViewOnly] = useState(false);
+  const [viewDist, setViewDist] = useState<number | undefined>(undefined);
   const [canInteractBillboard, setCanInteractBillboard] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
 
@@ -315,6 +316,12 @@ export default function WorldScene() {
       if (params.get("view") === "billboard") {
         setIsBillboardViewOnly(true);
       }
+      if (params.has("dist")) {
+        const d = parseFloat(params.get("dist")!);
+        if (!isNaN(d)) {
+          setViewDist(d);
+        }
+      }
     }
 
     // Immediately synchronize CSS variables and theme on mount
@@ -379,23 +386,6 @@ export default function WorldScene() {
     }, 900);
   }, [isSleeping, dayFactorState, setTheme]);
 
-  // Direct "Switch Theme" action (jumps time immediately)
-  const handleToggleTheme = useCallback(() => {
-    if (isSleeping) return;
-
-    if (dayFactorState < 0.5) {
-      timeOfDayRef.current = 0.25;
-      setTimeOfDayState(0.25);
-      setDayFactorState(1.0);
-      setTheme("light");
-    } else {
-      timeOfDayRef.current = 0.75;
-      setTimeOfDayState(0.75);
-      setDayFactorState(0.0);
-      setTheme("dark");
-    }
-  }, [isSleeping, dayFactorState, setTheme]);
-
   const isNightBool = dayFactorState < 0.5;
 
   return (
@@ -432,12 +422,9 @@ export default function WorldScene() {
         dayFactor={dayFactorState}
       />
 
-      {/* Right-click Context Menu (with Sleep & Switch Theme) */}
+      {/* Right-click Context Menu (Terminal, Switch to Classic, Sleep) */}
       <WorldContextMenu
-        onOpenBillboard={() => setIsBillboardOpen(true)}
         onSleep={handleSleep}
-        onToggleTheme={handleToggleTheme}
-        isNight={isNightBool}
         dayFactor={dayFactorState}
         isSleeping={isSleeping}
       />
@@ -497,6 +484,7 @@ export default function WorldScene() {
               onProximityChange={setCanInteractBillboard}
               isSitting={isSitting}
               playerPosRef={playerPosRef}
+              viewDist={viewDist}
             />
           </Physics>
         </Suspense>

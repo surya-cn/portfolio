@@ -14,6 +14,7 @@ interface CharacterControllerProps {
   onProximityChange: (inRange: boolean) => void;
   isSitting?: boolean;
   playerPosRef?: React.MutableRefObject<THREE.Vector3>;
+  viewDist?: number;
 }
 
 export default function CharacterController({
@@ -22,15 +23,15 @@ export default function CharacterController({
   onProximityChange,
   isSitting = false,
   playerPosRef,
+  viewDist,
 }: CharacterControllerProps) {
   const { camera, gl } = useThree();
   const rigidRef = useRef<RapierRigidBody>(null);
   const visualMeshRef = useRef<THREE.Group>(null);
 
-  // Keyboard input state
+  // Keyboard input state (Backward movement removed: S/Down do not move character)
   const keys = useRef({
     forward: false,
-    backward: false,
     left: false,
     right: false,
   });
@@ -93,10 +94,6 @@ export default function CharacterController({
         case "ArrowUp":
           keys.current.forward = true;
           break;
-        case "KeyS":
-        case "ArrowDown":
-          keys.current.backward = true;
-          break;
         case "KeyA":
         case "ArrowLeft":
           keys.current.left = true;
@@ -130,10 +127,6 @@ export default function CharacterController({
         case "KeyW":
         case "ArrowUp":
           keys.current.forward = false;
-          break;
-        case "KeyS":
-        case "ArrowDown":
-          keys.current.backward = false;
           break;
         case "KeyA":
         case "ArrowLeft":
@@ -271,7 +264,6 @@ export default function CharacterController({
 
     if (!isBillboardOpen && !isSitting) {
       if (keys.current.forward) inputZ -= 1;
-      if (keys.current.backward) inputZ += 1;
       if (keys.current.left) inputX -= 1;
       if (keys.current.right) inputX += 1;
     }
@@ -336,18 +328,32 @@ export default function CharacterController({
     }
 
     // 4. Camera Positioning with frame-rate-independent damping
-    if (isBillboardOpen) {
-      // CAMERA TAKEOVER: Focus cleanly on the billboard screen (inside pillar corridor for unobstructed view)
-      const billboardTargetPos = new THREE.Vector3(0, 6.7, -5.3);
-      const billboardLookAt = new THREE.Vector3(0, 6.7, -9.0);
+    if (viewDist !== undefined || isBillboardOpen) {
+      // CAMERA TAKEOVER / DISTANCE VIEW: Focus cleanly on the billboard screen
+      let billboardTargetPos: THREE.Vector3;
+      const billboardLookAt = new THREE.Vector3(0, 6.5, -8.8);
 
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, billboardTargetPos.x, 6, delta);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, billboardTargetPos.y, 6, delta);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, billboardTargetPos.z, 6, delta);
+      if (viewDist === 3) {
+        // Exactly 3m from billboard screen
+        billboardTargetPos = new THREE.Vector3(0, 6.5, -5.8);
+      } else if (viewDist === 15) {
+        // Exactly 15m from billboard screen
+        billboardTargetPos = new THREE.Vector3(0, 6.5, 6.2);
+      } else if (viewDist === 50) {
+        // Exactly 50m from billboard screen
+        billboardTargetPos = new THREE.Vector3(0, 7.5, 41.2);
+      } else {
+        // Default billboard focus framing the entire board
+        billboardTargetPos = new THREE.Vector3(0, 6.5, -3.8);
+      }
 
-      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, billboardLookAt.x, 8, delta);
-      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, billboardLookAt.y, 8, delta);
-      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, billboardLookAt.z, 8, delta);
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, billboardTargetPos.x, 8, delta);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, billboardTargetPos.y, 8, delta);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, billboardTargetPos.z, 8, delta);
+
+      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, billboardLookAt.x, 10, delta);
+      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, billboardLookAt.y, 10, delta);
+      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, billboardLookAt.z, 10, delta);
       camera.lookAt(cameraLookAt.current);
     } else {
       // STANDARD THIRD-PERSON ORBIT CAMERA

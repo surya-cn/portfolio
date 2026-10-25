@@ -149,9 +149,9 @@ export default function WorldHUD({
           }}
           className="flex flex-wrap items-center justify-center gap-3 text-[11px] px-4 py-2 rounded-2xl border shadow-pixel max-w-2xl text-center backdrop-blur-md transition-all duration-[1500ms] ease-out"
         >
-          <span className="font-bold text-emerald-500">WASD</span>
+          <span className="font-bold text-emerald-500">W / A / D</span>
           <span style={{ color: "var(--world-ui-muted)" }}>•</span>
-          <span>Move</span>
+          <span>Move &amp; Turn</span>
           <span style={{ color: "var(--world-ui-muted)" }}>•</span>
           <span className="font-bold text-cyan-500">Mouse Drag</span>
           <span style={{ color: "var(--world-ui-muted)" }}>•</span>
@@ -159,7 +159,7 @@ export default function WorldHUD({
           <span style={{ color: "var(--world-ui-muted)" }}>•</span>
           <span className="font-bold text-amber-500">GTA Auto-Follow</span>
           <span style={{ color: "var(--world-ui-muted)" }}>•</span>
-          <span className="font-bold text-purple-500">Right-Click Menu (Sleep / Theme)</span>
+          <span className="font-bold text-purple-500">Right-Click Menu (Sleep)</span>
         </div>
       </div>
     </div>

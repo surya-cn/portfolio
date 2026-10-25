@@ -422,7 +422,28 @@ function DynamicStreetLighting({
   );
 }
 
-// Short volumetric warm yellow-orange beam texture (fades completely before touching text area)
+// Soft radial bulb glow texture for billboard lamps
+function createBulbGlowTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return new THREE.Texture();
+
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, "rgba(255, 170, 60, 0.95)");
+  gradient.addColorStop(0.25, "rgba(255, 150, 50, 0.55)");
+  gradient.addColorStop(0.6, "rgba(255, 140, 40, 0.18)");
+  gradient.addColorStop(1.0, "rgba(255, 130, 30, 0)");
+
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  return texture;
+}
+
+// Short volumetric warm yellow-orange beam texture (alpha 0.18 at bulb, fades to 0 well before text)
 function createShortBeamTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
@@ -434,21 +455,22 @@ function createShortBeamTexture() {
   const imgData = ctx.createImageData(128, 128);
   const data = imgData.data;
 
-  // Fades out completely by ~55% of the length (y = 70)
-  const fadeLimit = 70;
+  // Fades out completely by y = 48 (well before text area, alpha strictly 0 past 48)
+  const fadeLimit = 48;
+  const maxAlpha = 0.18;
 
   for (let y = 0; y < 128; y++) {
     let vFactor = 0;
     if (y < fadeLimit) {
       const t = y / fadeLimit;
-      vFactor = Math.pow(1 - t, 2.0);
+      vFactor = maxAlpha * Math.pow(1 - t, 2.0);
     }
 
     for (let x = 0; x < 128; x++) {
       const nx = (x - 64) / 64; // -1 to +1
       const hFactor = Math.max(0, Math.cos(nx * (Math.PI * 0.5)));
 
-      const alpha = Math.round(vFactor * Math.pow(hFactor, 1.8) * 255);
+      const alpha = Math.round(vFactor * Math.pow(hFactor, 2.0) * 255);
       const idx = (y * 128 + x) * 4;
       data[idx] = 255;     // R (#ffa03c)
       data[idx + 1] = 160; // G
@@ -585,13 +607,13 @@ function BillboardStructure({
     ctx.stroke();
 
     // 3D Keycap for "E" Key
-    const kw = 92;
-    const kh = 92;
-    const kx = contentX + 50;
-    const ky = bannerY + 26;
+    const kw = 88;
+    const kh = 88;
+    const kx = contentX + 44;
+    const ky = bannerY + Math.round((bannerH - kh) / 2);
 
     // Keycap bottom bevel/shadow
-    drawRoundRect(ctx, kx, ky + 8, kw, kh, 14);
+    drawRoundRect(ctx, kx, ky + 6, kw, kh, 14);
     ctx.fillStyle = "#011710";
     ctx.fill();
 
@@ -609,32 +631,38 @@ function BillboardStructure({
     ctx.fill();
 
     // Top bevel highlight line
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.3)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(kx + 12, ky + 8);
     ctx.lineTo(kx + kw - 12, ky + 8);
     ctx.stroke();
 
-    // Keycap letter "E"
-    ctx.fillStyle = "#34d399";
-    ctx.font = "900 54px monospace";
+    // Keycap letter "E" (Bright crisp white, centered with shadow glow)
+    ctx.save();
     ctx.textAlign = "center";
-    ctx.fillText("E", kx + kw / 2, ky + 63);
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 54px monospace, 'Courier New', sans-serif";
+    ctx.fillStyle = "#ffffff";
+    ctx.shadowColor = "#34d399";
+    ctx.shadowBlur = 8;
+    ctx.fillText("E", kx + kw / 2, ky + kh / 2 - 2);
+    ctx.restore();
 
     // Banner CTA Text
     ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 44px monospace";
-    ctx.fillText("PRESS", kx + kw + 35, bannerY + 86);
+    ctx.fillText("PRESS", kx + kw + 35, ky + kh / 2);
 
     ctx.fillStyle = "#6ee7b7";
-    ctx.fillText("TO INSPECT DOSSIER", kx + kw + 195, bannerY + 86);
+    ctx.fillText("TO INSPECT DOSSIER", kx + kw + 195, ky + kh / 2);
 
     // Right status indicator
     ctx.fillStyle = "rgba(167, 243, 208, 0.75)";
     ctx.font = "bold 30px monospace";
-    ctx.fillText("[ ESC TO CLOSE ]", contentX + bannerW - 320, bannerY + 86);
+    ctx.fillText("[ ESC TO CLOSE ]", contentX + bannerW - 320, ky + kh / 2);
 
     const texture = new THREE.CanvasTexture(canvas);
     texture.anisotropy = 16;
@@ -646,35 +674,51 @@ function BillboardStructure({
   }, []);
 
   const shortBeamTexture = useMemo(() => createShortBeamTexture(), []);
+  const bulbGlowTexture = useMemo(() => createBulbGlowTexture(), []);
 
   // ONLY 2 fixtures: far left and far right ends of top edge
-  const fixtureX = [-3.75, 3.75];
-
-  // Beam opacity: low opacity, fades to 0 before text area
-  const beamOpacity = THREE.MathUtils.lerp(0.10, 0.02, dayFactor);
+  const fixtureX = [-3.8, 3.8];
 
   return (
     <RigidBody type="fixed" colliders={false} position={BILLBOARD_POSITION}>
-      {/* 2 Heavy Support Pillars with Rapier cylinder colliders */}
-      <CylinderCollider args={[4.5, 0.22]} position={[-3.2, 4.5, 0]} />
-      <CylinderCollider args={[4.5, 0.22]} position={[3.2, 4.5, 0]} />
+      {/* 2 Heavy Support Pillars placed BEHIND the board (z = -0.40) so the front face is 100% unobstructed */}
+      <CylinderCollider args={[4.35, 0.25]} position={[-3.6, 4.35, -0.40]} />
+      <CylinderCollider args={[4.35, 0.25]} position={[3.6, 4.35, -0.40]} />
 
-      <mesh position={[-3.2, 4.5, 0]}>
-        <cylinderGeometry args={[0.22, 0.25, 9, 12]} />
+      <mesh position={[-3.6, 4.35, -0.40]}>
+        <cylinderGeometry args={[0.22, 0.25, 8.7, 16]} />
         <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.3} />
       </mesh>
-      <mesh position={[3.2, 4.5, 0]}>
-        <cylinderGeometry args={[0.22, 0.25, 9, 12]} />
+      <mesh position={[3.6, 4.35, -0.40]}>
+        <cylinderGeometry args={[0.22, 0.25, 8.7, 16]} />
         <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.3} />
       </mesh>
 
-      {/* Cross braces */}
-      <mesh position={[0, 3, -0.05]} rotation={[0, 0, Math.PI / 4]}>
-        <boxGeometry args={[0.1, 4.2, 0.1]} />
+      {/* Structural mounting brackets connecting poles to back of billboard frame */}
+      <mesh position={[-3.6, 5.2, -0.25]}>
+        <boxGeometry args={[0.18, 0.18, 0.32]} />
+        <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
+      </mesh>
+      <mesh position={[3.6, 5.2, -0.25]}>
+        <boxGeometry args={[0.18, 0.18, 0.32]} />
+        <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
+      </mesh>
+      <mesh position={[-3.6, 7.8, -0.25]}>
+        <boxGeometry args={[0.18, 0.18, 0.32]} />
+        <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
+      </mesh>
+      <mesh position={[3.6, 7.8, -0.25]}>
+        <boxGeometry args={[0.18, 0.18, 0.32]} />
+        <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
+      </mesh>
+
+      {/* Cross braces BEHIND the board (z = -0.40) between ground and lower board edge */}
+      <mesh position={[0, 2.15, -0.40]} rotation={[0, 0, 0.537]}>
+        <boxGeometry args={[0.12, 8.4, 0.12]} />
         <meshStandardMaterial color="#475569" />
       </mesh>
-      <mesh position={[0, 3, -0.05]} rotation={[0, 0, -Math.PI / 4]}>
-        <boxGeometry args={[0.1, 4.2, 0.1]} />
+      <mesh position={[0, 2.15, -0.40]} rotation={[0, 0, -0.537]}>
+        <boxGeometry args={[0.12, 8.4, 0.12]} />
         <meshStandardMaterial color="#475569" />
       </mesh>
 
@@ -684,7 +728,7 @@ function BillboardStructure({
         <meshStandardMaterial color="#1e293b" roughness={0.7} metalness={0.5} />
       </mesh>
 
-      {/* UNLIT BILLBOARD SCREEN FACE: toneMapped={false} and fog={false} (Immune to dusk/fog darkening) */}
+      {/* UNLIT BILLBOARD SCREEN FACE: toneMapped={false} and fog={false} (Immune to dusk/fog darkening, 100% unobstructed) */}
       <mesh position={[0, 6.5, 0.2]}>
         <planeGeometry args={[8, 4]} />
         <meshBasicMaterial
@@ -694,49 +738,48 @@ function BillboardStructure({
         />
       </mesh>
 
-      {/* ONLY 2 TOP LAMP FIXTURES: At far left and far right ends (#ffa03c warm yellow-orange) */}
+      {/* ONLY 2 TOP LAMP FIXTURES: Far left and far right ends of top edge */}
       {fixtureX.map((fx, idx) => (
         <group key={`billboard-lamp-${idx}`} position={[fx, 8.7, 0]}>
           {/* Extension Arm */}
-          <mesh position={[0, 0.2, 0.45]} rotation={[0.3, 0, 0]}>
-            <cylinderGeometry args={[0.04, 0.04, 0.9, 8]} />
-            <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.3} />
+          <mesh position={[0, 0.08, 0.16]} rotation={[0.42, 0, 0]}>
+            <cylinderGeometry args={[0.025, 0.025, 0.36, 8]} />
+            <meshStandardMaterial color="#0f172a" metalness={0.9} roughness={0.2} />
           </mesh>
-          {/* Angled Housing Hood */}
-          <mesh position={[0, 0.34, 0.85]} rotation={[0.45, 0, 0]}>
-            <boxGeometry args={[0.5, 0.18, 0.32]} />
-            <meshStandardMaterial color="#0f172a" metalness={0.8} roughness={0.3} />
+          {/* Angled Dark Lamp Housing */}
+          <mesh position={[0, 0.14, 0.32]} rotation={[0.65, 0, 0]}>
+            <cylinderGeometry args={[0.05, 0.08, 0.12, 12]} />
+            <meshStandardMaterial color="#090d16" metalness={0.9} roughness={0.2} />
           </mesh>
-          {/* Glowing Emissive Lens (Warm yellow-orange #ffa03c) */}
-          <mesh position={[0, 0.3, 0.86]} rotation={[0.45, 0, 0]}>
-            <planeGeometry args={[0.44, 0.14]} />
+          {/* Small Glowing Bulb (Warm yellow-orange #ffa03c) */}
+          <mesh position={[0, 0.09, 0.34]}>
+            <sphereGeometry args={[0.045, 12, 12]} />
             <meshStandardMaterial
               color="#ffa03c"
               emissive="#ffa03c"
-              emissiveIntensity={isNight ? 1.8 : 0.4}
+              emissiveIntensity={isNight ? 2.5 : 0.8}
             />
           </mesh>
-          {/* Very Short Volumetric Beam (~25% board height = 1.0m, fades out before text area, never covering text) */}
-          <mesh position={[0, -0.45, 0.90]} rotation={[0.04, 0, 0]}>
-            <cylinderGeometry args={[0.08, 0.26, 1.0, 16, 1, true]} />
+          {/* Soft Radial Glow Sprite on Bulb */}
+          <sprite position={[0, 0.09, 0.34]} scale={[0.38, 0.38, 1]}>
+            <spriteMaterial
+              map={bulbGlowTexture}
+              transparent
+              opacity={isNight ? 0.9 : 0.25}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+            />
+          </sprite>
+          {/* Very Short, Soft Beam (~20% board height = 0.80m, alpha 0.18 at bulb, fades to 0 well before text) */}
+          <mesh position={[0, -0.28, 0.35]} rotation={[0.08, 0, 0]}>
+            <cylinderGeometry args={[0.05, 0.22, 0.80, 16, 1, true]} />
             <meshBasicMaterial
               map={shortBeamTexture}
               transparent
-              opacity={beamOpacity}
+              opacity={isNight ? 1.0 : 0.2}
               blending={THREE.AdditiveBlending}
               depthWrite={false}
               side={THREE.DoubleSide}
-            />
-          </mesh>
-          {/* Small warm glow on the top edge of the board frame directly beneath fixture */}
-          <mesh position={[0, -0.18, 0.22]}>
-            <planeGeometry args={[1.4, 0.22]} />
-            <meshBasicMaterial
-              color="#ffa03c"
-              transparent
-              opacity={isNight ? 0.38 : 0.08}
-              blending={THREE.AdditiveBlending}
-              depthWrite={false}
             />
           </mesh>
         </group>
