@@ -40,11 +40,13 @@ function DayNightLighting({
   const dawnAmberColor = useRef(new THREE.Color("#ea580c")); // Pure warm golden amber dawn (no pink/coral)
 
   const dayHemiSky = useRef(new THREE.Color("#bae6fd"));
-  const nightHemiSky = useRef(new THREE.Color("#1e293b")); // Slate navy night bounce
+  const nightHemiSky = useRef(new THREE.Color("#08142c")); // Slate navy night bounce
   const duskHemiSky = useRef(new THREE.Color("#f59e0b")); // Warm amber horizon bounce
 
-  const dayFogColor = useRef(new THREE.Color("#8fa0b5"));
-  const nightFogColor = useRef(new THREE.Color("#090e17")); // Deep midnight navy blue (strictly no purple)
+  // Daytime fog color matched to horizon sky (#9fc0d8)
+  const dayFogColor = useRef(new THREE.Color("#9fc0d8"));
+  // Night fog: darker blue, not grey (#061024)
+  const nightFogColor = useRef(new THREE.Color("#061024"));
   const duskFogColor = useRef(new THREE.Color("#d97706")); // Warm amber sunset fog (strictly no violet/magenta)
   const dawnFogColor = useRef(new THREE.Color("#b45309")); // Warm golden amber sunrise fog
 
@@ -107,8 +109,9 @@ function DayNightLighting({
     state.scene.background = currentFog;
     if (state.scene.fog instanceof THREE.Fog) {
       state.scene.fog.color = currentFog;
-      state.scene.fog.near = THREE.MathUtils.lerp(26, 34, dayFactor);
-      state.scene.fog.far = THREE.MathUtils.lerp(65, 90, dayFactor);
+      // Daytime fog starts at 90m, ends at 220m; Night fog is closer (45m to 140m) but darker blue
+      state.scene.fog.near = THREE.MathUtils.lerp(45, 90, dayFactor);
+      state.scene.fog.far = THREE.MathUtils.lerp(140, 220, dayFactor);
     }
 
     // 8. Sky Scattering (Capped Rayleigh <= 1.4 to strictly prevent purple/magenta scattering at horizon)
@@ -411,7 +414,7 @@ export default function WorldScene() {
         {/* Live Performance Stats & Light Counter (?debug=perf) */}
         <PerfReporter isDebugPerf={isDebugPerf} />
 
-        <fog attach="fog" args={["#8fa0b5", 26, 85]} />
+        <fog attach="fog" args={["#9fc0d8", 90, 220]} />
 
         {/* Dynamic Day/Night Lighting, Sun/Moon, Sky, and Fog */}
         <DayNightLighting

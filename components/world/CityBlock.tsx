@@ -262,6 +262,96 @@ function StreetLamp({
   );
 }
 
+// Helper for Canvas 2D rounded rectangles with universal fallback
+function drawRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  if (typeof ctx.roundRect === "function") {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+}
+
+// Procedural vertical gradient beam texture (bright at fixture, transparent by 60% of length, soft cosine edges)
+function createVolumetricBeamTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return new THREE.Texture();
+
+  ctx.clearRect(0, 0, 128, 256);
+  const imgData = ctx.createImageData(128, 256);
+  const data = imgData.data;
+
+  // Fading to transparent by ~60% of the length (y = 154)
+  const fadeLimit = 154;
+
+  for (let y = 0; y < 256; y++) {
+    let vFactor = 0;
+    if (y < fadeLimit) {
+      const t = y / fadeLimit;
+      vFactor = Math.pow(1 - t, 1.8);
+    }
+
+    for (let x = 0; x < 128; x++) {
+      const nx = (x - 64) / 64; // -1 to +1
+      const hFactor = Math.max(0, Math.cos(nx * (Math.PI * 0.5)));
+
+      const alpha = Math.round(vFactor * Math.pow(hFactor, 1.6) * 255);
+      const idx = (y * 128 + x) * 4;
+      data[idx] = 167; // R (#a7f3d0)
+      data[idx + 1] = 243; // G
+      data[idx + 2] = 208; // B
+      data[idx + 3] = alpha;
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  return texture;
+}
+
+// Soft radial glow pool texture for road below billboard
+function createSoftRoadGlowTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return new THREE.Texture();
+
+  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, "rgba(52, 211, 153, 0.85)");
+  grad.addColorStop(0.35, "rgba(16, 185, 129, 0.45)");
+  grad.addColorStop(0.7, "rgba(5, 150, 105, 0.12)");
+  grad.addColorStop(1, "rgba(5, 150, 105, 0)");
+
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  return texture;
+}
+
 // Interactive Billboard with 4 Top Lamp Fixtures, Light Cones, Ground Decal, and 1 Real Spotlight
 function BillboardStructure({
   isFocused,
@@ -272,81 +362,189 @@ function BillboardStructure({
 }) {
   const isNight = dayFactor < 0.55;
 
+  // 2x Resolution Crisp Billboard Texture with Inner Padding, Wrapped Tech Tags, and Keycap
   const billboardTexture = useMemo(() => {
     const canvas = document.createElement("canvas");
-    canvas.width = 1024;
-    canvas.height = 512;
+    canvas.width = 2048;
+    canvas.height = 1024;
     const ctx = canvas.getContext("2d");
     if (!ctx) return new THREE.Texture();
 
-    // Deep tech emerald gradient background
-    const grad = ctx.createLinearGradient(0, 0, 1024, 512);
-    grad.addColorStop(0, "#022c22");
+    // 1. Deep tech emerald background gradient
+    const grad = ctx.createLinearGradient(0, 0, 2048, 1024);
+    grad.addColorStop(0, "#011c15");
     grad.addColorStop(0.5, "#064e3b");
-    grad.addColorStop(1, "#022c22");
+    grad.addColorStop(1, "#011c15");
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1024, 512);
+    ctx.fillRect(0, 0, 2048, 1024);
 
-    // Glowing border
+    // Subtle technological grid pattern
+    ctx.strokeStyle = "rgba(16, 185, 129, 0.06)";
+    ctx.lineWidth = 1;
+    for (let gx = 0; gx < 2048; gx += 64) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, 1024);
+      ctx.stroke();
+    }
+    for (let gy = 0; gy < 1024; gy += 64) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(2048, gy);
+      ctx.stroke();
+    }
+
+    // 2. Glowing Outer Frame Border
     ctx.strokeStyle = "#10b981";
     ctx.lineWidth = 14;
-    ctx.strokeRect(10, 10, 1004, 492);
+    ctx.strokeRect(26, 26, 1996, 972);
 
-    // Header Tag
+    // Corner bracket accents
+    ctx.strokeStyle = "#34d399";
+    ctx.lineWidth = 6;
+    // Top-left
+    ctx.beginPath(); ctx.moveTo(20, 90); ctx.lineTo(20, 20); ctx.lineTo(90, 20); ctx.stroke();
+    // Top-right
+    ctx.beginPath(); ctx.moveTo(2028, 90); ctx.lineTo(2028, 20); ctx.lineTo(1958, 20); ctx.stroke();
+    // Bottom-left
+    ctx.beginPath(); ctx.moveTo(20, 934); ctx.lineTo(20, 1004); ctx.lineTo(90, 1004); ctx.stroke();
+    // Bottom-right
+    ctx.beginPath(); ctx.moveTo(2028, 934); ctx.lineTo(2028, 1004); ctx.lineTo(1958, 1004); ctx.stroke();
+
+    // Inner content padding (100px)
+    const contentX = 100;
+
+    // 3. Header Tag
     ctx.fillStyle = "#34d399";
-    ctx.font = "bold 26px monospace";
-    ctx.fillText("// ARCHITECTURAL BIO-SYSTEM", 50, 75);
+    ctx.font = "bold 32px monospace";
+    ctx.fillText("// ARCHITECTURAL BIO-SYSTEM v2.6", contentX, 115);
 
-    // Large Title
+    // 4. Large Name Title
     ctx.fillStyle = "#ffffff";
-    ctx.font = "900 64px sans-serif";
-    ctx.fillText("SURYA CN", 50, 155);
+    ctx.font = "900 110px sans-serif";
+    ctx.fillText("SURYA CN", contentX, 230);
 
-    // Subtitle
+    // 5. Subtitle with fixed "FULL-STACK" hyphen
     ctx.fillStyle = "#a7f3d0";
-    ctx.font = "bold 34px monospace";
-    ctx.fillText("FULL-STACK ARCHITECT & CREATIVE ENGINEER", 50, 215);
+    ctx.font = "bold 46px monospace";
+    ctx.fillText("FULL-STACK ARCHITECT & CREATIVE ENGINEER", contentX, 310);
 
-    // Tech stack badges
+    // 6. Tech Stack Badges (Auto-wrapping to stay strictly within frame)
     const badges = ["TypeScript", "Next.js", "React 19", "Three.js", "Rust", "Node.js", "TailwindCSS"];
-    let bx = 50;
-    ctx.font = "bold 22px monospace";
+    let bx = contentX;
+    let by = 370;
+    const badgeHeight = 58;
+    ctx.font = "bold 30px monospace";
+
     badges.forEach((b) => {
       const textWidth = ctx.measureText(b).width;
-      ctx.fillStyle = "rgba(16, 185, 129, 0.25)";
-      ctx.fillRect(bx, 260, textWidth + 24, 42);
+      const badgeWidth = textWidth + 36;
+      if (bx + badgeWidth > 1948) {
+        bx = contentX;
+        by += badgeHeight + 16;
+      }
+
+      drawRoundRect(ctx, bx, by, badgeWidth, badgeHeight, 10);
+      ctx.fillStyle = "rgba(16, 185, 129, 0.22)";
+      ctx.fill();
       ctx.strokeStyle = "#10b981";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(bx, 260, textWidth + 24, 42);
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
 
       ctx.fillStyle = "#6ee7b7";
-      ctx.fillText(b, bx + 12, 289);
-      bx += textWidth + 40;
+      ctx.fillText(b, bx + 18, by + 40);
+
+      bx += badgeWidth + 20;
     });
 
-    // Key metrics line
+    // 7. Key Metrics / Status Line
     ctx.fillStyle = "#e2e8f0";
-    ctx.font = "24px monospace";
-    ctx.fillText("STATUS: ACTIVE // 5+ YRS PROD EXP // 99.98% RELIABILITY", 50, 365);
+    ctx.font = "bold 34px monospace";
+    ctx.fillText("STATUS: ACTIVE // 5+ YRS PROD EXP // 99.98% RELIABILITY", contentX, 580);
 
-    // Interactive Call to action banner
-    ctx.fillStyle = "rgba(16, 185, 129, 0.35)";
-    ctx.fillRect(50, 410, 924, 60);
+    // 8. Interactive Call to Action Banner
+    const bannerY = 660;
+    const bannerH = 145;
+    const bannerW = 1848;
+
+    drawRoundRect(ctx, contentX, bannerY, bannerW, bannerH, 16);
+    ctx.fillStyle = "rgba(16, 185, 129, 0.24)";
+    ctx.fill();
     ctx.strokeStyle = "#34d399";
-    ctx.strokeRect(50, 410, 924, 60);
+    ctx.lineWidth = 3;
+    ctx.stroke();
 
+    // 3D Keycap for "E" Key
+    const kw = 92;
+    const kh = 92;
+    const kx = contentX + 50;
+    const ky = bannerY + 26;
+
+    // Keycap bottom bevel/shadow
+    drawRoundRect(ctx, kx, ky + 8, kw, kh, 14);
+    ctx.fillStyle = "#011710";
+    ctx.fill();
+
+    // Keycap base
+    drawRoundRect(ctx, kx, ky, kw, kh, 14);
+    ctx.fillStyle = "#064e3b";
+    ctx.fill();
+    ctx.strokeStyle = "#10b981";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Keycap top face
+    drawRoundRect(ctx, kx + 5, ky + 5, kw - 10, kh - 14, 10);
+    ctx.fillStyle = "#0f172a";
+    ctx.fill();
+
+    // Top bevel highlight line
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(kx + 12, ky + 8);
+    ctx.lineTo(kx + kw - 12, ky + 8);
+    ctx.stroke();
+
+    // Keycap letter "E"
+    ctx.fillStyle = "#34d399";
+    ctx.font = "900 54px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("E", kx + kw / 2, ky + 63);
+
+    // Banner CTA Text
+    ctx.textAlign = "left";
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 28px monospace";
-    ctx.fillText("[ PRESS  E  TO INSPECT DOSSIER ]", 250, 452);
+    ctx.font = "bold 44px monospace";
+    ctx.fillText("PRESS", kx + kw + 35, bannerY + 86);
+
+    ctx.fillStyle = "#6ee7b7";
+    ctx.fillText("TO INSPECT DOSSIER", kx + kw + 195, bannerY + 86);
+
+    // Right status indicator
+    ctx.fillStyle = "rgba(167, 243, 208, 0.75)";
+    ctx.font = "bold 30px monospace";
+    ctx.fillText("[ ESC TO CLOSE ]", contentX + bannerW - 320, bannerY + 86);
 
     const texture = new THREE.CanvasTexture(canvas);
+    texture.anisotropy = 16;
+    texture.generateMipmaps = true;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
     return texture;
   }, []);
 
+  // Shared textures for volumetric beam and road glow
+  const beamTexture = useMemo(() => createVolumetricBeamTexture(), []);
+  const roadGlowTexture = useMemo(() => createSoftRoadGlowTexture(), []);
+
   const emissiveVal = THREE.MathUtils.lerp(1.35, isFocused ? 0.45 : 0.22, dayFactor);
   const spotIntensity = THREE.MathUtils.lerp(3.2, 0.9, dayFactor);
-  const coneOpacity = THREE.MathUtils.lerp(0.38, 0.08, dayFactor);
-  const groundGlowOpacity = THREE.MathUtils.lerp(0.35, 0.08, dayFactor);
+
+  // Volumetric beam opacity: 0.12 at night (0.08 to 0.15 range), 0.03 in daytime
+  const beamOpacity = THREE.MathUtils.lerp(0.12, 0.03, dayFactor);
+  const groundGlowOpacity = THREE.MathUtils.lerp(0.30, 0.06, dayFactor);
 
   // 4 Top Lamp Fixture positions along width of billboard
   const fixtureX = [-3.0, -1.0, 1.0, 3.0];
@@ -382,7 +580,7 @@ function BillboardStructure({
         <meshStandardMaterial color="#1e293b" roughness={0.7} metalness={0.5} />
       </mesh>
 
-      {/* Illuminated Neon Billboard Screen Face */}
+      {/* Illuminated Neon Billboard Screen Face (at Z = 0.2) */}
       <mesh position={[0, 6.5, 0.2]}>
         <planeGeometry args={[8, 4]} />
         <meshStandardMaterial
@@ -395,7 +593,7 @@ function BillboardStructure({
         />
       </mesh>
 
-      {/* 4 VISIBLE TOP LAMP FIXTURES */}
+      {/* 4 VISIBLE TOP LAMP FIXTURES & SOFT VOLUMETRIC BEAMS */}
       {fixtureX.map((fx, idx) => (
         <group key={`billboard-lamp-${idx}`} position={[fx, 8.7, 0]}>
           {/* Extension Arm */}
@@ -417,13 +615,13 @@ function BillboardStructure({
               emissiveIntensity={isNight ? 1.8 : 0.4}
             />
           </mesh>
-          {/* Soft Additive Light Cone Mesh pointing at the face */}
-          <mesh position={[0, -1.2, 0.55]} rotation={[0.42, 0, 0]}>
-            <cylinderGeometry args={[0.18, 0.9, 2.5, 12, 1, true]} />
+          {/* Soft Faint Volumetric Beam (Vertical gradient, fades by 60% length, Z >= 0.90 strictly in front of billboard face) */}
+          <mesh position={[0, -1.4, 0.90]} rotation={[0.04, 0, 0]}>
+            <cylinderGeometry args={[0.2, 0.75, 3.4, 16, 1, true]} />
             <meshBasicMaterial
-              color="#a7f3d0"
+              map={beamTexture}
               transparent
-              opacity={coneOpacity}
+              opacity={beamOpacity}
               blending={THREE.AdditiveBlending}
               depthWrite={false}
               side={THREE.DoubleSide}
@@ -432,11 +630,11 @@ function BillboardStructure({
         </group>
       ))}
 
-      {/* Faint Ambient Ground Glow Decal on Road Below */}
-      <mesh position={[0, 0.03, 1.4]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[9.5, 4.2]} />
+      {/* Faint Ambient Soft Glow Pool on Road Below */}
+      <mesh position={[0, 0.03, 1.8]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[11, 5.2]} />
         <meshBasicMaterial
-          color="#10b981"
+          map={roadGlowTexture}
           transparent
           opacity={groundGlowOpacity}
           blending={THREE.AdditiveBlending}
