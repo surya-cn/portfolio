@@ -38,6 +38,10 @@ export default function CharacterController({
   const currentSpeed = useRef(0);
   const JOG_SPEED = 7.0;
 
+  // Frame-rate-independent interpolated positions for zero camera stutter
+  const interpolatedPos = useRef(new THREE.Vector3(0, 1.2, 0));
+  const cameraLookAt = useRef(new THREE.Vector3(0, 2.45, 0));
+
   // Third-person camera orbit state
   const camState = useRef({
     yaw: 0, // Horizontal angle (radians)
@@ -175,7 +179,7 @@ export default function CharacterController({
       camState.current.pitch = THREE.MathUtils.clamp(
         camState.current.pitch + deltaY * 0.004,
         -0.2, // Vertical orbit range widened to look up at sky & buildings
-        1.45  // Vertical orbit down with safety margin from straight up (PI/2)
+        1.45 // Vertical orbit down with safety margin from straight up (PI/2)
       );
     };
 
@@ -223,6 +227,9 @@ export default function CharacterController({
       rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
       rigidRef.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
 
+      interpolatedPos.current.set(0, 1.2, 0);
+      cameraLookAt.current.set(0, 2.45, 0);
+
       camState.current.yaw = 0;
       camState.current.pitch = 0.38;
       camState.current.distance = 5.5;
@@ -236,12 +243,20 @@ export default function CharacterController({
       return;
     }
 
-    const playerPos = new THREE.Vector3(translation.x, translation.y, translation.z);
-    // Aim point positioned just above the character's head
-    const playerTargetPos = new THREE.Vector3(translation.x, translation.y + 1.25, translation.z);
+    // 1. Frame-rate-independent damping of player position for buttery camera tracking
+    interpolatedPos.current.x = THREE.MathUtils.damp(interpolatedPos.current.x, translation.x, 28, delta);
+    interpolatedPos.current.y = THREE.MathUtils.damp(interpolatedPos.current.y, translation.y, 28, delta);
+    interpolatedPos.current.z = THREE.MathUtils.damp(interpolatedPos.current.z, translation.z, 28, delta);
 
-    // 1. Proximity check to billboard
-    const distToBillboard = playerPos.distanceTo(billboardPos);
+    // Aim point positioned just above the character's head
+    const playerTargetPos = new THREE.Vector3(
+      interpolatedPos.current.x,
+      interpolatedPos.current.y + 1.25,
+      interpolatedPos.current.z
+    );
+
+    // Proximity check to billboard
+    const distToBillboard = interpolatedPos.current.distanceTo(billboardPos);
     onProximityChange(distToBillboard < 4.8);
 
     // 2. Character Movement Handling (disabled when inspecting billboard or sitting/sleeping)
@@ -275,16 +290,20 @@ export default function CharacterController({
       const vz = moveDir.z * JOG_SPEED;
       rigidRef.current.setLinvel({ x: vx, y: currentLinvel.y, z: vz }, true);
 
-      currentSpeed.current = THREE.MathUtils.lerp(currentSpeed.current, 1.0, delta * 10);
+      currentSpeed.current = THREE.MathUtils.damp(currentSpeed.current, 1.0, 12, delta);
 
-      // Rotate visual mesh to face movement direction
+      // Rotate visual mesh smoothly to face movement direction
       if (visualMeshRef.current) {
         const targetRotY = Math.atan2(moveDir.x, moveDir.z);
-        // Shortest angular slerp
         let diff = (targetRotY - visualMeshRef.current.rotation.y) % (Math.PI * 2);
         if (diff > Math.PI) diff -= Math.PI * 2;
         if (diff < -Math.PI) diff += Math.PI * 2;
-        visualMeshRef.current.rotation.y += diff * delta * 14;
+        visualMeshRef.current.rotation.y = THREE.MathUtils.damp(
+          visualMeshRef.current.rotation.y,
+          visualMeshRef.current.rotation.y + diff,
+          16,
+          delta
+        );
       }
 
       // 3. GTA Vice City-style auto-follow:
@@ -297,23 +316,33 @@ export default function CharacterController({
         if (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
         if (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
 
-        // Auto-follow damp speed
-        camState.current.yaw += yawDiff * delta * 2.8;
+        camState.current.yaw = THREE.MathUtils.damp(
+          camState.current.yaw,
+          camState.current.yaw + yawDiff,
+          3.5,
+          delta
+        );
       }
     } else {
       // Decelerate
       rigidRef.current.setLinvel({ x: 0, y: currentLinvel.y, z: 0 }, true);
-      currentSpeed.current = THREE.MathUtils.lerp(currentSpeed.current, 0.0, delta * 10);
+      currentSpeed.current = THREE.MathUtils.damp(currentSpeed.current, 0.0, 12, delta);
     }
 
-    // 4. Camera Positioning
+    // 4. Camera Positioning with frame-rate-independent damping
     if (isBillboardOpen) {
       // CAMERA TAKEOVER: Focus cleanly on the billboard screen
       const billboardTargetPos = new THREE.Vector3(0, 6.5, -4.2);
       const billboardLookAt = new THREE.Vector3(0, 6.5, -9.0);
 
-      camera.position.lerp(billboardTargetPos, delta * 4.0);
-      camera.lookAt(billboardLookAt);
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, billboardTargetPos.x, 6, delta);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, billboardTargetPos.y, 6, delta);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, billboardTargetPos.z, 6, delta);
+
+      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, billboardLookAt.x, 8, delta);
+      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, billboardLookAt.y, 8, delta);
+      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, billboardLookAt.z, 8, delta);
+      camera.lookAt(cameraLookAt.current);
     } else {
       // STANDARD THIRD-PERSON ORBIT CAMERA
       const { yaw, pitch, distance } = camState.current;
@@ -347,9 +376,16 @@ export default function CharacterController({
       // Prevent camera from dipping below the floor level when tilting up
       targetCamPos.y = Math.max(0.4, targetCamPos.y);
 
-      // Smooth camera motion
-      camera.position.lerp(targetCamPos, delta * 15);
-      camera.lookAt(playerTargetPos);
+      // Frame-rate-independent camera damping
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetCamPos.x, 16, delta);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetCamPos.y, 16, delta);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetCamPos.z, 16, delta);
+
+      // Smooth look-at target damping
+      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, playerTargetPos.x, 22, delta);
+      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, playerTargetPos.y, 22, delta);
+      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, playerTargetPos.z, 22, delta);
+      camera.lookAt(cameraLookAt.current);
     }
   });
 

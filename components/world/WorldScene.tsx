@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useRef, Suspense, useEffect, useCallback, useMemo } from "react";
+import { useState, useRef, Suspense, useEffect, useCallback } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Stars, Sky } from "@react-three/drei";
+import { Stars, Sky, AdaptiveDpr, PerformanceMonitor } from "@react-three/drei";
 import type { Sky as SkyImpl } from "three-stdlib";
 import { Physics } from "@react-three/rapier";
 import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
@@ -16,6 +16,7 @@ import WorldContextMenu from "./WorldContextMenu";
 import SleepFadeOverlay from "./SleepFadeOverlay";
 import WorldLoadingScreen from "./WorldLoadingScreen";
 import DeviceBenchmarkPrompt from "./DeviceBenchmarkPrompt";
+import { PerfHUD, PerfReporter } from "./PerfMonitor";
 import { useTheme } from "@/components/layout/ThemeProvider";
 
 // Inner 3D component driving the dynamic Sky, Sun/Moon, Fog, and Lighting continuously
@@ -27,30 +28,25 @@ function DayNightLighting({
   onDayNightChange: (dayFactor: number, timeVal: number) => void;
 }) {
   const dirLightRef = useRef<THREE.DirectionalLight>(null);
-  const ambientLightRef = useRef<THREE.AmbientLight>(null);
   const hemiLightRef = useRef<THREE.HemisphereLight>(null);
   const skyRef = useRef<SkyImpl>(null);
 
   const lastUiUpdate = useRef(0);
 
-  // Pre-allocated colors for smooth interpolation
+  // Pre-allocated colors for smooth interpolation (strictly warm orange/amber to deep navy blue; NO purple/pink/coral)
   const daySunColor = useRef(new THREE.Color("#fffdf5"));
   const nightMoonColor = useRef(new THREE.Color("#93c5fd"));
-  const duskAmberColor = useRef(new THREE.Color("#fb923c")); // Warm golden dusk
-  const dawnPinkColor = useRef(new THREE.Color("#f43f5e")); // Coral dawn
-
-  const dayAmbientColor = useRef(new THREE.Color("#ffffff"));
-  const nightAmbientColor = useRef(new THREE.Color("#1e293b")); // Readable night ambient
-  const duskAmbientColor = useRef(new THREE.Color("#fdba74"));
+  const duskAmberColor = useRef(new THREE.Color("#f97316")); // Pure warm golden orange dusk
+  const dawnAmberColor = useRef(new THREE.Color("#ea580c")); // Pure warm golden amber dawn (no pink/coral)
 
   const dayHemiSky = useRef(new THREE.Color("#bae6fd"));
-  const nightHemiSky = useRef(new THREE.Color("#38bdf8"));
-  const duskHemiSky = useRef(new THREE.Color("#fb923c"));
+  const nightHemiSky = useRef(new THREE.Color("#1e293b")); // Slate navy night bounce
+  const duskHemiSky = useRef(new THREE.Color("#f59e0b")); // Warm amber horizon bounce
 
   const dayFogColor = useRef(new THREE.Color("#8fa0b5"));
-  const nightFogColor = useRef(new THREE.Color("#0f172a")); // Clear midnight slate
-  const duskFogColor = useRef(new THREE.Color("#e879f9")); // Warm sunset violet/pink
-  const dawnFogColor = useRef(new THREE.Color("#fb923c")); // Warm sunrise amber
+  const nightFogColor = useRef(new THREE.Color("#090e17")); // Deep midnight navy blue (strictly no purple)
+  const duskFogColor = useRef(new THREE.Color("#d97706")); // Warm amber sunset fog (strictly no violet/magenta)
+  const dawnFogColor = useRef(new THREE.Color("#b45309")); // Warm golden amber sunrise fog
 
   useFrame((state, delta) => {
     // 1. Advance automatic drift: ~10 minutes (600s) per full cycle
@@ -68,7 +64,7 @@ function DayNightLighting({
     const twilightFactor = Math.max(0, 1 - Math.pow(rawSin / 0.6, 2));
     const isDusk = Math.cos(alpha) < 0; // After noon heading into night
 
-    // 4. Directional Light (Sun / Moon)
+    // 4. Directional Light (Sun / Moon) - ONLY shadow-casting light in scene
     const sunX = Math.cos(alpha) * 45;
     const sunY = rawSin * 45;
     const sunZ = Math.sin(alpha) * 22;
@@ -83,35 +79,27 @@ function DayNightLighting({
 
       // Base color between cool moon and warm daylight
       const lightCol = new THREE.Color().lerpColors(nightMoonColor.current, daySunColor.current, dayFactor);
-      // Visibly blend warm orange/pink sunset glow during dusk and dawn
-      const warmSkyTint = isDusk ? duskAmberColor.current : dawnPinkColor.current;
+      // Strictly warm amber/orange tint during dusk and dawn (NO pink/coral)
+      const warmSkyTint = isDusk ? duskAmberColor.current : dawnAmberColor.current;
       lightCol.lerp(warmSkyTint, twilightFactor * 0.7);
       dirLightRef.current.color.copy(lightCol);
 
-      // Night moon light raised to 0.65 for high readability!
+      // Night moon light raised to 0.65 for high street readability
       dirLightRef.current.intensity = THREE.MathUtils.lerp(0.65, 2.0, dayFactor);
     }
 
-    // 5. Ambient Lighting (Raised to 0.32 at night so street, props, and character are clearly readable)
-    if (ambientLightRef.current) {
-      ambientLightRef.current.intensity = THREE.MathUtils.lerp(0.32, 0.65, dayFactor);
-      const ambCol = new THREE.Color().lerpColors(nightAmbientColor.current, dayAmbientColor.current, dayFactor);
-      ambCol.lerp(duskAmbientColor.current, twilightFactor * 0.45);
-      ambientLightRef.current.color.copy(ambCol);
-    }
-
-    // 6. Hemisphere Lighting (Raised to 0.38 at night for soft bounce)
+    // 5. Hemisphere Lighting (Ambient ground/sky bounce: replaces separate ambientLight)
     if (hemiLightRef.current) {
-      hemiLightRef.current.intensity = THREE.MathUtils.lerp(0.38, 0.80, dayFactor);
+      hemiLightRef.current.intensity = THREE.MathUtils.lerp(0.42, 0.85, dayFactor);
       const skyCol = new THREE.Color().lerpColors(nightHemiSky.current, dayHemiSky.current, dayFactor);
       skyCol.lerp(duskHemiSky.current, twilightFactor * 0.6);
       hemiLightRef.current.color.copy(skyCol);
     }
 
-    // 7. Dynamic Camera Tone Mapping Exposure
+    // 6. Dynamic Camera Tone Mapping Exposure
     state.gl.toneMappingExposure = THREE.MathUtils.lerp(0.95, 1.15, dayFactor);
 
-    // 8. Dynamic Fog & Background (Visible warm orange/pink sky & fog in dusk/dawn)
+    // 7. Dynamic Fog & Background (Strictly warm amber dusk/dawn to deep navy blue night; NO purple)
     const baseFog = new THREE.Color().lerpColors(nightFogColor.current, dayFogColor.current, dayFactor);
     const twilightFog = isDusk ? duskFogColor.current : dawnFogColor.current;
     const currentFog = baseFog.clone().lerp(twilightFog, twilightFactor * 0.75);
@@ -123,7 +111,7 @@ function DayNightLighting({
       state.scene.fog.far = THREE.MathUtils.lerp(65, 90, dayFactor);
     }
 
-    // 9. Sky Scattering (Dusk & Dawn high Rayleigh scattering for warm orange/pink horizon)
+    // 8. Sky Scattering (Capped Rayleigh <= 1.4 to strictly prevent purple/magenta scattering at horizon)
     if (skyRef.current && skyRef.current.material) {
       const shaderMat = skyRef.current.material as THREE.ShaderMaterial;
       if (shaderMat.uniforms) {
@@ -132,24 +120,25 @@ function DayNightLighting({
         }
         if (shaderMat.uniforms.turbidity) {
           shaderMat.uniforms.turbidity.value = THREE.MathUtils.lerp(
-            3 + twilightFactor * 12,
-            6 + twilightFactor * 8,
+            4 + twilightFactor * 4,
+            6,
             dayFactor
           );
         }
         if (shaderMat.uniforms.rayleigh) {
+          // Keep rayleigh low so sunlight scatters into golden amber, never purple/magenta
           shaderMat.uniforms.rayleigh.value = THREE.MathUtils.lerp(
-            0.5 + twilightFactor * 5.0,
-            1.5 + twilightFactor * 4.0,
+            0.4 + twilightFactor * 0.8,
+            1.2,
             dayFactor
           );
         }
       }
     }
 
-    // 10. Throttled UI update (notifies parent of continuous dayFactor)
+    // 9. Throttled UI update (at most 10 times per second = 100ms interval)
     const now = state.clock.getElapsedTime();
-    if (now - lastUiUpdate.current > 0.08) {
+    if (now - lastUiUpdate.current >= 0.1) {
       lastUiUpdate.current = now;
       onDayNightChange(dayFactor, t);
     }
@@ -157,18 +146,17 @@ function DayNightLighting({
 
   return (
     <>
-      {/* Ambient & Hemisphere Lighting */}
-      <ambientLight ref={ambientLightRef} intensity={0.5} />
-      <hemisphereLight ref={hemiLightRef} args={["#bae6fd", "#e2e8f0", 0.6]} />
+      {/* 1 Hemisphere Light (Sky & Ground bounce) */}
+      <hemisphereLight ref={hemiLightRef} args={["#bae6fd", "#1e293b", 0.65]} />
 
-      {/* Single Main Directional Light (Sun/Moon) - ONLY light that casts shadows */}
+      {/* Exactly 1 Directional Light (Sun/Moon) - 1024x1024 Shadow Map */}
       <directionalLight
         ref={dirLightRef}
         position={[25, 45, 20]}
         intensity={1.3}
         castShadow
-        shadow-mapSize-width={2048}
-        shadow-mapSize-height={2048}
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
         shadow-camera-left={-30}
         shadow-camera-right={30}
         shadow-camera-top={30}
@@ -176,28 +164,33 @@ function DayNightLighting({
         shadow-bias={-0.0001}
       />
 
-      {/* Sky Component */}
+      {/* Procedural Sky Component (No runtime HDR download) */}
       <Sky
         ref={skyRef}
         distance={450000}
         sunPosition={[20, 30, 20]}
         inclination={0.6}
         azimuth={0.25}
-        turbidity={8}
-        rayleigh={2}
+        turbidity={6}
+        rayleigh={1.2}
       />
 
       {/* Stars (Faded in at night) */}
-      <Stars radius={50} depth={30} count={2200} factor={4} saturation={0} fade speed={1} />
+      <Stars radius={50} depth={30} count={1800} factor={4} saturation={0} fade speed={1} />
     </>
   );
 }
 
 export default function WorldScene() {
+  const containerRef = useRef<HTMLDivElement>(null);
+
   // Global timeOfDay: start in daytime at 0.25 (12:00 PM High Noon)
   const timeOfDayRef = useRef(0.25);
   const [timeOfDayState, setTimeOfDayState] = useState(0.25);
   const [dayFactorState, setDayFactorState] = useState(1.0);
+
+  // Pixel ratio quality scaling
+  const [dpr, setDpr] = useState(1.5);
 
   // Interaction states
   const [isBillboardOpen, setIsBillboardOpen] = useState(false);
@@ -209,16 +202,18 @@ export default function WorldScene() {
   const [isSitting, setIsSitting] = useState(false);
   const [targetIsDay, setTargetIsDay] = useState(false);
 
-  // Debug colliders flag (?debug=colliders)
+  // Debug flags (?debug=colliders, ?debug=perf)
   const [isDebugColliders, setIsDebugColliders] = useState(false);
+  const [isDebugPerf, setIsDebugPerf] = useState(false);
 
   const { theme, setTheme } = useTheme();
 
   useEffect(() => {
-    // Check for ?debug=colliders in URL query
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      setIsDebugColliders(params.get("debug") === "colliders");
+      const debugVal = params.get("debug");
+      setIsDebugColliders(debugVal === "colliders" || params.has("colliders"));
+      setIsDebugPerf(debugVal === "perf" || params.has("perf"));
     }
 
     try {
@@ -237,9 +232,45 @@ export default function WorldScene() {
     return () => clearTimeout(timer);
   }, [setTheme]);
 
-  // Handle Day/Night sync with continuous dayFactor and smooth class flip
+  // Handle Day/Night sync throttled to 10Hz max: directly writes CSS variables to container DOM
   const handleDayNightChange = useCallback(
     (dayFactor: number, timeVal: number) => {
+      // Direct DOM CSS variable update (avoids React re-rendering container styling)
+      if (containerRef.current) {
+        const rBg = Math.round(10 + (250 - 10) * dayFactor);
+        const gBg = Math.round(12 + (248 - 12) * dayFactor);
+        const bBg = Math.round(18 + (240 - 18) * dayFactor);
+        const aBg = (0.88 + 0.04 * dayFactor).toFixed(2);
+        const cardBg = `rgba(${rBg}, ${gBg}, ${bBg}, ${aBg})`;
+
+        const rBd = Math.round(39 + (212 - 39) * dayFactor);
+        const gBd = Math.round(39 + (212 - 39) * dayFactor);
+        const bBd = Math.round(42 + (216 - 42) * dayFactor);
+        const cardBorder = `rgba(${rBd}, ${gBd}, ${bBd}, 0.82)`;
+
+        const rTx = Math.round(244 + (24 - 244) * dayFactor);
+        const gTx = Math.round(244 + (24 - 244) * dayFactor);
+        const bTx = Math.round(245 + (27 - 245) * dayFactor);
+        const textPrimary = `rgba(${rTx}, ${gTx}, ${bTx}, 0.95)`;
+
+        const rMu = Math.round(161 + (113 - 161) * dayFactor);
+        const gMu = Math.round(161 + (113 - 161) * dayFactor);
+        const bMu = Math.round(170 + (122 - 170) * dayFactor);
+        const textMuted = `rgba(${rMu}, ${gMu}, ${bMu}, 0.9)`;
+
+        const rAc = Math.round(16 + (5 - 16) * dayFactor);
+        const gAc = Math.round(185 + (150 - 185) * dayFactor);
+        const bAc = Math.round(129 + (105 - 129) * dayFactor);
+        const accentColor = `rgb(${rAc}, ${gAc}, ${bAc})`;
+
+        const style = containerRef.current.style;
+        style.setProperty("--world-ui-bg", cardBg);
+        style.setProperty("--world-ui-border", cardBorder);
+        style.setProperty("--world-ui-text", textPrimary);
+        style.setProperty("--world-ui-muted", textMuted);
+        style.setProperty("--world-ui-accent", accentColor);
+      }
+
       setDayFactorState(dayFactor);
       setTimeOfDayState(timeVal);
 
@@ -310,49 +341,12 @@ export default function WorldScene() {
     }
   }, [isSleeping, dayFactorState, setTheme]);
 
-  // Interpolate CSS variables continuously from dayFactor
-  const cssVars = useMemo(() => {
-    const rBg = Math.round(10 + (250 - 10) * dayFactorState);
-    const gBg = Math.round(12 + (248 - 12) * dayFactorState);
-    const bBg = Math.round(18 + (240 - 18) * dayFactorState);
-    const aBg = (0.88 + 0.04 * dayFactorState).toFixed(2);
-    const cardBg = `rgba(${rBg}, ${gBg}, ${bBg}, ${aBg})`;
-
-    const rBd = Math.round(39 + (212 - 39) * dayFactorState);
-    const gBd = Math.round(39 + (212 - 39) * dayFactorState);
-    const bBd = Math.round(42 + (216 - 42) * dayFactorState);
-    const cardBorder = `rgba(${rBd}, ${gBd}, ${bBd}, 0.82)`;
-
-    const rTx = Math.round(244 + (24 - 244) * dayFactorState);
-    const gTx = Math.round(244 + (24 - 244) * dayFactorState);
-    const bTx = Math.round(245 + (27 - 245) * dayFactorState);
-    const textPrimary = `rgba(${rTx}, ${gTx}, ${bTx}, 0.95)`;
-
-    const rMu = Math.round(161 + (113 - 161) * dayFactorState);
-    const gMu = Math.round(161 + (113 - 161) * dayFactorState);
-    const bMu = Math.round(170 + (122 - 170) * dayFactorState);
-    const textMuted = `rgba(${rMu}, ${gMu}, ${bMu}, 0.9)`;
-
-    const rAc = Math.round(16 + (5 - 16) * dayFactorState);
-    const gAc = Math.round(185 + (150 - 185) * dayFactorState);
-    const bAc = Math.round(129 + (105 - 129) * dayFactorState);
-    const accentColor = `rgb(${rAc}, ${gAc}, ${bAc})`;
-
-    return {
-      "--world-ui-bg": cardBg,
-      "--world-ui-border": cardBorder,
-      "--world-ui-text": textPrimary,
-      "--world-ui-muted": textMuted,
-      "--world-ui-accent": accentColor,
-    } as React.CSSProperties;
-  }, [dayFactorState]);
-
   const isNightBool = dayFactorState < 0.5;
 
   return (
     <div
+      ref={containerRef}
       className="relative w-full h-screen bg-black overflow-hidden select-none"
-      style={cssVars}
     >
       {/* Drei Loading Screen with Skip Button */}
       <WorldLoadingScreen manualFinished={sceneReady} />
@@ -362,6 +356,9 @@ export default function WorldScene() {
 
       {/* Fullscreen Fade to Black during Sleep */}
       <SleepFadeOverlay isSleeping={isSleeping} targetIsDay={targetIsDay} />
+
+      {/* Performance Monitor Overlay (?debug=perf) */}
+      <PerfHUD isDebugPerf={isDebugPerf} />
 
       {/* Top HUD with persistent 'Switch to Classic Site', Time Display, and [E] prompt */}
       <WorldHUD
@@ -393,6 +390,7 @@ export default function WorldScene() {
       {/* Main 3D Canvas */}
       <Canvas
         shadows
+        dpr={dpr}
         camera={{ position: [0, 3, 5], fov: 55 }}
         className="w-full h-full"
         gl={{
@@ -403,6 +401,16 @@ export default function WorldScene() {
           powerPreference: "high-performance",
         }}
       >
+        {/* Adaptive DPR & Dynamic Performance Monitoring */}
+        <AdaptiveDpr pixelated />
+        <PerformanceMonitor
+          onIncline={() => setDpr(1.5)}
+          onDecline={() => setDpr(1.0)}
+        />
+
+        {/* Live Performance Stats & Light Counter (?debug=perf) */}
+        <PerfReporter isDebugPerf={isDebugPerf} />
+
         <fog attach="fog" args={["#8fa0b5", 26, 85]} />
 
         {/* Dynamic Day/Night Lighting, Sun/Moon, Sky, and Fog */}
@@ -411,9 +419,14 @@ export default function WorldScene() {
           onDayNightChange={handleDayNightChange}
         />
 
-        {/* Rapier Physics World (with debug flag ?debug=colliders) */}
+        {/* Rapier Physics World (60Hz fixed step + interpolated visual bodies) */}
         <Suspense fallback={null}>
-          <Physics debug={isDebugColliders} gravity={[0, -9.81, 0]}>
+          <Physics
+            timeStep={1 / 60}
+            interpolate
+            debug={isDebugColliders}
+            gravity={[0, -9.81, 0]}
+          >
             {/* City Block with Props, Colliders & Billboard */}
             <CityBlock
               isBillboardFocused={isBillboardOpen}
@@ -430,18 +443,18 @@ export default function WorldScene() {
           </Physics>
         </Suspense>
 
-        {/* Post-Processing Bloom & Vignette (smoothly interpolated) */}
+        {/* Post-Processing Bloom at half resolution & Vignette */}
         <EffectComposer>
           <Bloom
-            luminanceThreshold={THREE.MathUtils.lerp(0.55, 1.15, dayFactorState)}
+            luminanceThreshold={0.8}
             luminanceSmoothing={0.15}
-            intensity={THREE.MathUtils.lerp(0.65, 0.12, dayFactorState)}
-            height={300}
+            intensity={0.35}
+            height={240}
           />
           <Vignette
             eskil={false}
             offset={0.12}
-            darkness={THREE.MathUtils.lerp(0.85, 0.25, dayFactorState)}
+            darkness={0.4}
           />
         </EffectComposer>
       </Canvas>
