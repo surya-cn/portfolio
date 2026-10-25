@@ -60,8 +60,7 @@ export function toInteractionTarget(
  * Generates interactive sign and kiosk targets for the Central City Block.
  * Contains exactly:
  * 1. Single Wayfinding Sign at spawn pointing to Portal Plaza with live distance.
- * 2. Travel Map Kiosk at spawn.
- * 3. Travel Map Kiosk in Portal Plaza.
+ * 2. Travel Map Kiosk in Portal Plaza.
  */
 export function getCitySignTargets(playerPos: THREE.Vector3): SignTargetDef[] {
   // Live distance from player to the Portal Plaza center [0, 0, -56]
@@ -83,21 +82,7 @@ export function getCitySignTargets(playerPos: THREE.Vector3): SignTargetDef[] {
       activeDistrictId: "arcade",
     },
 
-    // 2. Travel Map Kiosk at Spawn (East sidewalk at [3.5, 0.2, 2.0], facing West)
-    {
-      id: "kiosk-spawn",
-      name: "TRAVEL MAP",
-      signType: "kiosk",
-      plateCenter: [3.5, 1.1, 2.0],
-      faceNormal: [-1, 0, 0], // Facing West towards avenue
-      cameraPos: [1.7, 1.45, 2.0], // Squarely 1.8m in front of console screen
-      lookAt: [3.5, 1.05, 2.0],
-      destination: "TRAVEL MAP",
-      distance: "STAND",
-      subtitle: "DISTRICT TRANSIT NETWORK // PRESS [E] TO TRAVEL",
-    },
-
-    // 3. Travel Map Kiosk in Portal Plaza (East sidewalk at [4.5, 0.2, -50.0], facing West)
+    // 2. Travel Map Kiosk in Portal Plaza (East sidewalk at [4.5, 0.2, -50.0], facing West)
     {
       id: "kiosk-plaza",
       name: "TRAVEL MAP",
@@ -108,7 +93,7 @@ export function getCitySignTargets(playerPos: THREE.Vector3): SignTargetDef[] {
       lookAt: [4.5, 1.05, -50.0],
       destination: "TRAVEL MAP",
       distance: "STAND",
-      subtitle: "DISTRICT TRANSIT NETWORK // PRESS [E] TO TRAVEL",
+      subtitle: "DISTRICT TRANSIT NETWORK // OPERATE PORTALS",
     },
   ];
 }

@@ -24,6 +24,12 @@ import DeviceBenchmarkPrompt from "./DeviceBenchmarkPrompt";
 import { PerfHUD, PerfReporter } from "./PerfMonitor";
 import { useTheme } from "@/components/layout/ThemeProvider";
 import { WORLD_DISTRICTS, DistrictConfig } from "./worldConfig";
+import {
+  PortalState,
+  PortalFramingDef,
+  PORTAL_FRAMING_CONFIG,
+  getPortalWorldPosition,
+} from "./portalState";
 
 // Lazy-load district scene modules
 const CityBlock = lazy(() => import("./CityBlock"));
@@ -71,6 +77,79 @@ function FrameThrottler({ throttled }: { throttled: boolean }) {
       state.gl.render(state.scene, state.camera);
     }
   }, 1);
+  return null;
+}
+
+// 3D Scene Portal State Machine Controller (Drives uBoot 0 -> 1 in 1.8s, shutdown in 1.0s, auto-shutdown after 60s or >30m)
+function PortalStateMachineController({
+  portalState,
+  setPortalState,
+  activePortalId,
+  setActivePortalId,
+  uBoot,
+  setUBoot,
+  playerPosRef,
+  currentDistrict,
+}: {
+  portalState: PortalState;
+  setPortalState: (s: PortalState) => void;
+  activePortalId: string | null;
+  setActivePortalId: (id: string | null) => void;
+  uBoot: number;
+  setUBoot: React.Dispatch<React.SetStateAction<number>>;
+  playerPosRef: React.MutableRefObject<THREE.Vector3>;
+  currentDistrict: string;
+}) {
+  const onlineTimerRef = useRef(0);
+
+  useFrame((_, delta) => {
+    // 1. BOOTING: 1.8 seconds (uBoot goes 0 -> 1)
+    if (portalState === "BOOTING") {
+      setUBoot((prev) => {
+        const next = Math.min(1.0, prev + delta / 1.8);
+        if (next >= 1.0) {
+          setPortalState("ONLINE");
+          onlineTimerRef.current = 0;
+        }
+        return next;
+      });
+    }
+    // 2. SHUTTING_DOWN: 1.0 second (uBoot goes 1 -> 0)
+    else if (portalState === "SHUTTING_DOWN") {
+      setUBoot((prev) => {
+        const next = Math.max(0.0, prev - delta / 1.0);
+        if (next <= 0.0) {
+          setPortalState("OFF");
+          setActivePortalId(null);
+        }
+        return next;
+      });
+    }
+    // 3. ONLINE: auto-shutdown after 60s unused or when player > 30m away
+    else if (portalState === "ONLINE" && activePortalId) {
+      onlineTimerRef.current += delta;
+      const portalPos = getPortalWorldPosition(currentDistrict, activePortalId);
+      const p = playerPosRef.current;
+      const dist = Math.hypot(p.x - portalPos[0], p.z - portalPos[2]);
+
+      // Auto-shutdown check
+      if (onlineTimerRef.current >= 60.0 || dist > 30.0) {
+        setPortalState("SHUTTING_DOWN");
+      }
+    }
+
+    // Expose live portal debug state to window for acceptance testing
+    if (typeof window !== "undefined") {
+      (window as unknown as { __portalState?: unknown }).__portalState = {
+        portalState,
+        activePortalId,
+        uBoot,
+        isOnline: portalState === "ONLINE",
+        onlineTimer: onlineTimerRef.current,
+      };
+    }
+  });
+
   return null;
 }
 
@@ -310,6 +389,12 @@ export default function WorldScene() {
   // Scene Manager: exactly one active district mounted at a time (default "city")
   const [currentDistrict, setCurrentDistrict] = useState<string>("city");
 
+  // Portal State Machine (OFF, BOOTING, ONLINE, SHUTTING_DOWN)
+  const [activePortalId, setActivePortalId] = useState<string | null>(null);
+  const [portalState, setPortalState] = useState<PortalState>("OFF");
+  const [uBoot, setUBoot] = useState<number>(0);
+  const [portalFramingTarget, setPortalFramingTarget] = useState<PortalFramingDef | null>(null);
+
   // Portal transition states
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [transitionTarget, setTransitionTarget] = useState<DistrictConfig | null>(null);
@@ -435,6 +520,12 @@ export default function WorldScene() {
               facing
             );
 
+            // Reset portals for newly arrived district: all portals start OFF, return kiosk opens return portal
+            setActivePortalId(null);
+            setPortalState("OFF");
+            setUBoot(0);
+            setPortalFramingTarget(null);
+
             // Settle and fade out transition overlay
             setTimeout(() => {
               setIsTransitioning(false);
@@ -445,6 +536,46 @@ export default function WorldScene() {
     },
     [isTransitioning]
   );
+
+  // Open Portal from Kiosk: closes panel, starts boot, eases camera to frame portal for ~2s
+  const handleOpenPortal = useCallback(
+    (targetDistrictId: string) => {
+      // 1. Close the kiosk panel
+      setIsFastTravelOpen(false);
+      setActiveInteraction(null);
+
+      const framingDef = PORTAL_FRAMING_CONFIG[currentDistrict]?.[targetDistrictId] || null;
+
+      // 2. If already ONLINE: just frame it
+      if (activePortalId === targetDistrictId && portalState === "ONLINE") {
+        if (framingDef) {
+          setPortalFramingTarget(framingDef);
+          setTimeout(() => {
+            setPortalFramingTarget(null);
+          }, 2000);
+        }
+        return;
+      }
+
+      // 3. Start portal boot animation
+      setActivePortalId(targetDistrictId);
+      setPortalState("BOOTING");
+
+      // 4. Frame portal for ~2.0s
+      if (framingDef) {
+        setPortalFramingTarget(framingDef);
+        setTimeout(() => {
+          setPortalFramingTarget(null);
+        }, 2000);
+      }
+    },
+    [activePortalId, portalState, currentDistrict]
+  );
+
+  // Skip camera cut immediately on any keypress (portal boot continues uninterrupted)
+  const handleSkipPortalFraming = useCallback(() => {
+    setPortalFramingTarget(null);
+  }, []);
 
   // Custom Interaction Trigger (Handles Signs, Cabinets, Pods, and Kiosks)
   const handleTriggerInteraction = useCallback(
@@ -588,7 +719,7 @@ export default function WorldScene() {
         progress={transitionProgress}
       />
 
-      {/* Fast Travel Directory Overlay (Triggered from Signposts) */}
+      {/* Fast Travel Portal Console (Triggered from Kiosks) */}
       <FastTravelOverlay
         isOpen={isFastTravelOpen}
         onClose={() => {
@@ -596,7 +727,9 @@ export default function WorldScene() {
           setActiveInteraction(null);
         }}
         currentDistrictId={currentDistrict}
-        onSelectDistrict={handlePortalTransition}
+        onOpenPortal={handleOpenPortal}
+        activePortalId={activePortalId}
+        portalState={portalState}
         dayFactor={dayFactorState}
       />
 
@@ -620,21 +753,23 @@ export default function WorldScene() {
         dayFactor={dayFactorState}
       />
 
-      {/* Top Centre Compass Strip (Adapts per district, hidden during interaction) */}
+      {/* Top Centre Compass Strip (Adapts per district, shows ONLINE marker when active) */}
       <WorldCompass
         playerPosRef={playerPosRef}
         camYawRef={camYawRef}
         dayFactor={dayFactorState}
         currentDistrict={currentDistrict}
-        isHidden={isBillboardOpen || !!activeInteraction || isFastTravelOpen}
+        isHidden={isBillboardOpen || !!activeInteraction || isFastTravelOpen || !!portalFramingTarget}
+        isPortalOnline={portalState === "ONLINE"}
       />
 
-      {/* Bottom Right Minimap with M Toggle (Adapts per district) */}
+      {/* Bottom Right Minimap with M Toggle (Adapts per district, shows ONLINE marker when active) */}
       <WorldMinimap
         playerPosRef={playerPosRef}
         camYawRef={camYawRef}
         dayFactor={dayFactorState}
         currentDistrict={currentDistrict}
+        isPortalOnline={portalState === "ONLINE"}
       />
 
       {/* Custom Interaction Overlay for Arcade Cabinets & Project Pods */}
@@ -708,6 +843,18 @@ export default function WorldScene() {
           currentDistrict={currentDistrict}
         />
 
+        {/* Portal State Machine Controller (Drives boot, shutdown, auto-timeout) */}
+        <PortalStateMachineController
+          portalState={portalState}
+          setPortalState={setPortalState}
+          activePortalId={activePortalId}
+          setActivePortalId={setActivePortalId}
+          uBoot={uBoot}
+          setUBoot={setUBoot}
+          playerPosRef={playerPosRef}
+          currentDistrict={currentDistrict}
+        />
+
         {/* Rapier Physics World: exactly one district mounted at a time */}
         <Suspense fallback={null}>
           <Physics
@@ -725,6 +872,8 @@ export default function WorldScene() {
                 onPortalEnter={handlePortalTransition}
                 onPreloadDistrict={preloadDistrict}
                 onNearbyInteraction={setNearbyInteraction}
+                portalState={activePortalId === "arcade" ? portalState : "OFF"}
+                uBoot={activePortalId === "arcade" ? uBoot : 0}
               />
             )}
 
@@ -735,6 +884,8 @@ export default function WorldScene() {
                 onPortalEnter={handlePortalTransition}
                 onPreloadDistrict={preloadDistrict}
                 onInteractionTrigger={setNearbyInteraction}
+                portalState={activePortalId === "city" ? portalState : "OFF"}
+                uBoot={activePortalId === "city" ? uBoot : 0}
               />
             )}
 
@@ -756,6 +907,8 @@ export default function WorldScene() {
               camYawRef={camYawRef}
               viewDist={viewDist}
               currentDistrict={currentDistrict}
+              portalFramingTarget={portalFramingTarget}
+              onSkipPortalFraming={handleSkipPortalFraming}
             />
           </Physics>
         </Suspense>

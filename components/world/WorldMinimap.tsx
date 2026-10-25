@@ -8,12 +8,14 @@ interface WorldMinimapProps {
   camYawRef?: React.MutableRefObject<number>;
   dayFactor?: number;
   currentDistrict?: string;
+  isPortalOnline?: boolean;
 }
 
 export default function WorldMinimap({
   playerPosRef,
   camYawRef,
   currentDistrict = "city",
+  isPortalOnline = false,
 }: WorldMinimapProps) {
   // Start open on desktop (>=768px), closed on narrow screens
   const [isOpen, setIsOpen] = useState(true);
@@ -241,20 +243,26 @@ export default function WorldMinimap({
                     cx={toMapX(0)}
                     cy={toMapY(32)}
                     r={4.5}
-                    fill="#10b981"
-                    stroke="#34d399"
+                    fill={isPortalOnline ? "#10b981" : "#334155"}
+                    stroke={isPortalOnline ? "#34d399" : "#475569"}
                     strokeWidth="1"
                   />
                   <text
                     x={toMapX(0)}
                     y={toMapY(32) + 8}
-                    fill="#34d399"
+                    fill={isPortalOnline ? "#34d399" : "#94a3b8"}
                     fontSize="5"
                     fontWeight="bold"
                     textAnchor="middle"
                   >
                     CITY RETURN
                   </text>
+                  {isPortalOnline && (
+                    <g transform={`translate(${toMapX(0) - 8}, ${toMapY(32) + 10.5})`}>
+                      <rect width="16" height="4.5" rx="1.5" fill="#10b981" />
+                      <text x="8" y="3.3" fill="#0b1220" fontSize="3" fontWeight="900" textAnchor="middle">ONLINE</text>
+                    </g>
+                  )}
                 </>
               ) : (
                 /* ================= CITY DISTRICT MAP ================= */
@@ -351,25 +359,31 @@ export default function WorldMinimap({
                     PORTAL PLAZA
                   </text>
 
-                  {/* Arcade Portal (Active, North at z = -67) */}
+                  {/* Arcade Portal (North at z = -67) */}
                   <circle
                     cx={toMapX(0)}
                     cy={toMapY(-67)}
                     r={3}
-                    fill="#00f0ff"
-                    stroke="#f000ff"
+                    fill={isPortalOnline ? "#00f0ff" : "#1e293b"}
+                    stroke={isPortalOnline ? "#f000ff" : "#475569"}
                     strokeWidth="0.8"
                   />
                   <text
                     x={toMapX(0)}
                     y={toMapY(-67) - 4}
-                    fill="#38bdf8"
+                    fill={isPortalOnline ? "#38bdf8" : "#94a3b8"}
                     fontSize="4.5"
                     fontWeight="bold"
                     textAnchor="middle"
                   >
                     ARCADE ↑
                   </text>
+                  {isPortalOnline && (
+                    <g transform={`translate(${toMapX(0) - 8}, ${toMapY(-67) - 10.5})`}>
+                      <rect width="16" height="4.5" rx="1.5" fill="#00f0ff" />
+                      <text x="8" y="3.3" fill="#0b1220" fontSize="3" fontWeight="900" textAnchor="middle">ONLINE</text>
+                    </g>
+                  )}
                 </>
               )}
 

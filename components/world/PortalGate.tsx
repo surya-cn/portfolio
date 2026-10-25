@@ -2,6 +2,7 @@
 
 import Portal from "./Portal";
 import * as THREE from "three";
+import { PortalState } from "./portalState";
 
 export interface PortalGateProps {
   position: [number, number, number];
@@ -16,6 +17,8 @@ export interface PortalGateProps {
   onPreload?: (districtId: string) => void;
   themeColor?: string;
   includeAlcove?: boolean;
+  state?: PortalState;
+  uBoot?: number;
 }
 
 export default function PortalGate({
@@ -31,6 +34,8 @@ export default function PortalGate({
   onPreload,
   themeColor = "#00f0ff",
   includeAlcove = true,
+  state: portalState = "OFF",
+  uBoot = 0,
 }: PortalGateProps) {
   return (
     <Portal
@@ -46,6 +51,8 @@ export default function PortalGate({
       onPreload={onPreload}
       themeColor={themeColor}
       includeAlcove={includeAlcove}
+      state={portalState}
+      uBoot={uBoot}
     />
   );
 }

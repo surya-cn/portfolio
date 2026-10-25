@@ -4,12 +4,13 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RigidBody, CuboidCollider } from "@react-three/rapier";
 import * as THREE from "three";
+import { PortalState } from "./portalState";
 
 export interface PortalProps {
   id: string; // "arcade" | "valley" | "skills" | "contact" | "city"
   name: string;
   subtitle?: string;
-  isActive: boolean;
+  isActive: boolean; // active-capable vs dormant
   position: [number, number, number];
   rotationY?: number;
   dayFactor?: number;
@@ -18,12 +19,14 @@ export interface PortalProps {
   onPreload?: (districtId: string) => void;
   themeColor?: string;
   includeAlcove?: boolean;
+  state?: PortalState;
+  uBoot?: number; // 0.0 (OFF) to 1.0 (ONLINE)
 }
 
 // =========================================================================
-// CUSTOM SWIRL SHADER MATERIAL (Fixed 3D plane mesh, circular mask)
+// CUSTOM SWIRL & BOOT SHADER MATERIAL (Single uBoot Uniform 0 to 1)
 // =========================================================================
-const SWIRL_VERTEX_SHADER = /* glsl */ `
+const PORTAL_VERTEX_SHADER = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -31,8 +34,9 @@ const SWIRL_VERTEX_SHADER = /* glsl */ `
   }
 `;
 
-const SWIRL_FRAGMENT_SHADER = /* glsl */ `
+const PORTAL_FRAGMENT_SHADER = /* glsl */ `
   uniform float uTime;
+  uniform float uBoot; // 0.0 (OFF) to 1.0 (ONLINE)
   uniform vec3 uColorA;
   uniform vec3 uColorB;
   uniform vec3 uCenterColor;
@@ -51,45 +55,73 @@ const SWIRL_FRAGMENT_SHADER = /* glsl */ `
     float angle = atan(pos.y, pos.x);
 
     // Exact circular mask: fits neatly inside the 3.0m width (r_max = 0.714)
-    float mask = 1.0 - smoothstep(0.66, 0.71, r);
-    if (mask <= 0.001) discard;
+    float archMask = 1.0 - smoothstep(0.66, 0.71, r);
+    if (archMask <= 0.001) discard;
 
-    // Dynamic swirling vortex spiral
+    // 1. BASE DARK GLASS & SLOW AMBER STANDBY GLOW (When OFF / Iris Closed)
+    float amberPulse = sin(uTime * 1.8) * 0.25 + 0.75;
+    vec3 glassCol = vec3(0.043, 0.070, 0.125); // #0b1220 deep panel tone
+    vec3 amberStandby = vec3(0.984, 0.749, 0.141) * 0.16 * amberPulse * (1.0 - uBoot);
+    vec3 baseGlass = glassCol + amberStandby;
+
+    // 2. SCAN LINE SWEEP (Sweeps top to bottom as uBoot goes 0.05 -> 0.60)
+    float scanPos = 1.0 - smoothstep(0.05, 0.60, uBoot);
+    float scanDist = abs(vUv.y - scanPos);
+    float scanLine = smoothstep(0.055, 0.0, scanDist) * smoothstep(0.02, 0.15, uBoot) * (1.0 - smoothstep(0.60, 0.75, uBoot));
+    vec3 scanCol = mix(vec3(0.984, 0.749, 0.141), uColorA, smoothstep(0.15, 0.45, uBoot)) * scanLine * 3.8;
+
+    // 3. IRIS EXPANSION (Expands from center r=0 to r=0.70 as uBoot goes 0.15 -> 0.85)
+    float maxIris = 0.70;
+    float irisProgress = smoothstep(0.15, 0.85, uBoot);
+    float currentIrisRadius = irisProgress * maxIris;
+    float irisMask = 1.0 - smoothstep(max(0.0, currentIrisRadius - 0.04), currentIrisRadius + 0.01, r);
+    if (irisProgress <= 0.001) irisMask = 0.0;
+
+    // 4. DYNAMIC SWIRLING VORTEX SPIRAL (Inside the iris opening)
     float swirl = angle + r * 6.0 - uTime * 2.4;
     float spiralArms = sin(swirl * 3.0) * 0.5 + 0.5;
     float concentricRings = sin(r * 26.0 - uTime * 3.6) * 0.5 + 0.5;
 
     // Dual-tone color blend
-    vec3 col = mix(uColorA, uColorB, spiralArms);
-    col += concentricRings * 0.28 * uColorA;
+    vec3 swirlCol = mix(uColorA, uColorB, spiralArms);
+    swirlCol += concentricRings * 0.28 * uColorA;
 
     // Energetic core singularity
     float coreGlow = 1.0 - smoothstep(0.0, 0.24, r);
-    col = mix(col, uCenterColor, coreGlow * 0.95);
+    swirlCol = mix(swirlCol, uCenterColor, coreGlow * 0.95);
 
     // Event-horizon rim highlight
     float rimGlow = smoothstep(0.55, 0.69, r);
-    col += rimGlow * uColorB * 0.8;
+    swirlCol += rimGlow * uColorB * 0.8;
 
     // Night/day emissive balance
-    float intensity = mix(1.8, 1.35, uDayFactor);
-    col *= intensity;
+    float dayBal = mix(1.85, 1.35, uDayFactor);
+    swirlCol *= dayBal;
 
-    gl_FragColor = vec4(col, mask * 0.96);
+    // 5. SHORT BRIGHT FLASH (Near completion of boot, uBoot in [0.82, 0.96])
+    float flash = smoothstep(0.82, 0.89, uBoot) * (1.0 - smoothstep(0.89, 0.98, uBoot));
+    vec3 flashCol = vec3(1.0, 1.0, 1.0) * flash * 2.8;
+
+    // Final color blend: base glass -> swirl through expanding iris + scanline + flash
+    vec3 finalCol = mix(baseGlass, swirlCol, irisMask) + scanCol + flashCol;
+    float finalAlpha = mix(0.94, archMask * 0.96, irisMask);
+
+    gl_FragColor = vec4(finalCol, finalAlpha);
   }
 `;
 
-function createSwirlShaderMaterial(colorA: string, colorB: string) {
+function createPortalShaderMaterial(colorA: string, colorB: string) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
+      uBoot: { value: 0 },
       uColorA: { value: new THREE.Color(colorA) },
       uColorB: { value: new THREE.Color(colorB) },
       uCenterColor: { value: new THREE.Color("#ffffff") },
       uDayFactor: { value: 1.0 },
     },
-    vertexShader: SWIRL_VERTEX_SHADER,
-    fragmentShader: SWIRL_FRAGMENT_SHADER,
+    vertexShader: PORTAL_VERTEX_SHADER,
+    fragmentShader: PORTAL_FRAGMENT_SHADER,
     transparent: true,
     depthWrite: false,
     depthTest: true,
@@ -102,8 +134,14 @@ function createSwirlShaderMaterial(colorA: string, colorB: string) {
 // =========================================================================
 const CACHED_NAMEPLATE_TEX = new Map<string, THREE.Texture>();
 const CACHED_SHUTTER_TEX = new Map<string, THREE.Texture>();
+const CACHED_STANDBY_TEX = new Map<string, THREE.Texture>();
 
-function createPortalNameplateTexture(name: string, subtitle: string, isActive: boolean, themeColor: string) {
+function createPortalNameplateTexture(
+  name: string,
+  state: PortalState,
+  isActive: boolean,
+  themeColor: string
+) {
   if (typeof document === "undefined") return new THREE.Texture();
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -111,12 +149,16 @@ function createPortalNameplateTexture(name: string, subtitle: string, isActive: 
   const ctx = canvas.getContext("2d");
   if (!ctx) return new THREE.Texture();
 
-  // Dark slate stone background (albedo luminance >= 0.08, never pure black)
-  ctx.fillStyle = "#161f2e";
+  // Dark slate stone background (albedo luminance >= 0.08)
+  ctx.fillStyle = "#111827";
   ctx.fillRect(0, 0, 512, 128);
 
-  // Border with district theme accent
-  ctx.strokeStyle = isActive ? themeColor : "#475569";
+  const isOnline = isActive && state === "ONLINE";
+  const isBooting = isActive && state === "BOOTING";
+  const isShutting = isActive && state === "SHUTTING_DOWN";
+
+  // Border with district theme or amber warning
+  ctx.strokeStyle = isOnline ? themeColor : isBooting || isShutting ? "#fbbf24" : isActive ? "#334155" : "#475569";
   ctx.lineWidth = 6;
   ctx.strokeRect(6, 6, 500, 116);
 
@@ -128,21 +170,68 @@ function createPortalNameplateTexture(name: string, subtitle: string, isActive: 
   ctx.fillText(name.toUpperCase(), 256, 46);
 
   // Subtitle / Status
-  ctx.fillStyle = isActive ? themeColor : "#94a3b8";
-  ctx.font = "bold 20px monospace";
-  ctx.fillText(subtitle.toUpperCase(), 256, 88);
+  let subText = "[COMING SOON // SECTOR DORMANT]";
+  if (isActive) {
+    if (isOnline) subText = "⚡ PORTAL ONLINE // STEP THROUGH TO WARP";
+    else if (isBooting) subText = "⚡ INITIALIZING TRANSIT MATRIX...";
+    else if (isShutting) subText = "⚡ POWERING DOWN...";
+    else subText = "[ STANDBY // OFFLINE ]";
+  }
+
+  ctx.fillStyle = isOnline ? themeColor : isBooting || isShutting ? "#fbbf24" : "#94a3b8";
+  ctx.font = "bold 18px monospace";
+  ctx.fillText(subText, 256, 88);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.anisotropy = 8;
   return texture;
 }
 
-function getPortalNameplateTexture(name: string, subtitle: string, isActive: boolean, themeColor: string): THREE.Texture {
-  const key = `${name}_${subtitle}_${isActive}_${themeColor}`;
+function getPortalNameplateTexture(
+  name: string,
+  state: PortalState,
+  isActive: boolean,
+  themeColor: string
+): THREE.Texture {
+  const key = `${name}_${state}_${isActive}_${themeColor}`;
   if (!CACHED_NAMEPLATE_TEX.has(key)) {
-    CACHED_NAMEPLATE_TEX.set(key, createPortalNameplateTexture(name, subtitle, isActive, themeColor));
+    CACHED_NAMEPLATE_TEX.set(key, createPortalNameplateTexture(name, state, isActive, themeColor));
   }
   return CACHED_NAMEPLATE_TEX.get(key)!;
+}
+
+// Procedural texture for the amber STANDBY plate mounted on the arch
+function createStandbyPlateTexture() {
+  if (typeof document === "undefined") return new THREE.Texture();
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return new THREE.Texture();
+
+  ctx.fillStyle = "#0b1220";
+  ctx.fillRect(0, 0, 256, 64);
+
+  ctx.strokeStyle = "#d97706";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(3, 3, 250, 58);
+
+  ctx.fillStyle = "#fbbf24";
+  ctx.font = "900 24px monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("● STANDBY", 128, 32);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.anisotropy = 8;
+  return texture;
+}
+
+function getStandbyPlateTexture(): THREE.Texture {
+  if (!CACHED_STANDBY_TEX.has("standby")) {
+    CACHED_STANDBY_TEX.set("standby", createStandbyPlateTexture());
+  }
+  return CACHED_STANDBY_TEX.get("standby")!;
 }
 
 // Procedural texture for dormant sealed door with hazard stripes & "COMING SOON"
@@ -150,15 +239,13 @@ function createDormantShutterTexture(name: string) {
   if (typeof document === "undefined") return new THREE.Texture();
   const canvas = document.createElement("canvas");
   canvas.width = 512;
-  canvas.height = 716; // Matches 3.0m x 4.2m opening aspect ratio
+  canvas.height = 716;
   const ctx = canvas.getContext("2d");
   if (!ctx) return new THREE.Texture();
 
-  // Heavy steel shutter base (luminance ~0.14 >= 0.08)
   ctx.fillStyle = "#222c3d";
   ctx.fillRect(0, 0, 512, 716);
 
-  // Horizontal corrugated steel slats
   for (let y = 0; y < 716; y += 32) {
     ctx.fillStyle = "#1c2533";
     ctx.fillRect(0, y, 512, 14);
@@ -169,13 +256,11 @@ function createDormantShutterTexture(name: string) {
     ctx.strokeRect(0, y, 512, 32);
   }
 
-  // Heavy vertical reinforced structural struts
   ctx.fillStyle = "#18212e";
   ctx.fillRect(16, 0, 24, 716);
   ctx.fillRect(472, 0, 24, 716);
   ctx.fillRect(244, 0, 24, 716);
 
-  // Rivet details along vertical struts
   ctx.fillStyle = "#475569";
   for (let y = 16; y < 716; y += 48) {
     ctx.beginPath(); ctx.arc(28, y, 4, 0, Math.PI * 2); ctx.fill();
@@ -183,17 +268,14 @@ function createDormantShutterTexture(name: string) {
     ctx.beginPath(); ctx.arc(484, y, 4, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Central Caution Warning Plate
   const px = 40;
   const py = 260;
   const pw = 432;
   const ph = 196;
 
-  // Plate shadow & back
   ctx.fillStyle = "#141d29";
   ctx.fillRect(px, py, pw, ph);
 
-  // Hazard diagonal stripes top and bottom banner
   const drawHazardStripes = (hx: number, hy: number, hw: number, hh: number) => {
     ctx.save();
     ctx.beginPath();
@@ -217,7 +299,6 @@ function createDormantShutterTexture(name: string) {
   drawHazardStripes(px, py, pw, 24);
   drawHazardStripes(px, py + ph - 24, pw, 24);
 
-  // Warning Notice Text
   ctx.fillStyle = "#f8fafc";
   ctx.font = "900 28px monospace, sans-serif";
   ctx.textAlign = "center";
@@ -232,7 +313,6 @@ function createDormantShutterTexture(name: string) {
   ctx.font = "bold 18px monospace";
   ctx.fillText(`${name.toUpperCase()} // COMING SOON`, 256, py + 142);
 
-  // Plate border
   ctx.strokeStyle = "#f59e0b";
   ctx.lineWidth = 4;
   ctx.strokeRect(px, py, pw, ph);
@@ -249,7 +329,7 @@ function getDormantShutterTexture(name: string): THREE.Texture {
   return CACHED_SHUTTER_TEX.get(name)!;
 }
 
-// Shared architectural materials for arch frame and alcove walls (luminance >= 0.08)
+// Shared architectural materials
 let CACHED_PORTAL_MATERIALS: {
   frameMat: THREE.MeshStandardMaterial;
   trimMat: THREE.MeshStandardMaterial;
@@ -260,25 +340,21 @@ let CACHED_PORTAL_MATERIALS: {
 function getPortalMaterials() {
   if (!CACHED_PORTAL_MATERIALS) {
     CACHED_PORTAL_MATERIALS = {
-      // Dark slate arch pillar frame (luminance ~0.12 >= 0.08)
       frameMat: new THREE.MeshStandardMaterial({
         color: "#1e293b",
         metalness: 0.85,
         roughness: 0.25,
       }),
-      // Lintel trim beam
       trimMat: new THREE.MeshStandardMaterial({
         color: "#273244",
         metalness: 0.75,
         roughness: 0.35,
       }),
-      // Recessed alcove back and side walls
       alcoveWallMat: new THREE.MeshStandardMaterial({
         color: "#1c2536",
         roughness: 0.85,
         metalness: 0.2,
       }),
-      // Alcove ceiling / roof
       alcoveRoofMat: new THREE.MeshStandardMaterial({
         color: "#18212f",
         roughness: 0.9,
@@ -290,12 +366,11 @@ function getPortalMaterials() {
 }
 
 // =========================================================================
-// REUSABLE PORTAL COMPONENT
+// REUSABLE PORTAL COMPONENT WITH STATE MACHINE & ANIMATION
 // =========================================================================
 export default function Portal({
   id,
   name,
-  subtitle,
   isActive,
   position,
   rotationY = 0,
@@ -305,65 +380,131 @@ export default function Portal({
   onPreload,
   themeColor = "#00f0ff",
   includeAlcove = true,
+  state: portalState = "OFF",
+  uBoot = 0,
 }: PortalProps) {
   const outerRingRef = useRef<THREE.Mesh>(null);
   const innerRingRef = useRef<THREE.Mesh>(null);
+  const floorRingRef = useRef<THREE.Mesh>(null);
   const swirlMaterialRef = useRef<THREE.ShaderMaterial | null>(null);
+
+  // Trim light strip mesh refs for the chase animation
+  const leftTrimRef = useRef<THREE.MeshBasicMaterial>(null);
+  const topTrimRef = useRef<THREE.MeshBasicMaterial>(null);
+  const rightTrimRef = useRef<THREE.MeshBasicMaterial>(null);
+  const standbyLightRef = useRef<THREE.MeshBasicMaterial>(null);
 
   const hasPreloaded = useRef(false);
   const hasTriggeredEnter = useRef(false);
 
-  const defaultSub = isActive ? "⚡ PORTAL ACTIVE // ENTER TO WARP" : "[COMING SOON // SECTOR DORMANT]";
-  const subText = subtitle || defaultSub;
-
   const { frameMat, trimMat, alcoveWallMat, alcoveRoofMat } = useMemo(() => getPortalMaterials(), []);
 
-  // Custom swirl ShaderMaterial with circular mask
+  // Portal Opening ShaderMaterial
   const swirlMat = useMemo(() => {
     if (!isActive) return null;
-    const mat = createSwirlShaderMaterial(themeColor, "#f000ff");
+    const mat = createPortalShaderMaterial(themeColor, "#f000ff");
     swirlMaterialRef.current = mat;
     return mat;
   }, [isActive, themeColor]);
 
-  // Nameplate and shutter textures
+  // Textures
   const nameplateTex = useMemo(
-    () => getPortalNameplateTexture(name, subText, isActive, themeColor),
-    [name, subText, isActive, themeColor]
+    () => getPortalNameplateTexture(name, portalState, isActive, themeColor),
+    [name, portalState, isActive, themeColor]
   );
   const shutterTex = useMemo(() => (!isActive ? getDormantShutterTexture(name) : null), [isActive, name]);
+  const standbyTex = useMemo(() => getStandbyPlateTexture(), []);
 
-  // Update swirl time uniform & handle warp triggers in useFrame
+  // Update swirl time uniform, chase animation, and triggers in useFrame
   useFrame((state, delta) => {
+    const elapsed = state.clock.getElapsedTime();
+
     if (isActive) {
       if (swirlMaterialRef.current) {
-        swirlMaterialRef.current.uniforms.uTime.value = state.clock.getElapsedTime();
+        swirlMaterialRef.current.uniforms.uTime.value = elapsed;
+        swirlMaterialRef.current.uniforms.uBoot.value = uBoot;
         swirlMaterialRef.current.uniforms.uDayFactor.value = dayFactor;
       }
-      if (outerRingRef.current) outerRingRef.current.rotation.z += delta * 0.7;
-      if (innerRingRef.current) innerRingRef.current.rotation.z -= delta * 1.1;
+
+      // Neon torus rings rotate and expand with iris
+      if (outerRingRef.current) {
+        outerRingRef.current.rotation.z += delta * 0.7;
+        const ringScale = Math.max(0.001, uBoot);
+        outerRingRef.current.scale.set(ringScale, ringScale, ringScale);
+        outerRingRef.current.visible = uBoot > 0.15;
+      }
+      if (innerRingRef.current) {
+        innerRingRef.current.rotation.z -= delta * 1.1;
+        const ringScale = Math.max(0.001, uBoot);
+        innerRingRef.current.scale.set(ringScale, ringScale, ringScale);
+        innerRingRef.current.visible = uBoot > 0.15;
+      }
+
+      // 1. FRAME TRIM LIGHT CHASE ANIMATION:
+      // Left pillar chase: uBoot in [0.05, 0.35]
+      // Top arch chase:    uBoot in [0.35, 0.65]
+      // Right pillar chase:uBoot in [0.65, 0.95]
+      const themeCol = new THREE.Color(themeColor);
+      const dimCol = new THREE.Color("#1e293b");
+
+      if (leftTrimRef.current) {
+        const pLeft = THREE.MathUtils.clamp((uBoot - 0.05) / 0.30, 0, 1);
+        leftTrimRef.current.color.copy(dimCol).lerp(themeCol, pLeft);
+      }
+      if (topTrimRef.current) {
+        const pTop = THREE.MathUtils.clamp((uBoot - 0.35) / 0.30, 0, 1);
+        topTrimRef.current.color.copy(dimCol).lerp(themeCol, pTop);
+      }
+      if (rightTrimRef.current) {
+        const pRight = THREE.MathUtils.clamp((uBoot - 0.65) / 0.30, 0, 1);
+        rightTrimRef.current.color.copy(dimCol).lerp(themeCol, pRight);
+      }
+
+      // Standby beacon on arch lintel (amber pulse when OFF / fading as booting)
+      if (standbyLightRef.current) {
+        const pulse = Math.sin(elapsed * 1.8) * 0.3 + 0.7;
+        const amberCol = new THREE.Color("#fbbf24").multiplyScalar(pulse * (1.0 - uBoot));
+        standbyLightRef.current.color.copy(amberCol);
+      }
+
+      // 2. FLOOR RING PULSE (Floor energy wave near completion uBoot in [0.80, 1.0])
+      if (floorRingRef.current) {
+        if (uBoot >= 0.80) {
+          const pRing = (uBoot - 0.80) / 0.20;
+          floorRingRef.current.visible = true;
+          const rScale = 0.8 + pRing * 1.8;
+          floorRingRef.current.scale.set(rScale, rScale, 1);
+          const fMat = floorRingRef.current.material as THREE.MeshBasicMaterial;
+          if (fMat) {
+            fMat.opacity = Math.sin(pRing * Math.PI) * 0.9;
+          }
+        } else {
+          floorRingRef.current.visible = false;
+        }
+      }
     }
 
     if (!playerPosRef?.current) return;
     const p = playerPosRef.current;
-
-    // Horizontal distance to portal center
     const dist = Math.hypot(p.x - position[0], p.z - position[2]);
 
-    // Preload destination when within 25 meters
-    if (isActive && dist < 25 && !hasPreloaded.current) {
+    // Preload destination when within 25 meters (if portal is online or booting)
+    if (isActive && dist < 25 && !hasPreloaded.current && portalState !== "OFF") {
       hasPreloaded.current = true;
       if (onPreload) onPreload(id);
     }
 
-    // Walking into active portal trigger (within 1.75m radius and near opening)
-    if (isActive && dist < 1.75 && !hasTriggeredEnter.current) {
+    // Walking into portal trigger: ONLY ACTIVE WHEN PORTAL IS ONLINE
+    const isOnline = isActive && portalState === "ONLINE";
+    if (isOnline && dist < 1.75 && !hasTriggeredEnter.current) {
       hasTriggeredEnter.current = true;
       if (onPortalEnter) onPortalEnter(id);
     } else if (dist >= 3.5) {
       hasTriggeredEnter.current = false;
     }
   });
+
+  const isDormant = !isActive;
 
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
@@ -372,7 +513,7 @@ export default function Portal({
          ========================================================================= */}
       {includeAlcove && (
         <group>
-          {/* Solid Back Wall (depth 0.6m, width 5.4m, height 6.2m, at local z = -1.8m) */}
+          {/* Solid Back Wall */}
           <RigidBody type="fixed" colliders={false} position={[0, 3.1, -1.8]}>
             <CuboidCollider args={[2.7, 3.1, 0.3]} />
             <mesh material={alcoveWallMat} receiveShadow>
@@ -380,7 +521,7 @@ export default function Portal({
             </mesh>
           </RigidBody>
 
-          {/* Left Alcove Side Wall (width 0.6m, depth 2.4m, height 6.2m, at local x = -2.4m, z = -0.7m) */}
+          {/* Left Alcove Side Wall */}
           <RigidBody type="fixed" colliders={false} position={[-2.4, 3.1, -0.7]}>
             <CuboidCollider args={[0.3, 3.1, 1.2]} />
             <mesh material={alcoveWallMat} receiveShadow>
@@ -388,7 +529,7 @@ export default function Portal({
             </mesh>
           </RigidBody>
 
-          {/* Right Alcove Side Wall (width 0.6m, depth 2.4m, height 6.2m, at local x = 2.4m, z = -0.7m) */}
+          {/* Right Alcove Side Wall */}
           <RigidBody type="fixed" colliders={false} position={[2.4, 3.1, -0.7]}>
             <CuboidCollider args={[0.3, 3.1, 1.2]} />
             <mesh material={alcoveWallMat} receiveShadow>
@@ -396,7 +537,7 @@ export default function Portal({
             </mesh>
           </RigidBody>
 
-          {/* Alcove Ceiling / Roof (width 5.4m, depth 2.4m, thickness 0.4m, at local y = 6.0m) */}
+          {/* Alcove Ceiling / Roof */}
           <RigidBody type="fixed" colliders={false} position={[0, 6.0, -0.7]}>
             <CuboidCollider args={[2.7, 0.2, 1.2]} />
             <mesh material={alcoveRoofMat}>
@@ -409,47 +550,59 @@ export default function Portal({
       {/* =========================================================================
           SOLID ARCH FRAME (3.0m wide x 4.2m tall opening, 0.8m thick frame)
          ========================================================================= */}
-      {/* Left Pillar (width 0.7m, depth 0.8m, height 4.2m, centered at x = -1.85m) */}
+      {/* Left Pillar */}
       <RigidBody type="fixed" colliders={false} position={[-1.85, 2.1, 0]}>
         <CuboidCollider args={[0.35, 2.1, 0.4]} />
         <mesh material={frameMat} castShadow receiveShadow>
           <boxGeometry args={[0.7, 4.2, 0.8]} />
         </mesh>
-        {/* Emissive vertical trim strip */}
+        {/* Left vertical emissive trim with chase animation */}
         <mesh position={[0.36, 0, 0]}>
           <boxGeometry args={[0.04, 4.2, 0.82]} />
-          <meshBasicMaterial color={isActive ? themeColor : "#475569"} toneMapped={false} />
+          <meshBasicMaterial
+            ref={leftTrimRef}
+            color={portalState === "ONLINE" ? themeColor : "#1e293b"}
+            toneMapped={false}
+          />
         </mesh>
       </RigidBody>
 
-      {/* Right Pillar (width 0.7m, depth 0.8m, height 4.2m, centered at x = +1.85m) */}
+      {/* Right Pillar */}
       <RigidBody type="fixed" colliders={false} position={[1.85, 2.1, 0]}>
         <CuboidCollider args={[0.35, 2.1, 0.4]} />
         <mesh material={frameMat} castShadow receiveShadow>
           <boxGeometry args={[0.7, 4.2, 0.8]} />
         </mesh>
-        {/* Emissive vertical trim strip */}
+        {/* Right vertical emissive trim with chase animation */}
         <mesh position={[-0.36, 0, 0]}>
           <boxGeometry args={[0.04, 4.2, 0.82]} />
-          <meshBasicMaterial color={isActive ? themeColor : "#475569"} toneMapped={false} />
+          <meshBasicMaterial
+            ref={rightTrimRef}
+            color={portalState === "ONLINE" ? themeColor : "#1e293b"}
+            toneMapped={false}
+          />
         </mesh>
       </RigidBody>
 
-      {/* Top Lintel Arch Beam (width 4.4m, height 0.9m, depth 0.8m, centered at y = 4.65m) */}
+      {/* Top Lintel Arch Beam */}
       <RigidBody type="fixed" colliders={false} position={[0, 4.65, 0]}>
         <CuboidCollider args={[2.2, 0.45, 0.4]} />
         <mesh material={trimMat} castShadow receiveShadow>
           <boxGeometry args={[4.4, 0.9, 0.8]} />
         </mesh>
-        {/* Emissive horizontal trim strip along opening underside */}
+        {/* Top underside emissive trim strip with chase animation */}
         <mesh position={[0, -0.44, 0]}>
           <boxGeometry args={[3.0, 0.04, 0.82]} />
-          <meshBasicMaterial color={isActive ? themeColor : "#475569"} toneMapped={false} />
+          <meshBasicMaterial
+            ref={topTrimRef}
+            color={portalState === "ONLINE" ? themeColor : "#1e293b"}
+            toneMapped={false}
+          />
         </mesh>
       </RigidBody>
 
       {/* =========================================================================
-          NAMEPLATE (Mounted firmly above arch beam, unlit, legible day & night)
+          NAMEPLATE (Mounted above arch beam, unlit, legible day & night)
          ========================================================================= */}
       <mesh position={[0, 5.5, 0]}>
         <boxGeometry args={[3.6, 0.7, 0.16]} />
@@ -464,20 +617,58 @@ export default function Portal({
         <meshBasicMaterial map={nameplateTex} toneMapped={false} fog={false} />
       </mesh>
 
+      {/* Standby Amber Beacon / Status Plate under Lintel */}
+      {isActive && (
+        <group position={[0, 4.15, 0.41]}>
+          {/* Amber Status Pill Mesh */}
+          <mesh>
+            <planeGeometry args={[1.2, 0.28]} />
+            <meshBasicMaterial
+              map={standbyTex}
+              toneMapped={false}
+              transparent
+              opacity={portalState === "ONLINE" ? 0 : 0.95}
+            />
+          </mesh>
+          {/* Subtle Amber indicator light bead */}
+          <mesh position={[0, 0.16, 0]}>
+            <sphereGeometry args={[0.04, 16, 16]} />
+            <meshBasicMaterial ref={standbyLightRef} color="#fbbf24" toneMapped={false} />
+          </mesh>
+        </group>
+      )}
+
       {/* =========================================================================
-          PORTAL INTERIOR: ACTIVE SWIRL OR DORMANT SEALED SHUTTER
+          FLOOR ENERGY RING PULSE (Expanding on floor during final boot phase)
          ========================================================================= */}
-      {isActive ? (
+      {isActive && (
+        <mesh ref={floorRingRef} position={[0, 0.03, 0.6]} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+          <ringGeometry args={[0.8, 1.25, 36]} />
+          <meshBasicMaterial
+            color={themeColor}
+            transparent
+            opacity={0}
+            toneMapped={false}
+            side={THREE.DoubleSide}
+            depthWrite={false}
+          />
+        </mesh>
+      )}
+
+      {/* =========================================================================
+          PORTAL INTERIOR: ACTIVE SHADER (OFF / BOOTING / ONLINE) OR DORMANT SHUTTER
+         ========================================================================= */}
+      {!isDormant ? (
         <>
-          {/* Fixed Swirl Surface Mesh (parented to portal group, fixed inside frame) */}
+          {/* Fixed Opening Surface Mesh (ShaderMaterial driven by uBoot 0 -> 1) */}
           {swirlMat && (
             <mesh position={[0, 2.1, 0]} material={swirlMat}>
               <planeGeometry args={[3.0, 4.2]} />
             </mesh>
           )}
 
-          {/* Swirling Concentric Neon Rings (fixed inside opening) */}
-          <mesh ref={outerRingRef} position={[0, 2.1, 0.04]}>
+          {/* Swirling Concentric Neon Rings (revealed as uBoot expands iris) */}
+          <mesh ref={outerRingRef} position={[0, 2.1, 0.04]} visible={false}>
             <torusGeometry args={[1.35, 0.06, 16, 48]} />
             <meshStandardMaterial
               color={themeColor}
@@ -486,7 +677,7 @@ export default function Portal({
               roughness={0.2}
             />
           </mesh>
-          <mesh ref={innerRingRef} position={[0, 2.1, 0.06]}>
+          <mesh ref={innerRingRef} position={[0, 2.1, 0.06]} visible={false}>
             <torusGeometry args={[1.15, 0.05, 16, 48]} />
             <meshStandardMaterial
               color="#f000ff"
@@ -496,7 +687,7 @@ export default function Portal({
             />
           </mesh>
 
-          {/* Solid Blocker Behind Swirl Plane: Prevents walking through or behind portal */}
+          {/* Solid Blocker Behind Opening: Prevents walking through or behind portal */}
           <RigidBody type="fixed" colliders={false} position={[0, 2.1, -0.2]}>
             <CuboidCollider args={[1.5, 2.1, 0.2]} />
             <mesh material={alcoveWallMat}>
@@ -504,13 +695,15 @@ export default function Portal({
             </mesh>
           </RigidBody>
 
-          {/* Front Warp Trigger Volume (Only active from the front) */}
+          {/* Front Warp Trigger Volume (Only triggers when portal is ONLINE) */}
           <RigidBody type="fixed" colliders={false} position={[0, 2.1, 0.6]}>
             <CuboidCollider
               args={[1.3, 2.0, 0.5]}
               sensor
               onIntersectionEnter={() => {
-                if (onPortalEnter) onPortalEnter(id);
+                if (portalState === "ONLINE" && onPortalEnter) {
+                  onPortalEnter(id);
+                }
               }}
             />
           </RigidBody>
@@ -520,28 +713,24 @@ export default function Portal({
           {/* =========================================================================
               DORMANT PORTAL: CLOSED STEEL SHUTTER WITH "COMING SOON" PLATE & SOLID COLLIDER
              ========================================================================= */}
-          {/* Solid Sealed Door (Fills 3.0m x 4.2m opening completely) */}
           <RigidBody type="fixed" colliders={false} position={[0, 2.1, 0]}>
             <CuboidCollider args={[1.5, 2.1, 0.25]} />
             <mesh receiveShadow>
               <boxGeometry args={[3.0, 4.2, 0.3]} />
               <meshStandardMaterial color="#222c3d" roughness={0.65} metalness={0.7} />
             </mesh>
-            {/* Front Shutter Corrugated Face with Hazard Plate & "Coming Soon" */}
             {shutterTex && (
               <mesh position={[0, 0, 0.16]}>
                 <planeGeometry args={[2.98, 4.18]} />
                 <meshBasicMaterial map={shutterTex} toneMapped={false} />
               </mesh>
             )}
-            {/* Back Shutter Face */}
             <mesh position={[0, 0, -0.16]} rotation={[0, Math.PI, 0]}>
               <planeGeometry args={[2.98, 4.18]} />
               <meshStandardMaterial color="#1a2333" roughness={0.8} />
             </mesh>
           </RigidBody>
 
-          {/* Solid Backing Blocker at z = -0.3m (Secondary safety collider) */}
           <RigidBody type="fixed" colliders={false} position={[0, 2.1, -0.35]}>
             <CuboidCollider args={[1.5, 2.1, 0.1]} />
           </RigidBody>

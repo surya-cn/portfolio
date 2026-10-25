@@ -9,6 +9,7 @@ interface WorldCompassProps {
   dayFactor?: number;
   isHidden?: boolean;
   currentDistrict?: string;
+  isPortalOnline?: boolean;
 }
 
 export default function WorldCompass({
@@ -16,6 +17,7 @@ export default function WorldCompass({
   camYawRef,
   isHidden = false,
   currentDistrict = "city",
+  isPortalOnline = false,
 }: WorldCompassProps) {
   const [yawDeg, setYawDeg] = useState(0);
   const [distPrimary, setDistPrimary] = useState(0);
@@ -93,9 +95,16 @@ export default function WorldCompass({
         <span className="text-[10px] text-[var(--world-ui-muted,#aab6cb)] opacity-80">
           {isArcade ? `${distPrimary}m to Tower` : `${distPrimary}m to Spawn`}
         </span>
-        <span className="text-[11px] text-[var(--world-ui-warning,#fbbf24)]">
-          {isArcade ? `RETURN ${distSecondary}m` : `PORTAL ${distSecondary}m`}
-        </span>
+        {isPortalOnline ? (
+          <span className="text-[11px] font-black text-[var(--world-ui-accent,#22d3ee)] flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--world-ui-accent,#22d3ee)] animate-ping" />
+            <span>ONLINE {distSecondary}m</span>
+          </span>
+        ) : (
+          <span className="text-[11px] text-[var(--world-ui-warning,#fbbf24)]">
+            {isArcade ? `RETURN ${distSecondary}m` : `PORTAL ${distSecondary}m`}
+          </span>
+        )}
       </div>
 
       {/* Compass strip tick viewport */}

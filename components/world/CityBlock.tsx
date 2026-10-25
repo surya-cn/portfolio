@@ -12,6 +12,8 @@ import {
 import PortalGate from "./PortalGate";
 import { SpawnWayfindingSign } from "./WorldSignposts";
 import TravelKiosk from "./TravelKiosk";
+import ArrivalPadEffect from "./ArrivalPadEffect";
+import { PortalState } from "./portalState";
 import { InteractionTarget } from "./CharacterController";
 import {
   getCitySignTargets,
@@ -988,6 +990,8 @@ export default function CityBlock({
   onPortalEnter,
   onPreloadDistrict,
   onNearbyInteraction,
+  portalState = "OFF",
+  uBoot = 0,
 }: {
   isBillboardFocused?: boolean;
   dayFactor?: number;
@@ -995,6 +999,8 @@ export default function CityBlock({
   onPortalEnter?: (districtId: string) => void;
   onPreloadDistrict?: (districtId: string) => void;
   onNearbyInteraction?: (target: InteractionTarget | null) => void;
+  portalState?: PortalState;
+  uBoot?: number;
 }) {
   const rootRef = useRef<THREE.Group>(null);
   const buildingAssets = useSharedBuildingAssets(dayFactor);
@@ -1167,10 +1173,10 @@ export default function CityBlock({
       </mesh>
 
       {/* 4 PORTAL GATES IN PORTAL PLAZA (Evenly spaced on 13.0m arc, matching 3.0x4.2m openings, recessed alcoves) */}
-      {/* 1. Tech Foundry Portal (Skills, Dormant - West Arc) */}
+      {/* 1. Tech Foundry Portal (Skills, Dormant - West Arc, facing plaza center) */}
       <PortalGate
         position={[-12.01, 0, -60.97]}
-        rotationY={-1.9635}
+        rotationY={1.1781}
         districtId="skills"
         name={WORLD_DISTRICTS.skills.name}
         subtitle={WORLD_DISTRICTS.skills.subtitle}
@@ -1182,10 +1188,10 @@ export default function CityBlock({
         themeColor="#a855f7"
       />
 
-      {/* 2. Arcade District Portal (Active - North-West Arc) */}
+      {/* 2. Arcade District Portal (Active-capable - North-West Arc, facing plaza center, operated from Kiosk) */}
       <PortalGate
         position={[-4.97, 0, -68.01]}
-        rotationY={-2.7489}
+        rotationY={0.3927}
         districtId="arcade"
         name={WORLD_DISTRICTS.arcade.name}
         subtitle={WORLD_DISTRICTS.arcade.subtitle}
@@ -1195,12 +1201,14 @@ export default function CityBlock({
         onPortalEnter={onPortalEnter}
         onPreload={onPreloadDistrict}
         themeColor="#00f0ff"
+        state={portalState}
+        uBoot={uBoot}
       />
 
-      {/* 3. Comms Tower Portal (Contact, Dormant - North-East Arc) */}
+      {/* 3. Comms Tower Portal (Contact, Dormant - North-East Arc, facing plaza center) */}
       <PortalGate
         position={[4.97, 0, -68.01]}
-        rotationY={2.7489}
+        rotationY={-0.3927}
         districtId="contact"
         name={WORLD_DISTRICTS.contact.name}
         subtitle={WORLD_DISTRICTS.contact.subtitle}
@@ -1212,10 +1220,10 @@ export default function CityBlock({
         themeColor="#ec4899"
       />
 
-      {/* 4. Green Valley Portal (Valley, Dormant - East Arc) */}
+      {/* 4. Green Valley Portal (Valley, Dormant - East Arc, facing plaza center) */}
       <PortalGate
         position={[12.01, 0, -60.97]}
-        rotationY={1.9635}
+        rotationY={-1.1781}
         districtId="valley"
         name={WORLD_DISTRICTS.valley.name}
         subtitle={WORLD_DISTRICTS.valley.subtitle}
@@ -1227,6 +1235,9 @@ export default function CityBlock({
         themeColor="#22c55e"
       />
 
+      {/* Arrival Pad Materialise Effect (at Plaza arrival pad [0, 0, -48]) */}
+      <ArrivalPadEffect position={[0, 0.05, -48]} themeColor="#00f0ff" />
+
       {/* Portal Plaza Street Lamps */}
       <StreetLamp position={[-7.5, 0.2, -50]} rotationY={Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
       <StreetLamp position={[7.5, 0.2, -50]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
@@ -1234,10 +1245,7 @@ export default function CityBlock({
       {/* Single Spawn Wayfinding Sign pointing to Portal Plaza */}
       <SpawnWayfindingSign position={[4.5, 0.2, -1.5]} rotationY={0} />
 
-      {/* Travel Map Kiosk at Spawn */}
-      <TravelKiosk position={[3.5, 0.2, 2.0]} rotationY={-Math.PI / 2} />
-
-      {/* Travel Map Kiosk in Portal Plaza */}
+      {/* Travel Map Kiosk in Portal Plaza (Spawn kiosk removed per requirements) */}
       <TravelKiosk position={[4.5, 0.2, -50.0]} rotationY={-Math.PI / 2} />
 
       {/* Buildings using shared muted architectural materials */}

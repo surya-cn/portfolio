@@ -7,6 +7,8 @@ import * as THREE from "three";
 import { InteractionTarget } from "./CharacterController";
 import PortalGate from "./PortalGate";
 import TravelKiosk from "./TravelKiosk";
+import ArrivalPadEffect from "./ArrivalPadEffect";
+import { PortalState } from "./portalState";
 import {
   getArcadeSignTargets,
   checkSignProximity,
@@ -708,12 +710,16 @@ export default function ArcadeDistrict({
   onPortalEnter,
   onPreloadDistrict,
   onInteractionTrigger,
+  portalState = "OFF",
+  uBoot = 0,
 }: {
   dayFactor?: number;
   playerPosRef?: React.MutableRefObject<THREE.Vector3>;
   onPortalEnter?: (districtId: string) => void;
   onPreloadDistrict?: (districtId: string) => void;
   onInteractionTrigger: (target: InteractionTarget | null) => void;
+  portalState?: PortalState;
+  uBoot?: number;
 }) {
   const rootRef = useRef<THREE.Group>(null);
   const lastCheckTime = useRef(0);
@@ -855,7 +861,7 @@ export default function ArcadeDistrict({
       {/* Central Holo-Tower */}
       <CentralHoloTower />
 
-      {/* RETURN PORTAL TO CENTRAL BLOCK (South perimeter at Z = 32, facing North into plaza) */}
+      {/* RETURN PORTAL TO CENTRAL BLOCK (South perimeter at Z = 32, facing North into plaza, operated from Kiosk) */}
       <PortalGate
         position={[0, 0, 32]}
         rotationY={Math.PI}
@@ -867,7 +873,13 @@ export default function ArcadeDistrict({
         playerPosRef={playerPosRef}
         onPortalEnter={onPortalEnter}
         onPreload={onPreloadDistrict}
+        themeColor="#10b981"
+        state={portalState}
+        uBoot={uBoot}
       />
+
+      {/* Arrival Pad Materialise Effect (at arrival point [0, 0, 26]) */}
+      <ArrivalPadEffect position={[0, 0.05, 26.0]} themeColor="#10b981" />
 
       {/* Travel Map Kiosk near Arrival Point */}
       <TravelKiosk position={[3.5, 0, 26.0]} rotationY={-Math.PI / 2} />

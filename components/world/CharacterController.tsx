@@ -34,6 +34,8 @@ interface CharacterControllerProps {
   camYawRef?: React.MutableRefObject<number>;
   viewDist?: number;
   currentDistrict?: string;
+  portalFramingTarget?: { cameraPos: [number, number, number]; lookAt: [number, number, number] } | null;
+  onSkipPortalFraming?: () => void;
 }
 
 export default function CharacterController({
@@ -50,7 +52,17 @@ export default function CharacterController({
   camYawRef,
   viewDist,
   currentDistrict = "city",
+  portalFramingTarget = null,
+  onSkipPortalFraming,
 }: CharacterControllerProps) {
+  const portalFramingTargetRef = useRef(portalFramingTarget);
+  useEffect(() => {
+    portalFramingTargetRef.current = portalFramingTarget;
+  }, [portalFramingTarget]);
+  const onSkipPortalFramingRef = useRef(onSkipPortalFraming);
+  useEffect(() => {
+    onSkipPortalFramingRef.current = onSkipPortalFraming;
+  }, [onSkipPortalFraming]);
   const { camera, gl, invalidate } = useThree();
   const rigidRef = useRef<RapierRigidBody>(null);
   const visualMeshRef = useRef<THREE.Group>(null);
@@ -174,6 +186,11 @@ export default function CharacterController({
         document.activeElement?.tagName === "TEXTAREA"
       ) {
         return;
+      }
+
+      // Any key skips the portal framing camera cut immediately, but not the boot
+      if (portalFramingTargetRef.current && onSkipPortalFramingRef.current) {
+        onSkipPortalFramingRef.current();
       }
 
       switch (e.code) {
@@ -308,6 +325,7 @@ export default function CharacterController({
     const translation = rigidRef.current.translation();
     if (typeof window !== "undefined") {
       (window as unknown as { __playerPos?: { x: number; y: number; z: number } }).__playerPos = translation;
+      (window as unknown as { __portalFramingActive?: boolean }).__portalFramingActive = !!portalFramingTarget;
       (window as unknown as { __setCamYaw?: (y: number) => void }).__setCamYaw = (y: number) => {
         camState.current.yaw = y;
       };
@@ -408,10 +426,10 @@ export default function CharacterController({
     const distToBillboard = interpolatedPos.current.distanceTo(billboardPos);
     onProximityChange(distToBillboard < 4.8);
 
-    // 2. Character Movement Handling (disabled when inspecting billboard, interacting, or sitting/sleeping)
+    // 2. Character Movement Handling (disabled when inspecting billboard, interacting, sitting/sleeping, or framing portal)
     let inputZ = 0;
     let inputX = 0;
-    const isControlLocked = isBillboardOpen || isSitting || !!activeInteraction;
+    const isControlLocked = isBillboardOpen || isSitting || !!activeInteraction || !!portalFramingTarget;
 
     if (!isControlLocked) {
       if (keys.current.forward) inputZ -= 1;
@@ -479,7 +497,20 @@ export default function CharacterController({
     }
 
     // 4. Camera Positioning with frame-rate-independent damping
-    if (activeInteraction) {
+    if (portalFramingTarget) {
+      // Eases camera to frame portal during boot (about 2 seconds or until keypress)
+      const targetPos = new THREE.Vector3(...portalFramingTarget.cameraPos);
+      const lookAtPos = new THREE.Vector3(...portalFramingTarget.lookAt);
+
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos.x, 8, delta);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos.y, 8, delta);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPos.z, 8, delta);
+
+      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, lookAtPos.x, 10, delta);
+      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, lookAtPos.y, 10, delta);
+      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, lookAtPos.z, 10, delta);
+      camera.lookAt(cameraLookAt.current);
+    } else if (activeInteraction) {
       // CUSTOM INTERACTION TAKEOVER (Cabinet, Pod, etc.)
       const targetPos = new THREE.Vector3(...activeInteraction.cameraPos);
       const lookAtPos = new THREE.Vector3(...activeInteraction.lookAt);

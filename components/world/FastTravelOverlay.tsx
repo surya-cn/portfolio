@@ -2,14 +2,17 @@
 
 import { useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Navigation, Compass, Sparkles, Lock, MapPin } from "lucide-react";
+import { X, Navigation, Compass, Sparkles, Lock, MapPin, Power, RotateCw } from "lucide-react";
 import { WORLD_DISTRICTS } from "./worldConfig";
+import { PortalState } from "./portalState";
 
 interface FastTravelOverlayProps {
   isOpen: boolean;
   onClose: () => void;
   currentDistrictId: string;
-  onSelectDistrict: (districtId: string) => void;
+  onOpenPortal: (districtId: string) => void;
+  activePortalId?: string | null;
+  portalState?: PortalState;
   dayFactor?: number;
 }
 
@@ -17,7 +20,9 @@ export default function FastTravelOverlay({
   isOpen,
   onClose,
   currentDistrictId,
-  onSelectDistrict,
+  onOpenPortal,
+  activePortalId = null,
+  portalState = "OFF",
 }: FastTravelOverlayProps) {
   // Ordered district list: 1=City, 2=Arcade, 3=Valley, 4=Tech Foundry, 5=Comms Tower
   const districts = useMemo(() => {
@@ -49,28 +54,19 @@ export default function FastTravelOverlay({
       else if (e.code === "Digit3" || e.code === "Numpad3" || e.key === "3") targetIndex = 2;
       else if (e.code === "Digit4" || e.code === "Numpad4" || e.key === "4") targetIndex = 3;
       else if (e.code === "Digit5" || e.code === "Numpad5" || e.key === "5") targetIndex = 4;
-      else if (e.code === "KeyF") {
-        // Fallback F key: travel to first active other district
-        const otherActive = districts.find((d) => d.isActive && d.id !== currentDistrictId);
-        if (otherActive) {
-          e.preventDefault();
-          onSelectDistrict(otherActive.id);
-          return;
-        }
-      }
 
       if (targetIndex >= 0 && targetIndex < districts.length) {
         e.preventDefault();
         const selected = districts[targetIndex];
         if (selected && selected.isActive && selected.id !== currentDistrictId) {
-          onSelectDistrict(selected.id);
+          onOpenPortal(selected.id);
         }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose, onSelectDistrict, currentDistrictId, districts]);
+  }, [isOpen, onClose, onOpenPortal, currentDistrictId, districts]);
 
   return (
     <AnimatePresence>
@@ -104,7 +100,7 @@ export default function FastTravelOverlay({
                 </div>
                 <div className="flex flex-col">
                   <span className="text-[10px] uppercase tracking-widest font-bold text-[var(--world-ui-accent,#22d3ee)]">
-                    TRANSIT MATRIX // WAYPOINT DIRECTORY
+                    TRANSIT MATRIX // PORTAL CONSOLE
                   </span>
                   <h3 className="text-xl font-heading tracking-wide uppercase font-black text-[var(--world-ui-text,#f1f5f9)]">
                     TRAVEL MAP
@@ -123,7 +119,7 @@ export default function FastTravelOverlay({
 
             {/* Subtitle / Instructions */}
             <p className="text-xs text-[var(--world-ui-muted,#aab6cb)] -mt-2 leading-relaxed">
-              Select an active sector to initiate instant transit, or press number keys{" "}
+              Select a sector to activate its transit portal, or press number keys{" "}
               <kbd className="px-1.5 py-0.5 rounded bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-[var(--world-ui-accent,#22d3ee)] font-bold">
                 1
               </kbd>{" "}
@@ -135,7 +131,7 @@ export default function FastTravelOverlay({
               <kbd className="px-1.5 py-0.5 rounded bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-[var(--world-ui-muted,#aab6cb)] font-bold">
                 ESC
               </kbd>{" "}
-              to exit without travelling.
+              to exit without opening.
             </p>
 
             {/* District Cards Grid */}
@@ -143,7 +139,18 @@ export default function FastTravelOverlay({
               {districts.map((district, index) => {
                 const keyNum = index + 1;
                 const isCurrent = district.id === currentDistrictId;
-                const canTravel = district.isActive && !isCurrent;
+                const isDormant = !district.isActive;
+                const isThisPortalActive = activePortalId === district.id;
+
+                let rowStatus: "CURRENT" | "COMING_SOON" | "OFFLINE" | "OPENING" | "ONLINE" | "SHUTTING_DOWN" = "OFFLINE";
+                if (isCurrent) rowStatus = "CURRENT";
+                else if (isDormant) rowStatus = "COMING_SOON";
+                else if (isThisPortalActive) {
+                  if (portalState === "ONLINE") rowStatus = "ONLINE";
+                  else if (portalState === "BOOTING") rowStatus = "OPENING";
+                  else if (portalState === "SHUTTING_DOWN") rowStatus = "SHUTTING_DOWN";
+                  else rowStatus = "OFFLINE";
+                }
 
                 return (
                   <div
@@ -151,7 +158,11 @@ export default function FastTravelOverlay({
                     className={`flex flex-col justify-between p-4 rounded-xl border transition-all ${
                       isCurrent
                         ? "bg-[var(--world-ui-surface,#131c2e)] border-[var(--world-ui-accent,#22d3ee)] shadow-[0_0_20px_rgba(34,211,238,0.2)]"
-                        : canTravel
+                        : rowStatus === "ONLINE"
+                        ? "bg-[var(--world-ui-surface,#131c2e)] border-[var(--world-ui-accent,#22d3ee)] shadow-[0_0_25px_rgba(34,211,238,0.3)]"
+                        : rowStatus === "OPENING"
+                        ? "bg-[var(--world-ui-surface,#131c2e)] border-[var(--world-ui-warning,#fbbf24)] shadow-[0_0_20px_rgba(251,191,36,0.25)]"
+                        : !isDormant
                         ? "bg-[var(--world-ui-surface,#131c2e)] border-[var(--world-ui-border,#263349)] hover:border-[var(--world-ui-accent,#22d3ee)] hover:shadow-[0_0_20px_rgba(34,211,238,0.25)]"
                         : "bg-[var(--world-ui-bg,#0b1220)] border-[var(--world-ui-border,#263349)] opacity-60"
                     }`}
@@ -166,22 +177,40 @@ export default function FastTravelOverlay({
                             {district.name}
                           </span>
                         </div>
-                        {isCurrent && (
+
+                        {/* Status Badges */}
+                        {rowStatus === "CURRENT" && (
                           <span className="text-[9px] px-2 py-0.5 rounded-full bg-[var(--world-ui-bg,#0b1220)] border border-[var(--world-ui-accent,#22d3ee)] text-[var(--world-ui-accent,#22d3ee)] font-bold flex items-center gap-1">
                             <MapPin className="w-2.5 h-2.5" /> CURRENT
                           </span>
                         )}
-                        {!district.isActive && (
+                        {rowStatus === "COMING_SOON" && (
                           <span className="text-[9px] px-2 py-0.5 rounded-full bg-[var(--world-ui-bg,#0b1220)] border border-[var(--world-ui-border,#263349)] text-[var(--world-ui-muted,#aab6cb)] font-bold flex items-center gap-1">
                             <Lock className="w-2.5 h-2.5" /> COMING SOON
                           </span>
                         )}
-                        {canTravel && (
-                          <span className="text-[9px] px-2 py-0.5 rounded-full bg-[var(--world-ui-bg,#0b1220)] border border-[var(--world-ui-accent,#22d3ee)] text-[var(--world-ui-accent,#22d3ee)] font-bold flex items-center gap-1">
-                            <Sparkles className="w-2.5 h-2.5" /> ACTIVE
+                        {rowStatus === "ONLINE" && (
+                          <span className="text-[9px] px-2 py-0.5 rounded-full bg-[var(--world-ui-bg,#0b1220)] border border-[var(--world-ui-accent,#22d3ee)] text-[var(--world-ui-accent,#22d3ee)] font-bold flex items-center gap-1 animate-pulse">
+                            <Sparkles className="w-2.5 h-2.5" /> ONLINE
+                          </span>
+                        )}
+                        {rowStatus === "OPENING" && (
+                          <span className="text-[9px] px-2 py-0.5 rounded-full bg-[var(--world-ui-bg,#0b1220)] border border-[var(--world-ui-warning,#fbbf24)] text-[var(--world-ui-warning,#fbbf24)] font-bold flex items-center gap-1 animate-pulse">
+                            <RotateCw className="w-2.5 h-2.5 animate-spin" /> OPENING
+                          </span>
+                        )}
+                        {rowStatus === "SHUTTING_DOWN" && (
+                          <span className="text-[9px] px-2 py-0.5 rounded-full bg-[var(--world-ui-bg,#0b1220)] border border-[var(--world-ui-warning,#fbbf24)] text-[var(--world-ui-warning,#fbbf24)] font-bold flex items-center gap-1">
+                            SHUTTING DOWN
+                          </span>
+                        )}
+                        {rowStatus === "OFFLINE" && (
+                          <span className="text-[9px] px-2 py-0.5 rounded-full bg-[var(--world-ui-bg,#0b1220)] border border-[var(--world-ui-border,#263349)] text-[var(--world-ui-muted,#aab6cb)] font-bold flex items-center gap-1">
+                            <Power className="w-2.5 h-2.5" /> OFFLINE
                           </span>
                         )}
                       </div>
+
                       <span className="text-[10px] text-[var(--world-ui-accent,#22d3ee)] font-mono">
                         {district.subtitle}
                       </span>
@@ -196,23 +225,42 @@ export default function FastTravelOverlay({
                           <MapPin className="w-3.5 h-3.5" />
                           <span>CURRENT LOCATION</span>
                         </div>
-                      ) : canTravel ? (
-                        <button
-                          onClick={() => onSelectDistrict(district.id)}
-                          className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[var(--world-ui-accent,#22d3ee)] hover:brightness-110 text-[var(--world-ui-bg,#0b1220)] font-bold text-xs shadow-md transition-all active:scale-95 cursor-pointer"
-                        >
-                          <Navigation className="w-3.5 h-3.5 fill-current" />
-                          <span>TRAVEL THERE</span>
-                          <kbd className="px-1.5 py-0.5 rounded bg-[var(--world-ui-bg,#0b1220)] text-[var(--world-ui-accent,#22d3ee)] text-[10px] font-black">
-                            [{keyNum}]
-                          </kbd>
-                        </button>
-                      ) : (
+                      ) : isDormant ? (
                         <button
                           disabled
                           className="w-full py-2 px-3 rounded-lg bg-[var(--world-ui-bg,#0b1220)] border border-[var(--world-ui-border,#263349)] text-[var(--world-ui-muted,#aab6cb)] opacity-50 font-bold text-xs cursor-not-allowed text-center"
                         >
-                          Coming Soon [{keyNum}]
+                          COMING SOON [{keyNum}]
+                        </button>
+                      ) : rowStatus === "ONLINE" ? (
+                        <button
+                          onClick={() => onOpenPortal(district.id)}
+                          className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[var(--world-ui-accent,#22d3ee)] hover:brightness-110 text-[var(--world-ui-bg,#0b1220)] font-bold text-xs shadow-md transition-all active:scale-95 cursor-pointer"
+                        >
+                          <Navigation className="w-3.5 h-3.5 fill-current" />
+                          <span>PORTAL ONLINE // VIEW</span>
+                          <kbd className="px-1.5 py-0.5 rounded bg-[var(--world-ui-bg,#0b1220)] text-[var(--world-ui-accent,#22d3ee)] text-[10px] font-black">
+                            [{keyNum}]
+                          </kbd>
+                        </button>
+                      ) : rowStatus === "OPENING" ? (
+                        <button
+                          disabled
+                          className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[var(--world-ui-bg,#0b1220)] border border-[var(--world-ui-warning,#fbbf24)] text-[var(--world-ui-warning,#fbbf24)] font-bold text-xs cursor-wait"
+                        >
+                          <RotateCw className="w-3.5 h-3.5 animate-spin" />
+                          <span>OPENING PORTAL...</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => onOpenPortal(district.id)}
+                          className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[var(--world-ui-accent,#22d3ee)] hover:brightness-110 text-[var(--world-ui-bg,#0b1220)] font-bold text-xs shadow-md transition-all active:scale-95 cursor-pointer"
+                        >
+                          <Power className="w-3.5 h-3.5" />
+                          <span>OPEN PORTAL</span>
+                          <kbd className="px-1.5 py-0.5 rounded bg-[var(--world-ui-bg,#0b1220)] text-[var(--world-ui-accent,#22d3ee)] text-[10px] font-black">
+                            [{keyNum}]
+                          </kbd>
                         </button>
                       )}
                     </div>
