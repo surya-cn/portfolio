@@ -23,6 +23,28 @@ export interface ZoneConfig {
 export const WORLD_SPAWN: [number, number, number] = [0, 1.2, 0];
 export const BILLBOARD_POSITION: [number, number, number] = [0, 0, -9];
 
+// Reference Scale Specifications
+export const REFERENCE_SCALES = {
+  characterHeight: 1.8, // in meters
+  storeyHeight: 3.2,    // typical floor-to-floor height
+  doorHeight: 2.2,      // ground floor entrance doors
+  benchSeatHeight: 0.45,// urban bench seating surface
+  carHeight: 1.5,       // passenger vehicle
+  lampHeight: 6.0,      // municipal street light fixture
+} as const;
+
+// Safe Respawn Checkpoints for Kill-Plane
+export const SAFE_CHECKPOINTS: [number, number, number][] = [
+  [0, 1.2, 0],         // City Spawn
+  [-15, 1.2, -185],     // Arcade Plaza Centre
+];
+
+export function getNearestCheckpoint(pos: { x: number; y: number; z: number }): [number, number, number] {
+  const distSpawn = Math.hypot(pos.x - SAFE_CHECKPOINTS[0][0], pos.z - SAFE_CHECKPOINTS[0][2]);
+  const distPlaza = Math.hypot(pos.x - SAFE_CHECKPOINTS[1][0], pos.z - SAFE_CHECKPOINTS[1][2]);
+  return distPlaza < distSpawn ? SAFE_CHECKPOINTS[1] : SAFE_CHECKPOINTS[0];
+}
+
 // Central World Layout Configuration
 export const WORLD_ZONES: Record<string, ZoneConfig> = {
   city: {

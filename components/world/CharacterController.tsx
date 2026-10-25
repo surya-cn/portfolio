@@ -6,7 +6,7 @@ import { RigidBody, CapsuleCollider, RapierRigidBody } from "@react-three/rapier
 import * as THREE from "three";
 
 import CharacterModel from "./CharacterModel";
-import { BILLBOARD_POSITION, WORLD_SPAWN } from "./worldConfig";
+import { BILLBOARD_POSITION, WORLD_SPAWN, getNearestCheckpoint } from "./worldConfig";
 
 export interface InteractionTarget {
   id: string;
@@ -79,15 +79,15 @@ export default function CharacterController({
   // Third-person camera orbit state
   const camState = useRef({
     yaw: 0, // Horizontal angle (radians)
-    pitch: 0.38, // Vertical angle (radians)
-    distance: 5.5, // Distance from character head
+    pitch: 0.32, // Vertical angle (radians) - frames >= 25% upper sky
+    distance: 5.6, // Distance from character head
     isDragging: false,
     lastMouseX: 0,
     lastMouseY: 0,
   });
 
   // Smoothed camera collision distance to prevent popping or jitter
-  const smoothedCamDist = useRef(5.5);
+  const smoothedCamDist = useRef(5.6);
 
   // Billboard position vector
   const billboardPos = useMemo(
@@ -280,6 +280,12 @@ export default function CharacterController({
     if (!rigidRef.current) return;
 
     const translation = rigidRef.current.translation();
+    if (typeof window !== "undefined") {
+      (window as unknown as { __playerPos?: { x: number; y: number; z: number } }).__playerPos = translation;
+      (window as unknown as { __setCamYaw?: (y: number) => void }).__setCamYaw = (y: number) => {
+        camState.current.yaw = y;
+      };
+    }
 
     // Kill plane & out-of-bounds safety respawn (supporting entire world bounds)
     const isOutOfBounds =
@@ -290,21 +296,22 @@ export default function CharacterController({
       translation.z < -245;
 
     if (isOutOfBounds) {
-      // Respawn at spawn point and reset camera
-      rigidRef.current.setTranslation({ x: initialPos[0], y: initialPos[1], z: initialPos[2] }, true);
+      // Respawn at nearest safe checkpoint (spawn or plaza centre)
+      const respawnTarget = getNearestCheckpoint(translation);
+      rigidRef.current.setTranslation({ x: respawnTarget[0], y: respawnTarget[1], z: respawnTarget[2] }, true);
       rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
       rigidRef.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
 
-      interpolatedPos.current.set(initialPos[0], initialPos[1], initialPos[2]);
-      cameraLookAt.current.set(initialPos[0], initialPos[1] + 1.25, initialPos[2]);
+      interpolatedPos.current.set(respawnTarget[0], respawnTarget[1], respawnTarget[2]);
+      cameraLookAt.current.set(respawnTarget[0], respawnTarget[1] + 1.25, respawnTarget[2]);
 
       camState.current.yaw = 0;
-      camState.current.pitch = 0.38;
-      camState.current.distance = 5.5;
+      camState.current.pitch = 0.32;
+      camState.current.distance = 5.6;
       camState.current.isDragging = false;
-      smoothedCamDist.current = 5.5;
-      camera.position.set(0, 3, 5);
-      camera.lookAt(0, 1.4, 0);
+      smoothedCamDist.current = 5.6;
+      camera.position.set(respawnTarget[0], respawnTarget[1] + 2.0, respawnTarget[2] + 5.6);
+      camera.lookAt(respawnTarget[0], respawnTarget[1] + 1.25, respawnTarget[2]);
 
       if (visualMeshRef.current) {
         visualMeshRef.current.rotation.y = 0;
@@ -518,8 +525,8 @@ export default function CharacterController({
       restitution={0}
       linearDamping={0.5}
     >
-      <CapsuleCollider args={[0.55, 0.35]} />
-      <group ref={visualMeshRef}>
+      <CapsuleCollider args={[0.59, 0.38]} />
+      <group ref={visualMeshRef} scale={[1.08, 1.08, 1.08]}>
         <CharacterModel
           isMoving={isMoving}
           speedRatio={currentSpeed.current}

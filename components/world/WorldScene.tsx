@@ -10,7 +10,7 @@ import * as THREE from "three";
 
 import CityBlock from "./CityBlock";
 import ArcadeRoad from "./ArcadeRoad";
-import ArcadeDistrict from "./ArcadeDistrict";
+import ArcadeDistrict, { ArcadeProxy } from "./ArcadeDistrict";
 import CharacterController, { InteractionTarget } from "./CharacterController";
 import WorldHUD from "./WorldHUD";
 import WorldCompass from "./WorldCompass";
@@ -53,8 +53,6 @@ function DayNightLighting({
   // Pre-allocated colors for smooth interpolation (strictly warm orange/amber to deep navy blue; NO purple/pink/coral)
   const daySunColor = useRef(new THREE.Color("#fffdf5"));
   const nightMoonColor = useRef(new THREE.Color("#93c5fd"));
-  const duskAmberColor = useRef(new THREE.Color("#f97316")); // Pure warm golden orange dusk
-  const dawnAmberColor = useRef(new THREE.Color("#ea580c")); // Pure warm golden amber dawn
 
   const dayHemiSky = useRef(new THREE.Color("#bae6fd"));
   const nightHemiSky = useRef(new THREE.Color("#08142c")); // Slate navy night bounce
@@ -123,41 +121,51 @@ function DayNightLighting({
         dirLightRef.current.position.set(-sunX, Math.max(-sunY, 12), -sunZ);
       }
 
-      // Base color between cool moon and warm daylight
+      // Base color between cool moon and warm daylight (pure neutral tones - NO mood crossfade on directional light, removing maroon tint!)
       const lightCol = new THREE.Color().lerpColors(
         nightMoonColor.current,
         daySunColor.current,
         dayFactor
       );
-      // Warm amber/orange tint during dusk and dawn
-      const warmSkyTint = isDusk ? duskAmberColor.current : dawnAmberColor.current;
-      lightCol.lerp(warmSkyTint, twilightFactor * 0.7);
-
-      // Subtle cyan moon tint when in Arcade at night
-      lightCol.lerp(new THREE.Color("#38bdf8"), arcadeMoodFactor.current * 0.25 * (1 - dayFactor));
+      // Subtle natural warm solar tint during dusk and dawn only (no oversaturated red/maroon)
+      const warmSkyTint = isDusk ? new THREE.Color("#fde68a") : new THREE.Color("#fef3c7");
+      lightCol.lerp(warmSkyTint, twilightFactor * 0.4);
       dirLightRef.current.color.copy(lightCol);
 
-      // Night moon light raised to 0.65 for high street readability
-      dirLightRef.current.intensity = THREE.MathUtils.lerp(0.65, 2.0, dayFactor);
+      // Balanced directional light intensity
+      dirLightRef.current.intensity = THREE.MathUtils.lerp(0.65, 1.85, dayFactor);
     }
 
-    // 6. Hemisphere Lighting (Ambient ground/sky bounce: replaces separate ambientLight)
+    // 6. Hemisphere Lighting (Ambient ground/sky bounce: elevated at night so character is clearly readable)
     if (hemiLightRef.current) {
-      hemiLightRef.current.intensity = THREE.MathUtils.lerp(0.42, 0.85, dayFactor);
+      // Elevated night ambient, especially in Arcade plaza
+      const nightAmbient = THREE.MathUtils.lerp(0.55, 0.78, arcadeMoodFactor.current);
+      hemiLightRef.current.intensity = THREE.MathUtils.lerp(nightAmbient, 0.88, dayFactor);
+
       const skyCol = new THREE.Color().lerpColors(
         nightHemiSky.current,
         dayHemiSky.current,
         dayFactor
       );
-      skyCol.lerp(duskHemiSky.current, twilightFactor * 0.6);
-      skyCol.lerp(new THREE.Color("#0ea5e9"), arcadeMoodFactor.current * 0.35);
+      skyCol.lerp(duskHemiSky.current, twilightFactor * 0.5);
+      // Mood crossfade tints ambient bounce
+      skyCol.lerp(new THREE.Color("#38bdf8"), arcadeMoodFactor.current * 0.4);
       hemiLightRef.current.color.copy(skyCol);
+
+      // Ground bounce
+      const groundCol = new THREE.Color().lerpColors(
+        new THREE.Color("#181e2b"),
+        new THREE.Color("#2a3240"),
+        dayFactor
+      );
+      groundCol.lerp(new THREE.Color("#0c1b2e"), arcadeMoodFactor.current * 0.5);
+      hemiLightRef.current.groundColor.copy(groundCol);
     }
 
     // 7. Dynamic Camera Tone Mapping Exposure
     state.gl.toneMappingExposure = THREE.MathUtils.lerp(0.95, 1.15, dayFactor);
 
-    // 8. Dynamic Fog & Background with Zone Mood Blending
+    // 8. Dynamic Fog & Background with Zone Mood Blending (Fog matches horizon so far end of road is never pure white)
     const baseFog = new THREE.Color().lerpColors(
       nightFogColor.current,
       dayFogColor.current,
@@ -178,8 +186,8 @@ function DayNightLighting({
     state.scene.background = blendedFog;
     if (state.scene.fog instanceof THREE.Fog) {
       state.scene.fog.color = blendedFog;
-      state.scene.fog.near = THREE.MathUtils.lerp(45, 90, dayFactor);
-      state.scene.fog.far = THREE.MathUtils.lerp(140, 220, dayFactor);
+      state.scene.fog.near = THREE.MathUtils.lerp(55, 95, dayFactor);
+      state.scene.fog.far = THREE.MathUtils.lerp(160, 240, dayFactor);
     }
 
     // 9. Sky Scattering (Capped Rayleigh <= 1.4 to strictly prevent purple/magenta scattering at horizon)
@@ -695,6 +703,9 @@ export default function WorldScene() {
                 onInteractionTrigger={setNearbyInteraction}
               />
             </group>
+
+            {/* Low-detail unlit silhouette proxy of Arcade when distant (> 85m) */}
+            <ArcadeProxy visible={!isArcadeLoaded} />
 
             {/* Third-Person Character Controller */}
             <CharacterController

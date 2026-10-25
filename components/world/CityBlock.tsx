@@ -52,20 +52,20 @@ export const BUILDINGS: BuildingDef[] = [
 
 // Distant skyline silhouettes
 const DISTANT_SKYLINE: { x: number; z: number; w: number; d: number; h: number }[] = [
-  { x: -36, z: -55, w: 16, d: 16, h: 52 },
-  { x: -24, z: -62, w: 18, d: 18, h: 64 },
-  { x: 20, z: -62, w: 18, d: 18, h: 60 },
-  { x: 38, z: -52, w: 16, d: 16, h: 48 },
-  { x: -34, z: 54, w: 18, d: 16, h: 50 },
-  { x: -12, z: 62, w: 20, d: 18, h: 60 },
-  { x: 16, z: 58, w: 18, d: 16, h: 54 },
-  { x: 36, z: 52, w: 16, d: 16, h: 46 },
-  { x: -38, z: -24, w: 16, d: 20, h: 48 },
-  { x: -44, z: 0, w: 18, d: 24, h: 62 },
-  { x: -38, z: 24, w: 16, d: 20, h: 46 },
-  { x: 38, z: -24, w: 16, d: 20, h: 50 },
-  { x: 44, z: 0, w: 18, d: 24, h: 65 },
-  { x: 38, z: 24, w: 16, d: 20, h: 44 },
+  { x: -36, z: -55, w: 16, d: 16, h: 42 },
+  { x: -24, z: -62, w: 18, d: 18, h: 44 },
+  { x: 20, z: -62, w: 18, d: 18, h: 42 },
+  { x: 38, z: -52, w: 16, d: 16, h: 38 },
+  { x: -34, z: 54, w: 18, d: 16, h: 40 },
+  { x: -12, z: 62, w: 20, d: 18, h: 44 },
+  { x: 16, z: 58, w: 18, d: 16, h: 42 },
+  { x: 36, z: 52, w: 16, d: 16, h: 38 },
+  { x: -38, z: -24, w: 16, d: 20, h: 40 },
+  { x: -44, z: 0, w: 18, d: 24, h: 44 },
+  { x: -38, z: 24, w: 16, d: 20, h: 38 },
+  { x: 38, z: -24, w: 16, d: 20, h: 42 },
+  { x: 44, z: 0, w: 18, d: 24, h: 44 },
+  { x: 38, z: 24, w: 16, d: 20, h: 40 },
 ];
 
 // Helper for Canvas 2D rounded rectangles with universal fallback
@@ -129,6 +129,9 @@ function createMutedWindowTexture(variantSeed: number) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 8;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
   return texture;
 }
 
@@ -920,18 +923,18 @@ export default function CityBlock({
     []
   );
   const sidewalkMaterial = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: "#52525b", roughness: 0.85, metalness: 0.04 }),
+    () => new THREE.MeshStandardMaterial({ color: "#3f4651", roughness: 0.88, metalness: 0.04 }),
     []
   );
   const crosswalkMaterial = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: "#a1a1aa", roughness: 0.8 }),
+    () => new THREE.MeshStandardMaterial({ color: "#8892b0", roughness: 0.88 }),
     []
   );
 
   // Interpolate asphalt and sidewalk brightness smoothly with dayFactor
   useEffect(() => {
-    asphaltMaterial.color.lerpColors(new THREE.Color("#18181b"), new THREE.Color("#38383e"), dayFactor);
-    sidewalkMaterial.color.lerpColors(new THREE.Color("#2d333b"), new THREE.Color("#64748b"), dayFactor);
+    asphaltMaterial.color.lerpColors(new THREE.Color("#18181b"), new THREE.Color("#2d333b"), dayFactor);
+    sidewalkMaterial.color.lerpColors(new THREE.Color("#2d333b"), new THREE.Color("#475569"), dayFactor);
   }, [dayFactor, asphaltMaterial, sidewalkMaterial]);
 
   return (
