@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { usePathname } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 
@@ -49,6 +50,7 @@ const HINTS = [
 ];
 
 export default function FloatingBadge() {
+  const pathname = usePathname();
   const shouldReduceMotion = useReducedMotion();
   const [isExpanding, setIsExpanding] = useState(false);
   const [hintIndex, setHintIndex] = useState(0);
@@ -153,6 +155,10 @@ export default function FloatingBadge() {
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [isExpanding, dispatchTerminalOpen]);
+
+  if (pathname === "/" || pathname?.startsWith("/world")) {
+    return null;
+  }
 
   return (
     <>

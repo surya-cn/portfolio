@@ -11,6 +11,7 @@ import FloatingBadge from "@/components/ui/FloatingBadge";
 import GlobalBackground from "@/components/layout/GlobalBackground";
 import AquariumOverlay from "@/components/ui/AquariumOverlay";
 import MemeStamps from "@/components/ui/MemeStamps";
+import ModeSwitcher from "@/components/ui/ModeSwitcher";
 
 const pressStart = Press_Start_2P({ 
   weight: "400",
@@ -109,6 +110,7 @@ export default function RootLayout({
             <CustomCursor />
             <CommandPalette />
             
+            <ModeSwitcher />
             <Navbar />
             <FloatingBadge />
             <AquariumOverlay />

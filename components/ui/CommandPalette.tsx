@@ -78,7 +78,7 @@ export default function CommandPalette() {
     ensureCtxRunning
   } = useRetroAudio();
 
-  const DIRS = ["home", "about", "products", "contact", "games"];
+  const DIRS = ["home", "about", "products", "contact", "games", "world", "classic"];
   
   const triggerBootSequence = useCallback(() => {
     intervalsRef.current.forEach(clearInterval);
@@ -226,6 +226,20 @@ export default function CommandPalette() {
     },
     whoami: () => {
       pushLog("surya-cn - QA Validator & Automation Engineer", "success");
+    },
+    world: () => {
+      pushLog("Engaging WebGL engine... Initializing 3D World...", "info");
+      setTimeout(() => {
+        router.push("/world");
+        setIsOpen(false);
+      }, 500);
+    },
+    classic: () => {
+      pushLog("Switching to lightweight Classic mode...", "info");
+      setTimeout(() => {
+        router.push("/classic");
+        setIsOpen(false);
+      }, 500);
     },
     login: () => {
       pushLog("Initiating secure admin override...", "info");

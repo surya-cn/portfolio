@@ -47,12 +47,19 @@ export default function Navbar() {
     };
   }, []);
 
+  // Do not render dock on root gate page or 3D world
+  if (pathname === "/" || pathname.startsWith("/world")) {
+    return null;
+  }
+
+  const isClassicPrefix = pathname.startsWith("/classic");
+
   const links = [
-    { href: "/", icon: Home, label: "Home" },
-    { href: "/about", icon: User, label: "About" },
-    { href: "/products", icon: Terminal, label: "Projects" },
-    { href: "/games", icon: Gamepad2, label: "Games" },
-    { href: "/contact", icon: Mail, label: "Contact" },
+    { href: isClassicPrefix ? "/classic" : "/classic", icon: Home, label: "Home" },
+    { href: isClassicPrefix ? "/classic/about" : "/about", icon: User, label: "About" },
+    { href: isClassicPrefix ? "/classic/products" : "/products", icon: Terminal, label: "Projects" },
+    { href: isClassicPrefix ? "/classic/games" : "/games", icon: Gamepad2, label: "Games" },
+    { href: isClassicPrefix ? "/classic/contact" : "/contact", icon: Mail, label: "Contact" },
   ];
 
   return (
