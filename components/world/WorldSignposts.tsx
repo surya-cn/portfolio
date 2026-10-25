@@ -339,11 +339,11 @@ export function SpawnWayfindingSign({
       {/* Dual Steel Mounting Posts - Mounted strictly behind the sign plate at z = -0.08 */}
       <RigidBody type="fixed" colliders={false} position={[0, 1.9, -0.08]}>
         <CuboidCollider args={[0.9, 1.9, 0.15]} />
-        <mesh position={[-0.6, 0, 0]} castShadow>
+        <mesh position={[-0.6, 0, 0]}>
           <cylinderGeometry args={[0.05, 0.055, 3.8, 16]} />
           <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.25} />
         </mesh>
-        <mesh position={[0.6, 0, 0]} castShadow>
+        <mesh position={[0.6, 0, 0]}>
           <cylinderGeometry args={[0.05, 0.055, 3.8, 16]} />
           <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.25} />
         </mesh>
@@ -365,7 +365,7 @@ export function SpawnWayfindingSign({
       </mesh>
 
       {/* Main Sign Plate (Mounted in front of posts at z = 0, y = 3.2m, facing +Z): ZERO pole overlap! */}
-      <mesh position={[0, 3.2, 0]} castShadow>
+      <mesh position={[0, 3.2, 0]}>
         <boxGeometry args={[1.9, 1.15, 0.05]} />
         <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.3} />
       </mesh>
@@ -590,7 +590,7 @@ export function ArcadeGateSign({
       {/* Left Pillar at x = -8.5m */}
       <RigidBody type="fixed" colliders={false} position={[-8.5, 0, 0]}>
         <CuboidCollider args={[0.5, 3.8, 0.5]} position={[0, 3.8, 0]} />
-        <mesh position={[0, 3.8, 0]} castShadow receiveShadow>
+        <mesh position={[0, 3.8, 0]} receiveShadow>
           <boxGeometry args={[1.0, 7.6, 1.0]} />
           <meshStandardMaterial color="#0f172a" metalness={0.9} roughness={0.2} />
         </mesh>
@@ -603,7 +603,7 @@ export function ArcadeGateSign({
       {/* Right Pillar at x = 8.5m */}
       <RigidBody type="fixed" colliders={false} position={[8.5, 0, 0]}>
         <CuboidCollider args={[0.5, 3.8, 0.5]} position={[0, 3.8, 0]} />
-        <mesh position={[0, 3.8, 0]} castShadow receiveShadow>
+        <mesh position={[0, 3.8, 0]} receiveShadow>
           <boxGeometry args={[1.0, 7.6, 1.0]} />
           <meshStandardMaterial color="#0f172a" metalness={0.9} roughness={0.2} />
         </mesh>

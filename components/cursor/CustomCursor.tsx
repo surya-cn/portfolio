@@ -10,6 +10,7 @@ export default function CustomCursor() {
   const [shouldReduceMotion, setShouldReduceMotion] = useState(false);
   const [isPointer, setIsPointer] = useState(false);
   const [isClicked, setIsClicked] = useState(false);
+  const [isPointerLocked, setIsPointerLocked] = useState(false);
 
   // Use motion values to completely bypass React state re-renders for mouse position
   const cursorX = useMotionValue(-100);
@@ -61,6 +62,11 @@ export default function CustomCursor() {
     window.addEventListener("mouseup", handleMouseUp);
     window.addEventListener("mouseover", handleMouseOver, { passive: true });
 
+    const handlePointerLockChange = () => {
+      setIsPointerLocked(Boolean(document.pointerLockElement));
+    };
+    document.addEventListener("pointerlockchange", handlePointerLockChange);
+
     coarseMedia.addEventListener?.("change", updateMedia);
     motionMedia.addEventListener?.("change", updateMedia);
 
@@ -69,14 +75,15 @@ export default function CustomCursor() {
       window.removeEventListener("mousedown", handleMouseDown);
       window.removeEventListener("mouseup", handleMouseUp);
       window.removeEventListener("mouseover", handleMouseOver);
+      document.removeEventListener("pointerlockchange", handlePointerLockChange);
       coarseMedia.removeEventListener?.("change", updateMedia);
       motionMedia.removeEventListener?.("change", updateMedia);
       document.body.style.cursor = "auto";
     };
   }, [cursorX, cursorY]);
 
-  // Unmount completely on touch / coarse pointer devices
-  if (!isMounted || isCoarse) return null;
+  // Unmount completely on touch / coarse pointer devices or while pointer locked in 3D scene
+  if (!isMounted || isCoarse || isPointerLocked) return null;
 
   // Pixel Sword from public asset (hotspot at top-left tip)
   const PixelSword = (

@@ -293,7 +293,7 @@ function ArcadeCabinetMesh({ cab }: { cab: ArcadeCabinetDef }) {
       <CuboidCollider args={[0.375, 0.9, 0.4]} position={[0, 0.9, 0]} />
 
       {/* 1. Main Base Chassis (Dark charcoal finish) */}
-      <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
+      <mesh position={[0, 0.42, 0]} receiveShadow>
         <boxGeometry args={[0.71, 0.84, 0.76]} />
         <meshStandardMaterial color="#111827" roughness={0.45} metalness={0.4} />
       </mesh>
@@ -330,7 +330,7 @@ function ArcadeCabinetMesh({ cab }: { cab: ArcadeCabinetDef }) {
       {/* 3. Angled Control Panel (At y = 0.88, tilted -18 deg) */}
       <group position={[0, 0.88, 0.28]} rotation={[-0.31, 0, 0]}>
         {/* Panel surface */}
-        <mesh castShadow>
+        <mesh>
           <boxGeometry args={[0.71, 0.08, 0.28]} />
           <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.6} />
         </mesh>
@@ -643,7 +643,7 @@ function CyberBuilding({
   const [w, h, d] = size;
   return (
     <RigidBody name="cyber-building" type="fixed" colliders="cuboid" position={[position[0], h / 2, position[2]]}>
-      <mesh material={facadeMat} castShadow receiveShadow>
+      <mesh material={facadeMat} receiveShadow>
         <boxGeometry args={[w, h, d]} />
       </mesh>
       <mesh position={[0, -h / 2 + 1.6, 0.04]} material={trimMat}>

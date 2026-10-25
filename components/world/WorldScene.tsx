@@ -160,11 +160,13 @@ function DayNightLighting({
   onDayNightChange,
   isTimeFrozen,
   currentDistrict = "city",
+  playerPosRef,
 }: {
   timeOfDayRef: React.MutableRefObject<number>;
   onDayNightChange: (dayFactor: number, timeVal: number) => void;
   isTimeFrozen?: React.MutableRefObject<boolean>;
   currentDistrict?: string;
+  playerPosRef?: React.MutableRefObject<THREE.Vector3>;
 }) {
   const dirLightRef = useRef<THREE.DirectionalLight>(null);
   const hemiLightRef = useRef<THREE.HemisphereLight>(null);
@@ -223,16 +225,25 @@ function DayNightLighting({
     );
 
     // 5. Directional Light (Sun / Moon) - ONLY shadow-casting light in scene
-    const sunX = Math.cos(alpha) * 45;
-    const sunY = rawSin * 45;
-    const sunZ = Math.sin(alpha) * 22;
+    // Shadows constrained to a tight ~14m box centered on the player for crisp character shadow
+    const sunX = Math.cos(alpha) * 35;
+    const sunY = rawSin >= 0 ? Math.max(rawSin * 45, 12) : Math.max(-rawSin * 45, 14);
+    const sunZ = Math.sin(alpha) * 20;
+    const sunDir = new THREE.Vector3(sunX, sunY, sunZ).normalize();
 
     if (dirLightRef.current) {
-      if (sunY >= 0) {
-        dirLightRef.current.position.set(sunX, Math.max(sunY, 8), sunZ);
+      if (playerPosRef?.current) {
+        const p = playerPosRef.current;
+        dirLightRef.current.target.position.set(p.x, p.y + 0.8, p.z);
+        dirLightRef.current.target.updateMatrixWorld();
+
+        dirLightRef.current.position.set(
+          p.x + sunDir.x * 25,
+          p.y + sunDir.y * 25,
+          p.z + sunDir.z * 25
+        );
       } else {
-        // Moon rises from opposite side of the horizon
-        dirLightRef.current.position.set(-sunX, Math.max(-sunY, 12), -sunZ);
+        dirLightRef.current.position.set(sunDir.x * 35, sunDir.y * 35, sunDir.z * 35);
       }
 
       // Base color between cool moon and warm daylight
@@ -339,7 +350,7 @@ function DayNightLighting({
       {/* 1 Hemisphere Light (Sky & Ground bounce) */}
       <hemisphereLight ref={hemiLightRef} args={["#bae6fd", "#1e293b", 0.65]} />
 
-      {/* Exactly 1 Directional Light (Sun/Moon) - 1024x1024 Shadow Map */}
+      {/* Exactly 1 Directional Light (Sun/Moon) - 1024x1024 Shadow Map in Tight 14m Frustum Following Player */}
       <directionalLight
         ref={dirLightRef}
         position={[25, 45, 20]}
@@ -347,11 +358,13 @@ function DayNightLighting({
         castShadow
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
-        shadow-camera-left={-30}
-        shadow-camera-right={30}
-        shadow-camera-top={30}
-        shadow-camera-bottom={-30}
-        shadow-bias={-0.0001}
+        shadow-camera-left={-7}
+        shadow-camera-right={7}
+        shadow-camera-top={7}
+        shadow-camera-bottom={-7}
+        shadow-camera-near={0.5}
+        shadow-camera-far={60}
+        shadow-bias={-0.0002}
       />
 
       {/* Procedural Sky Component */}
@@ -420,6 +433,7 @@ export default function WorldScene() {
   // Debug flags (?debug=colliders, ?debug=perf, ?time=, ?freeze=true)
   const [isDebugColliders, setIsDebugColliders] = useState(false);
   const [isDebugPerf, setIsDebugPerf] = useState(false);
+  const [isPointerLocked, setIsPointerLocked] = useState(false);
 
   const { theme, setTheme } = useTheme();
   const themeRef = useRef(theme);
@@ -478,6 +492,9 @@ export default function WorldScene() {
       const targetConfig = WORLD_DISTRICTS[targetDistrictId];
       if (!targetConfig || !targetConfig.isActive) return;
 
+      if (typeof document !== "undefined" && document.pointerLockElement) {
+        document.exitPointerLock();
+      }
       setIsTransitioning(true);
       setTransitionTarget(targetConfig);
       setTransitionProgress(15);
@@ -580,6 +597,9 @@ export default function WorldScene() {
   // Custom Interaction Trigger (Handles Signs, Cabinets, Pods, and Kiosks)
   const handleTriggerInteraction = useCallback(
     (target: InteractionTarget) => {
+      if (typeof document !== "undefined" && document.pointerLockElement) {
+        document.exitPointerLock();
+      }
       setActiveInteraction(target);
       if (target.type === "kiosk") {
         setIsFastTravelOpen(true);
@@ -751,6 +771,7 @@ export default function WorldScene() {
         isCustomInteractionOpen={!!activeInteraction && activeInteraction.type !== "sign"}
         timeOfDay={timeOfDayState}
         dayFactor={dayFactorState}
+        isPointerLocked={isPointerLocked}
       />
 
       {/* Top Centre Compass Strip (Adapts per district, shows ONLINE marker when active) */}
@@ -834,6 +855,7 @@ export default function WorldScene() {
           onDayNightChange={handleDayNightChange}
           isTimeFrozen={isTimeFrozen}
           currentDistrict={currentDistrict}
+          playerPosRef={playerPosRef}
         />
 
         {/* Dynamic Real Point Lights: at most 3 lights nearest to the player */}
@@ -909,6 +931,9 @@ export default function WorldScene() {
               currentDistrict={currentDistrict}
               portalFramingTarget={portalFramingTarget}
               onSkipPortalFraming={handleSkipPortalFraming}
+              onPointerLockChange={setIsPointerLocked}
+              isFastTravelOpen={isFastTravelOpen}
+              isTransitioning={isTransitioning}
             />
           </Physics>
         </Suspense>

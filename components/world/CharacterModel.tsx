@@ -8,9 +8,16 @@ interface CharacterModelProps {
   isMoving: boolean;
   speedRatio?: number; // 0 to 1
   isSitting?: boolean;
+  opacity?: number; // 0 (hidden) to 1 (fully visible)
 }
 
-export default function CharacterModel({ isMoving, speedRatio = 1, isSitting = false }: CharacterModelProps) {
+export default function CharacterModel({
+  isMoving,
+  speedRatio = 1,
+  isSitting = false,
+  opacity = 1.0,
+}: CharacterModelProps) {
+  const rootRef = useRef<THREE.Group>(null);
   // Rig references
   const hipsRef = useRef<THREE.Group>(null);
   const spineRef = useRef<THREE.Group>(null);
@@ -111,10 +118,32 @@ export default function CharacterModel({ isMoving, speedRatio = 1, isSitting = f
       rightArmRef.current.rotation.x = THREE.MathUtils.lerp(standingArmX, -0.45, sitBlend);
       rightArmRef.current.rotation.z = THREE.MathUtils.lerp(-0.12, -0.18, sitBlend);
     }
+
+    // 6. Camera Proximity Fading (Fades character out when camera pulls close <= 1.5m)
+    if (rootRef.current) {
+      if (opacity <= 0.02) {
+        rootRef.current.visible = false;
+      } else {
+        rootRef.current.visible = true;
+        rootRef.current.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const mat = (child as THREE.Mesh).material as THREE.Material;
+            if (mat) {
+              const needsTrans = opacity < 0.99;
+              if (mat.transparent !== needsTrans) {
+                mat.transparent = needsTrans;
+                mat.needsUpdate = true;
+              }
+              mat.opacity = opacity;
+            }
+          }
+        });
+      }
+    }
   });
 
   return (
-    <group position={[0, -0.90, 0]}>
+    <group ref={rootRef} position={[0, -0.90, 0]}>
       {/* Root Hips / Pelvis */}
       <group ref={hipsRef} position={[0, 0.9, 0]}>
         {/* Pelvis Mesh */}

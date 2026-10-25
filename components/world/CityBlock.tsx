@@ -170,6 +170,7 @@ function createMutedWindowTexture(variantSeed: number) {
 let CACHED_BUILDING_ASSETS: {
   materials: THREE.MeshStandardMaterial[];
   roofMaterial: THREE.MeshStandardMaterial;
+  baseGradientMaterial: THREE.MeshBasicMaterial;
 } | null = null;
 
 function getSharedBuildingAssets() {
@@ -215,7 +216,31 @@ function getSharedBuildingAssets() {
       roughness: 0.8,
     });
 
-    CACHED_BUILDING_ASSETS = { materials, roofMaterial };
+    // Subtle dark gradient texture for building bases (plain mesh depth without shadow maps)
+    const baseCanvas = document.createElement("canvas");
+    baseCanvas.width = 16;
+    baseCanvas.height = 64;
+    const baseCtx = baseCanvas.getContext("2d");
+    if (baseCtx) {
+      const grad = baseCtx.createLinearGradient(0, 64, 0, 0); // bottom to top
+      grad.addColorStop(0, "rgba(8, 14, 24, 0.85)");
+      grad.addColorStop(0.35, "rgba(10, 18, 30, 0.5)");
+      grad.addColorStop(0.7, "rgba(15, 23, 42, 0.18)");
+      grad.addColorStop(1, "rgba(15, 23, 42, 0.0)");
+      baseCtx.fillStyle = grad;
+      baseCtx.fillRect(0, 0, 16, 64);
+    }
+    const baseGradientTexture = new THREE.CanvasTexture(baseCanvas);
+    baseGradientTexture.wrapS = THREE.RepeatWrapping;
+    baseGradientTexture.wrapT = THREE.ClampToEdgeWrapping;
+
+    const baseGradientMaterial = new THREE.MeshBasicMaterial({
+      map: baseGradientTexture,
+      transparent: true,
+      depthWrite: false,
+    });
+
+    CACHED_BUILDING_ASSETS = { materials, roofMaterial, baseGradientMaterial };
   }
   return CACHED_BUILDING_ASSETS;
 }
@@ -244,8 +269,12 @@ function Building({
 }) {
   return (
     <RigidBody type="fixed" colliders="cuboid" position={[def.x, def.h / 2, def.z]}>
-      <mesh material={assets.materials[def.variant]} castShadow receiveShadow>
+      <mesh material={assets.materials[def.variant]} receiveShadow>
         <boxGeometry args={[def.w, def.h, def.d]} />
+      </mesh>
+      {/* Subtle dark gradient strip at the base of buildings for grounded depth */}
+      <mesh position={[0, -def.h / 2 + 0.22, 0]} material={assets.baseGradientMaterial}>
+        <boxGeometry args={[def.w + 0.12, 0.44, def.d + 0.12]} />
       </mesh>
       {/* Roof rim: kept within building footprint in Z so it never pokes into neighboring walls */}
       <mesh position={[0, def.h / 2 + 0.15, 0]} material={assets.roofMaterial}>
@@ -842,11 +871,11 @@ function JerseyBarrier({ position, rotationY = 0, dayFactor }: { position: [numb
   return (
     <RigidBody type="fixed" colliders={false} position={position} rotation={[0, rotationY, 0]}>
       <CuboidCollider args={[1.1, 0.45, 0.3]} position={[0, 0.45, 0]} />
-      <mesh position={[0, 0.22, 0]} castShadow receiveShadow>
+      <mesh position={[0, 0.22, 0]} receiveShadow>
         <boxGeometry args={[2.2, 0.44, 0.6]} />
         <meshStandardMaterial color={col} roughness={0.9} />
       </mesh>
-      <mesh position={[0, 0.58, 0]} castShadow>
+      <mesh position={[0, 0.58, 0]}>
         <boxGeometry args={[2.2, 0.32, 0.3]} />
         <meshStandardMaterial color={col} roughness={0.9} />
       </mesh>
@@ -885,11 +914,11 @@ function UrbanPlanter({ position, rotationY = 0, dayFactor }: { position: [numbe
   return (
     <RigidBody type="fixed" colliders={false} position={position} rotation={[0, rotationY, 0]}>
       <CuboidCollider args={[0.7, 0.7, 0.7]} position={[0, 0.7, 0]} />
-      <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
+      <mesh position={[0, 0.35, 0]} receiveShadow>
         <boxGeometry args={[1.4, 0.7, 1.4]} />
         <meshStandardMaterial color={boxColor} roughness={0.85} />
       </mesh>
-      <mesh position={[0, 0.85, 0]} castShadow>
+      <mesh position={[0, 0.85, 0]}>
         <sphereGeometry args={[0.65, 10, 8]} />
         <meshStandardMaterial color="#166534" roughness={0.9} />
       </mesh>
@@ -906,16 +935,16 @@ function StreetTree({ position }: { position: [number, number, number] }) {
         <planeGeometry args={[1.8, 1.8]} />
         <meshStandardMaterial color="#334155" roughness={0.8} />
       </mesh>
-      <mesh position={[0, 1.8, 0]} castShadow>
+      <mesh position={[0, 1.8, 0]}>
         <cylinderGeometry args={[0.14, 0.2, 3.6, 8]} />
         <meshStandardMaterial color="#451a03" roughness={0.9} />
       </mesh>
       {/* Canopy */}
-      <mesh position={[0, 4.0, 0]} castShadow>
+      <mesh position={[0, 4.0, 0]}>
         <coneGeometry args={[1.6, 2.6, 8]} />
         <meshStandardMaterial color="#15803d" roughness={0.85} />
       </mesh>
-      <mesh position={[0, 5.3, 0]} castShadow>
+      <mesh position={[0, 5.3, 0]}>
         <coneGeometry args={[1.2, 2.2, 8]} />
         <meshStandardMaterial color="#16a34a" roughness={0.85} />
       </mesh>
@@ -927,19 +956,19 @@ function UrbanBench({ position, rotationY = 0 }: { position: [number, number, nu
   return (
     <RigidBody type="fixed" colliders={false} position={position} rotation={[0, rotationY, 0]}>
       <CuboidCollider args={[0.9, 0.42, 0.32]} position={[0, 0.42, 0]} />
-      <mesh position={[0, 0.42, 0]} castShadow receiveShadow>
+      <mesh position={[0, 0.42, 0]} receiveShadow>
         <boxGeometry args={[1.8, 0.06, 0.55]} />
         <meshStandardMaterial color="#78350f" roughness={0.7} />
       </mesh>
-      <mesh position={[0, 0.72, -0.24]} rotation={[0.1, 0, 0]} castShadow>
+      <mesh position={[0, 0.72, -0.24]} rotation={[0.1, 0, 0]}>
         <boxGeometry args={[1.8, 0.35, 0.05]} />
         <meshStandardMaterial color="#78350f" roughness={0.7} />
       </mesh>
-      <mesh position={[-0.75, 0.22, 0]} castShadow>
+      <mesh position={[-0.75, 0.22, 0]}>
         <boxGeometry args={[0.08, 0.44, 0.58]} />
         <meshStandardMaterial color="#18181b" metalness={0.8} roughness={0.3} />
       </mesh>
-      <mesh position={[0.75, 0.22, 0]} castShadow>
+      <mesh position={[0.75, 0.22, 0]}>
         <boxGeometry args={[0.08, 0.44, 0.58]} />
         <meshStandardMaterial color="#18181b" metalness={0.8} roughness={0.3} />
       </mesh>
@@ -951,7 +980,7 @@ function StreetBin({ position, rotationY = 0 }: { position: [number, number, num
   return (
     <RigidBody type="fixed" colliders={false} position={position} rotation={[0, rotationY, 0]}>
       <CuboidCollider args={[0.28, 0.48, 0.28]} position={[0, 0.48, 0]} />
-      <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
+      <mesh position={[0, 0.45, 0]} receiveShadow>
         <boxGeometry args={[0.55, 0.9, 0.55]} />
         <meshStandardMaterial color="#1e293b" metalness={0.6} roughness={0.4} />
       </mesh>
@@ -1327,11 +1356,11 @@ function ParkedVehicle({
   return (
     <RigidBody type="fixed" colliders={false} position={position} rotation={[0, rotationY, 0]}>
       <CuboidCollider args={isVan ? [1.02, 1.15, 2.32] : [1.02, 0.72, 2.12]} position={isVan ? [0, 1.15, 0] : [0, 0.72, 0]} />
-      <mesh position={[0, 0.42, 0]} castShadow receiveShadow><boxGeometry args={[2.0, 0.45, isVan ? 4.6 : 4.2]} /><meshStandardMaterial color={color} metalness={0.5} roughness={0.3} /></mesh>
-      <mesh position={[0, isVan ? 1.25 : 1.05, isVan ? -0.2 : -0.3]} castShadow><boxGeometry args={[1.8, isVan ? 1.2 : 0.8, isVan ? 3.6 : 2.4]} /><meshStandardMaterial color={isVan ? color : "#0f172a"} metalness={0.6} roughness={0.25} /></mesh>
+      <mesh position={[0, 0.42, 0]} receiveShadow><boxGeometry args={[2.0, 0.45, isVan ? 4.6 : 4.2]} /><meshStandardMaterial color={color} metalness={0.5} roughness={0.3} /></mesh>
+      <mesh position={[0, isVan ? 1.25 : 1.05, isVan ? -0.2 : -0.3]}><boxGeometry args={[1.8, isVan ? 1.2 : 0.8, isVan ? 3.6 : 2.4]} /><meshStandardMaterial color={isVan ? color : "#0f172a"} metalness={0.6} roughness={0.25} /></mesh>
       <mesh position={[0, isVan ? 1.25 : 1.08, isVan ? 1.62 : 0.8]} rotation={[0.3, 0, 0]}><planeGeometry args={[1.6, 0.7]} /><meshStandardMaterial color="#1e293b" roughness={0.1} metalness={0.9} /></mesh>
       {([-0.95, 0.95] as const).map((wx) => ([-1.3, 1.3] as const).map((wz) => (
-        <mesh key={`wheel-${wx}-${wz}`} position={[wx, 0.32, wz]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.32, 0.32, 0.28, 16]} /><meshStandardMaterial color="#18181b" roughness={0.8} /></mesh>
+        <mesh key={`wheel-${wx}-${wz}`} position={[wx, 0.32, wz]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.32, 0.32, 0.28, 16]} /><meshStandardMaterial color="#18181b" roughness={0.8} /></mesh>
       )))}
       <mesh position={[-0.7, 0.5, isVan ? 2.32 : 2.12]}><boxGeometry args={[0.3, 0.15, 0.05]} /><meshStandardMaterial color="#fef08a" emissive="#fef08a" emissiveIntensity={lightGlow} /></mesh>
       <mesh position={[0.7, 0.5, isVan ? 2.32 : 2.12]}><boxGeometry args={[0.3, 0.15, 0.05]} /><meshStandardMaterial color="#fef08a" emissive="#fef08a" emissiveIntensity={lightGlow} /></mesh>

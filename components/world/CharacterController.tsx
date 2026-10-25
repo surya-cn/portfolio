@@ -36,6 +36,9 @@ interface CharacterControllerProps {
   currentDistrict?: string;
   portalFramingTarget?: { cameraPos: [number, number, number]; lookAt: [number, number, number] } | null;
   onSkipPortalFraming?: () => void;
+  onPointerLockChange?: (locked: boolean) => void;
+  isFastTravelOpen?: boolean;
+  isTransitioning?: boolean;
 }
 
 export default function CharacterController({
@@ -54,6 +57,9 @@ export default function CharacterController({
   currentDistrict = "city",
   portalFramingTarget = null,
   onSkipPortalFraming,
+  onPointerLockChange: onPointerLockChangeProp,
+  isFastTravelOpen = false,
+  isTransitioning = false,
 }: CharacterControllerProps) {
   const portalFramingTargetRef = useRef(portalFramingTarget);
   useEffect(() => {
@@ -67,9 +73,10 @@ export default function CharacterController({
   const rigidRef = useRef<RapierRigidBody>(null);
   const visualMeshRef = useRef<THREE.Group>(null);
 
-  // Keyboard input state (Backward movement removed: S/Down do not move character)
+  // Keyboard input state (WASD & Arrows: Forward, Backward, Left, Right)
   const keys = useRef({
     forward: false,
+    backward: false,
     left: false,
     right: false,
   });
@@ -78,6 +85,12 @@ export default function CharacterController({
   const [isMoving, setIsMoving] = useState(false);
   const currentSpeed = useRef(0);
   const JOG_SPEED = 7.0;
+
+  // Pointer lock state, mouse input accumulator, and character fade opacity
+  const isPointerLockedRef = useRef(false);
+  const pendingMouseDelta = useRef({ x: 0, y: 0 });
+  const lastMouseInputTime = useRef(performance.now());
+  const characterOpacity = useRef(1.0);
 
   // Frame-rate-independent interpolated positions for zero camera stutter
   const initialPos = useMemo(() => {
@@ -198,6 +211,10 @@ export default function CharacterController({
         case "ArrowUp":
           keys.current.forward = true;
           break;
+        case "KeyS":
+        case "ArrowDown":
+          keys.current.backward = true;
+          break;
         case "KeyA":
         case "ArrowLeft":
           keys.current.left = true;
@@ -227,6 +244,9 @@ export default function CharacterController({
           }
           break;
         case "Escape":
+          if (document.pointerLockElement) {
+            document.exitPointerLock();
+          }
           if (activeInteractionRef.current && onCloseInteractionRef.current) {
             onCloseInteractionRef.current();
           } else if (isBillboardOpen && !isSitting) {
@@ -241,6 +261,10 @@ export default function CharacterController({
         case "KeyW":
         case "ArrowUp":
           keys.current.forward = false;
+          break;
+        case "KeyS":
+        case "ArrowDown":
+          keys.current.backward = false;
           break;
         case "KeyA":
         case "ArrowLeft":
@@ -262,12 +286,99 @@ export default function CharacterController({
     };
   }, [isBillboardOpen, billboardPos, onToggleBillboard, isSitting]);
 
-  // Mouse orbit dragging listeners
+  // Pointer Lock capture & window release lifecycle
   useEffect(() => {
     const domElement = gl.domElement;
 
+    const onCanvasClick = () => {
+      if (document.pointerLockElement) return;
+      if (
+        isBillboardOpen ||
+        isSitting ||
+        !!activeInteractionRef.current ||
+        !!portalFramingTargetRef.current ||
+        isFastTravelOpen ||
+        isTransitioning
+      ) {
+        return;
+      }
+      try {
+        const res = domElement.requestPointerLock() as unknown as Promise<void> | undefined;
+        if (res && typeof res.catch === "function") {
+          res.catch(() => {});
+        }
+      } catch {
+        // Fallback to drag-to-look
+      }
+    };
+
+    const onPointerLockChange = () => {
+      const locked = document.pointerLockElement === domElement;
+      isPointerLockedRef.current = locked;
+      if (typeof window !== "undefined") {
+        (window as unknown as { __isPointerLocked?: boolean }).__isPointerLocked = locked;
+      }
+      onPointerLockChangeProp?.(locked);
+    };
+
+    const onBlur = () => {
+      if (document.pointerLockElement) {
+        document.exitPointerLock();
+      }
+    };
+
+    domElement.addEventListener("click", onCanvasClick);
+    document.addEventListener("pointerlockchange", onPointerLockChange);
+    window.addEventListener("blur", onBlur);
+
+    return () => {
+      domElement.removeEventListener("click", onCanvasClick);
+      document.removeEventListener("pointerlockchange", onPointerLockChange);
+      window.removeEventListener("blur", onBlur);
+      if (document.pointerLockElement === domElement) {
+        document.exitPointerLock();
+      }
+    };
+  }, [gl.domElement, isBillboardOpen, isSitting, onPointerLockChangeProp, isFastTravelOpen, isTransitioning]);
+
+  // Release pointer lock whenever any window/modal/interaction opens
+  useEffect(() => {
+    if (
+      isBillboardOpen ||
+      isSitting ||
+      !!activeInteraction ||
+      !!portalFramingTarget ||
+      isFastTravelOpen ||
+      isTransitioning
+    ) {
+      if (document.pointerLockElement) {
+        document.exitPointerLock();
+      }
+    }
+  }, [isBillboardOpen, isSitting, activeInteraction, portalFramingTarget, isFastTravelOpen, isTransitioning]);
+
+  // Mouse look listeners: raw movementX/Y when locked + drag-to-look fallback when unlocked
+  useEffect(() => {
+    const domElement = gl.domElement;
+
+    // 1. Mouse movement while pointer locked: raw deltas, sane clamp, single sensitivity, no frame time mult
+    const onMouseMove = (e: MouseEvent) => {
+      const locked = document.pointerLockElement === domElement;
+      if (!locked) return;
+      if (isBillboardOpen || isSitting || !!activeInteractionRef.current || !!portalFramingTargetRef.current) return;
+
+      const clampedX = Math.max(-50, Math.min(50, e.movementX));
+      const clampedY = Math.max(-50, Math.min(50, e.movementY));
+
+      const MOUSE_SENSITIVITY = 0.0022;
+      pendingMouseDelta.current.x += clampedX * MOUSE_SENSITIVITY;
+      pendingMouseDelta.current.y += clampedY * MOUSE_SENSITIVITY;
+      lastMouseInputTime.current = performance.now();
+    };
+
+    // 2. Drag-to-look fallback when NOT pointer locked
     const onPointerDown = (e: PointerEvent) => {
-      // Left or middle click starts drag
+      if (document.pointerLockElement === domElement) return;
       if (e.button === 0 || e.button === 1) {
         camState.current.isDragging = true;
         camState.current.lastMouseX = e.clientX;
@@ -276,20 +387,18 @@ export default function CharacterController({
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (document.pointerLockElement === domElement) return;
       if (!camState.current.isDragging || isBillboardOpen) return;
 
-      const deltaX = e.clientX - camState.current.lastMouseX;
-      const deltaY = e.clientY - camState.current.lastMouseY;
+      const deltaX = Math.max(-50, Math.min(50, e.clientX - camState.current.lastMouseX));
+      const deltaY = Math.max(-50, Math.min(50, e.clientY - camState.current.lastMouseY));
       camState.current.lastMouseX = e.clientX;
       camState.current.lastMouseY = e.clientY;
 
-      // Sensitivity
-      camState.current.yaw -= deltaX * 0.005;
-      camState.current.pitch = THREE.MathUtils.clamp(
-        camState.current.pitch + deltaY * 0.004,
-        -0.2, // Vertical orbit range widened to look up at sky & buildings
-        1.45 // Vertical orbit down with safety margin from straight up (PI/2)
-      );
+      const DRAG_SENSITIVITY = 0.004;
+      pendingMouseDelta.current.x += deltaX * DRAG_SENSITIVITY;
+      pendingMouseDelta.current.y += deltaY * DRAG_SENSITIVITY;
+      lastMouseInputTime.current = performance.now();
     };
 
     const onPointerUp = () => {
@@ -300,34 +409,53 @@ export default function CharacterController({
       if (isBillboardOpen) return;
       camState.current.distance = THREE.MathUtils.clamp(
         camState.current.distance + e.deltaY * 0.004,
-        3.0,
+        2.5,
         8.5
       );
     };
 
+    window.addEventListener("mousemove", onMouseMove);
     domElement.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     domElement.addEventListener("wheel", onWheel, { passive: true });
 
     return () => {
+      window.removeEventListener("mousemove", onMouseMove);
       domElement.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       domElement.removeEventListener("wheel", onWheel);
     };
-  }, [gl.domElement, isBillboardOpen]);
+  }, [gl.domElement, isBillboardOpen, isSitting]);
 
   // Main frame loop
   useFrame((_, delta) => {
     if (!rigidRef.current) return;
 
+    const safeDelta = Math.min(delta, 0.05);
     const translation = rigidRef.current.translation();
     if (typeof window !== "undefined") {
       (window as unknown as { __playerPos?: { x: number; y: number; z: number } }).__playerPos = translation;
       (window as unknown as { __portalFramingActive?: boolean }).__portalFramingActive = !!portalFramingTarget;
+      (window as unknown as { __isPointerLocked?: boolean }).__isPointerLocked = isPointerLockedRef.current;
+      (window as unknown as { __camPitch?: number }).__camPitch = camState.current.pitch;
+      (window as unknown as { __camYaw?: number }).__camYaw = camState.current.yaw;
+      (window as unknown as { __charHeading?: number }).__charHeading = visualMeshRef.current?.rotation.y ?? 0;
+      (window as unknown as { __camDist?: number }).__camDist = smoothedCamDist.current;
+      (window as unknown as { __charOpacity?: number }).__charOpacity = characterOpacity.current;
       (window as unknown as { __setCamYaw?: (y: number) => void }).__setCamYaw = (y: number) => {
         camState.current.yaw = y;
+      };
+      (window as unknown as { __simulateMouseDelta?: (dx: number, dy: number) => void }).__simulateMouseDelta = (
+        dx: number,
+        dy: number
+      ) => {
+        const clampedX = Math.max(-50, Math.min(50, dx));
+        const clampedY = Math.max(-50, Math.min(50, dy));
+        pendingMouseDelta.current.x += clampedX * 0.0022;
+        pendingMouseDelta.current.y += clampedY * 0.0022;
+        lastMouseInputTime.current = performance.now();
       };
       (window as unknown as { __teleportPlayer?: (pos: [number, number, number], facing: number) => void }).__teleportPlayer = (
         pos: [number, number, number],
@@ -375,7 +503,6 @@ export default function CharacterController({
         translation.z > 32;
 
     if (isOutOfBounds) {
-      // Respawn at district arrival point
       const respawnTarget = getDistrictArrivalPoint(currentDistrict);
       const facing = isArcade ? 0 : Math.PI;
       rigidRef.current.setTranslation({ x: respawnTarget[0], y: respawnTarget[1], z: respawnTarget[2] }, true);
@@ -404,9 +531,9 @@ export default function CharacterController({
     }
 
     // 1. Frame-rate-independent damping of player position for buttery camera tracking
-    interpolatedPos.current.x = THREE.MathUtils.damp(interpolatedPos.current.x, translation.x, 28, delta);
-    interpolatedPos.current.y = THREE.MathUtils.damp(interpolatedPos.current.y, translation.y, 28, delta);
-    interpolatedPos.current.z = THREE.MathUtils.damp(interpolatedPos.current.z, translation.z, 28, delta);
+    interpolatedPos.current.x = THREE.MathUtils.damp(interpolatedPos.current.x, translation.x, 28, safeDelta);
+    interpolatedPos.current.y = THREE.MathUtils.damp(interpolatedPos.current.y, translation.y, 28, safeDelta);
+    interpolatedPos.current.z = THREE.MathUtils.damp(interpolatedPos.current.z, translation.z, 28, safeDelta);
 
     if (playerPosRef) {
       playerPosRef.current.copy(interpolatedPos.current);
@@ -426,13 +553,29 @@ export default function CharacterController({
     const distToBillboard = interpolatedPos.current.distanceTo(billboardPos);
     onProximityChange(distToBillboard < 4.8);
 
-    // 2. Character Movement Handling (disabled when inspecting billboard, interacting, sitting/sleeping, or framing portal)
+    // =========================================================================
+    // SINGLE OWNER FOR CAMERA YAW & PITCH (Fixed order execution)
+    // Step 1: Mouse movement delta
+    // =========================================================================
+    camState.current.yaw -= pendingMouseDelta.current.x;
+    camState.current.pitch = THREE.MathUtils.clamp(
+      camState.current.pitch + pendingMouseDelta.current.y,
+      -1.309, // Look UP ~75 degrees towards sky (-1.309 rad)
+      1.396   // Look DOWN ~80 degrees towards ground (+1.396 rad)
+    );
+    pendingMouseDelta.current.x = 0;
+    pendingMouseDelta.current.y = 0;
+
+    // =========================================================================
+    // 2. WASD MOVEMENT (Relative to Camera Yaw, Full Backward Movement Support)
+    // =========================================================================
     let inputZ = 0;
     let inputX = 0;
     const isControlLocked = isBillboardOpen || isSitting || !!activeInteraction || !!portalFramingTarget;
 
     if (!isControlLocked) {
       if (keys.current.forward) inputZ -= 1;
+      if (keys.current.backward) inputZ += 1;
       if (keys.current.left) inputX -= 1;
       if (keys.current.right) inputX += 1;
     }
@@ -441,6 +584,7 @@ export default function CharacterController({
     setIsMoving(moving);
 
     const currentLinvel = rigidRef.current.linvel();
+    const moveDir = new THREE.Vector3();
 
     if (moving && !isControlLocked) {
       // Movement relative to camera's horizontal yaw
@@ -448,7 +592,7 @@ export default function CharacterController({
       const forward = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
       const right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
 
-      const moveDir = new THREE.Vector3()
+      moveDir
         .addScaledVector(forward, -inputZ)
         .addScaledVector(right, inputX)
         .normalize();
@@ -457,9 +601,10 @@ export default function CharacterController({
       const vz = moveDir.z * JOG_SPEED;
       rigidRef.current.setLinvel({ x: vx, y: currentLinvel.y, z: vz }, true);
 
-      currentSpeed.current = THREE.MathUtils.damp(currentSpeed.current, 1.0, 12, delta);
+      currentSpeed.current = THREE.MathUtils.damp(currentSpeed.current, 1.0, 12, safeDelta);
 
       // Rotate visual mesh smoothly to face movement direction
+      // With S held alone, moveDir faces towards screen/camera, turning character to face camera
       if (visualMeshRef.current) {
         const targetRotY = Math.atan2(moveDir.x, moveDir.z);
         let diff = (targetRotY - visualMeshRef.current.rotation.y) % (Math.PI * 2);
@@ -469,13 +614,20 @@ export default function CharacterController({
           visualMeshRef.current.rotation.y,
           visualMeshRef.current.rotation.y + diff,
           16,
-          delta
+          safeDelta
         );
       }
 
-      // 3. GTA Vice City-style auto-follow:
-      // While running and not manually orbiting, smoothly steer camera behind the character
-      if (!camState.current.isDragging) {
+      // =========================================================================
+      // Step 2: Auto-follow (GTA-style swing)
+      // Only runs when: forward > 0.3, A or D held, mouse idle for >= 1.2s.
+      // NEVER runs when S is held or when there is no forward input.
+      // =========================================================================
+      const isForwardInput = keys.current.forward && !keys.current.backward;
+      const isStrafeInput = keys.current.left || keys.current.right;
+      const isMouseIdle = (performance.now() - lastMouseInputTime.current) >= 1200;
+
+      if (isForwardInput && isStrafeInput && isMouseIdle && !camState.current.isDragging) {
         const moveAngle = Math.atan2(moveDir.x, moveDir.z);
         const targetCamYaw = moveAngle + Math.PI;
 
@@ -486,127 +638,145 @@ export default function CharacterController({
         camState.current.yaw = THREE.MathUtils.damp(
           camState.current.yaw,
           camState.current.yaw + yawDiff,
-          3.5,
-          delta
+          1.8,
+          safeDelta
         );
       }
     } else {
-      // Decelerate
+      // Decelerate smoothly
       rigidRef.current.setLinvel({ x: 0, y: currentLinvel.y, z: 0 }, true);
-      currentSpeed.current = THREE.MathUtils.damp(currentSpeed.current, 0.0, 12, delta);
+      currentSpeed.current = THREE.MathUtils.damp(currentSpeed.current, 0.0, 12, safeDelta);
     }
 
-    // 4. Camera Positioning with frame-rate-independent damping
+    // =========================================================================
+    // Step 3: Camera Positioning, Pitch Freedom & Ground Proximity Pull
+    // =========================================================================
     if (portalFramingTarget) {
-      // Eases camera to frame portal during boot (about 2 seconds or until keypress)
       const targetPos = new THREE.Vector3(...portalFramingTarget.cameraPos);
       const lookAtPos = new THREE.Vector3(...portalFramingTarget.lookAt);
 
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos.x, 8, delta);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos.y, 8, delta);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPos.z, 8, delta);
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos.x, 8, safeDelta);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos.y, 8, safeDelta);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPos.z, 8, safeDelta);
 
-      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, lookAtPos.x, 10, delta);
-      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, lookAtPos.y, 10, delta);
-      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, lookAtPos.z, 10, delta);
+      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, lookAtPos.x, 10, safeDelta);
+      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, lookAtPos.y, 10, safeDelta);
+      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, lookAtPos.z, 10, safeDelta);
       camera.lookAt(cameraLookAt.current);
     } else if (activeInteraction) {
-      // CUSTOM INTERACTION TAKEOVER (Cabinet, Pod, etc.)
       const targetPos = new THREE.Vector3(...activeInteraction.cameraPos);
       const lookAtPos = new THREE.Vector3(...activeInteraction.lookAt);
 
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos.x, 8, delta);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos.y, 8, delta);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPos.z, 8, delta);
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos.x, 8, safeDelta);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos.y, 8, safeDelta);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPos.z, 8, safeDelta);
 
-      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, lookAtPos.x, 10, delta);
-      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, lookAtPos.y, 10, delta);
-      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, lookAtPos.z, 10, delta);
+      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, lookAtPos.x, 10, safeDelta);
+      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, lookAtPos.y, 10, safeDelta);
+      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, lookAtPos.z, 10, safeDelta);
       camera.lookAt(cameraLookAt.current);
     } else if (viewDist !== undefined || isBillboardOpen) {
-      // CAMERA TAKEOVER / DISTANCE VIEW: Focus cleanly on the billboard screen
       let billboardTargetPos: THREE.Vector3;
       let billboardLookAt = new THREE.Vector3(0, 6.5, -8.8);
 
       if (viewDist === 3) {
-        // Exactly 3m from billboard screen: frames top fixtures and wash
         billboardTargetPos = new THREE.Vector3(0, 7.4, -5.8);
         billboardLookAt = new THREE.Vector3(0, 7.2, -8.8);
       } else if (viewDist === 15) {
-        // Exactly 15m from billboard screen
         billboardTargetPos = new THREE.Vector3(0, 6.5, 6.2);
       } else if (viewDist === 20) {
-        // Exactly 20m from billboard screen
         billboardTargetPos = new THREE.Vector3(0, 6.5, 11.2);
       } else if (viewDist === 50) {
-        // Exactly 50m from billboard screen
         billboardTargetPos = new THREE.Vector3(0, 7.5, 41.2);
       } else {
-        // Default billboard focus framing the entire board
         billboardTargetPos = new THREE.Vector3(0, 6.5, -3.8);
       }
 
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, billboardTargetPos.x, 8, delta);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, billboardTargetPos.y, 8, delta);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, billboardTargetPos.z, 8, delta);
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, billboardTargetPos.x, 8, safeDelta);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, billboardTargetPos.y, 8, safeDelta);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, billboardTargetPos.z, 8, safeDelta);
 
-      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, billboardLookAt.x, 10, delta);
-      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, billboardLookAt.y, 10, delta);
-      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, billboardLookAt.z, 10, delta);
+      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, billboardLookAt.x, 10, safeDelta);
+      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, billboardLookAt.y, 10, safeDelta);
+      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, billboardLookAt.z, 10, safeDelta);
       camera.lookAt(cameraLookAt.current);
     } else {
-      // STANDARD THIRD-PERSON ORBIT CAMERA
       const { yaw, pitch, distance } = camState.current;
 
-      // Ideal camera position in spherical coordinates relative to player head
-      const idealOffset = new THREE.Vector3(
-        Math.sin(yaw) * Math.cos(pitch) * distance,
-        Math.sin(pitch) * distance,
-        Math.cos(yaw) * Math.cos(pitch) * distance
+      // 1. Ground clearance / proximity pull calculation:
+      // When tilting up towards sky (pitch < 0), camera descends below player head.
+      // Instead of clamping angle, pull camera closer down to minimum 1.2m
+      // and continue rotating view upward so sky is visible from close range.
+      const upwardFactor = pitch < 0 ? Math.min(1.0, Math.max(0.0, -pitch / 1.309)) : 0;
+      const groundPullDist = pitch < 0 
+        ? THREE.MathUtils.lerp(distance, 1.2, Math.pow(upwardFactor, 1.3))
+        : distance;
+
+      const targetLookAtY = interpolatedPos.current.y + THREE.MathUtils.lerp(1.25, 0.45, upwardFactor);
+      const effectivePlayerTargetPos = new THREE.Vector3(
+        playerTargetPos.x,
+        targetLookAtY,
+        playerTargetPos.z
       );
 
-      // 5. CAMERA COLLISION AGAINST WALLS (Ignores ground colliders)
-      // Cast a ray from above player head to ideal camera position
-      const rayDir = idealOffset.clone().normalize();
-      const ray = new THREE.Ray(playerTargetPos, rayDir);
-      let closestDistance = distance;
+      // Ray direction in spherical coordinates
+      const rayDir = new THREE.Vector3(
+        Math.sin(yaw) * Math.cos(pitch),
+        Math.sin(pitch),
+        Math.cos(yaw) * Math.cos(pitch)
+      ).normalize();
+
+      // 2. Camera collision against buildings
+      const ray = new THREE.Ray(effectivePlayerTargetPos, rayDir);
+      let closestObstacleDist = distance;
 
       for (const box of buildingBoxes) {
         const hitPoint = new THREE.Vector3();
         if (ray.intersectBox(box, hitPoint)) {
-          const hitDist = playerTargetPos.distanceTo(hitPoint);
-          if (hitDist < closestDistance) {
-            closestDistance = Math.max(1.3, hitDist - 0.4);
+          const hitDist = effectivePlayerTargetPos.distanceTo(hitPoint);
+          if (hitDist < closestObstacleDist) {
+            closestObstacleDist = Math.max(1.2, hitDist - 0.4);
           }
         }
       }
 
-      // Smooth camera distance with damping & hysteresis margin to completely eliminate flicker at corners
-      if (Math.abs(closestDistance - smoothedCamDist.current) > 0.005) {
-        if (closestDistance < smoothedCamDist.current) {
-          // Obstacle encountered: pull in rapidly so camera never clips through walls
-          smoothedCamDist.current = THREE.MathUtils.damp(smoothedCamDist.current, closestDistance, 24, delta);
-        } else {
-          // Obstacle cleared: ease back out smoothly without snapping
-          smoothedCamDist.current = THREE.MathUtils.damp(smoothedCamDist.current, closestDistance, 8, delta);
-        }
+      // Target distance combines building collision and ground clearance, bounded to min 1.2m
+      const targetDist = Math.max(1.2, Math.min(groundPullDist, closestObstacleDist));
+
+      // Smooth camera distance with damping & hysteresis margin to completely eliminate flicker
+      if (Math.abs(targetDist - smoothedCamDist.current) > 0.005) {
+        const dampRate = targetDist < smoothedCamDist.current ? 24 : 10;
+        smoothedCamDist.current = THREE.MathUtils.damp(
+          smoothedCamDist.current,
+          targetDist,
+          dampRate,
+          safeDelta
+        );
       }
 
-      const finalOffset = rayDir.multiplyScalar(smoothedCamDist.current);
-      const targetCamPos = playerTargetPos.clone().add(finalOffset);
+      // 3. Character Fading: Fade out as camera pulls within 1.5m to 1.2m so it never clips head
+      const charOpacity = THREE.MathUtils.clamp(
+        (smoothedCamDist.current - 1.2) / (1.5 - 1.2),
+        0.0,
+        1.0
+      );
+      characterOpacity.current = charOpacity;
 
-      // Prevent camera from dipping below the floor level when tilting up
-      targetCamPos.y = Math.max(0.4, targetCamPos.y);
+      const finalOffset = rayDir.clone().multiplyScalar(smoothedCamDist.current);
+      const targetCamPos = effectivePlayerTargetPos.clone().add(finalOffset);
+
+      // Floor safety plane: never go below 0.25m above ground
+      targetCamPos.y = Math.max(0.25, targetCamPos.y);
 
       // Frame-rate-independent camera damping
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetCamPos.x, 16, delta);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetCamPos.y, 16, delta);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetCamPos.z, 16, delta);
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetCamPos.x, 18, safeDelta);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetCamPos.y, 18, safeDelta);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetCamPos.z, 18, safeDelta);
 
       // Smooth look-at target damping
-      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, playerTargetPos.x, 22, delta);
-      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, playerTargetPos.y, 22, delta);
-      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, playerTargetPos.z, 22, delta);
+      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, effectivePlayerTargetPos.x, 24, safeDelta);
+      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, effectivePlayerTargetPos.y, 24, safeDelta);
+      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, effectivePlayerTargetPos.z, 24, safeDelta);
       camera.lookAt(cameraLookAt.current);
     }
   });
@@ -628,6 +798,7 @@ export default function CharacterController({
           isMoving={isMoving}
           speedRatio={currentSpeed.current}
           isSitting={isSitting}
+          opacity={characterOpacity.current}
         />
       </group>
     </RigidBody>

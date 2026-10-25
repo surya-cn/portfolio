@@ -16,6 +16,7 @@ interface WorldHUDProps {
   isCustomInteractionOpen?: boolean;
   timeOfDay?: number;
   dayFactor?: number;
+  isPointerLocked?: boolean;
 }
 
 export default function WorldHUD({
@@ -27,6 +28,7 @@ export default function WorldHUD({
   onTriggerInteraction,
   onCloseInteraction,
   isCustomInteractionOpen = false,
+  isPointerLocked = false,
 }: WorldHUDProps) {
   const showPrompt =
     !activeInteraction &&
@@ -183,6 +185,24 @@ export default function WorldHUD({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Subtle Pointer Lock Capture Hint when not captured */}
+      {!isPointerLocked && !isCustomInteractionOpen && !activeInteraction && !isBillboardOpen && (
+        <div className="w-full flex items-center justify-end pointer-events-none mt-auto">
+          <div
+            style={{
+              backgroundColor: "var(--world-ui-bg, rgba(11, 18, 32, 0.96))",
+              borderColor: "var(--world-ui-border, #263349)",
+              color: "var(--world-ui-muted, #aab6cb)",
+            }}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-xl border text-[11px] font-mono shadow-md backdrop-blur-md select-none"
+          >
+            <span className="w-2 h-2 rounded-full bg-[var(--world-ui-accent,#22d3ee)] animate-pulse" />
+            <span className="text-[var(--world-ui-text,#f1f5f9)] font-medium">Click to capture mouse</span>
+            <span className="text-[10px] text-[var(--world-ui-muted,#aab6cb)]">(ESC to unlock)</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

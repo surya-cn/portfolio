@@ -553,7 +553,7 @@ export default function Portal({
       {/* Left Pillar */}
       <RigidBody type="fixed" colliders={false} position={[-1.85, 2.1, 0]}>
         <CuboidCollider args={[0.35, 2.1, 0.4]} />
-        <mesh material={frameMat} castShadow receiveShadow>
+        <mesh material={frameMat} receiveShadow>
           <boxGeometry args={[0.7, 4.2, 0.8]} />
         </mesh>
         {/* Left vertical emissive trim with chase animation */}
@@ -570,7 +570,7 @@ export default function Portal({
       {/* Right Pillar */}
       <RigidBody type="fixed" colliders={false} position={[1.85, 2.1, 0]}>
         <CuboidCollider args={[0.35, 2.1, 0.4]} />
-        <mesh material={frameMat} castShadow receiveShadow>
+        <mesh material={frameMat} receiveShadow>
           <boxGeometry args={[0.7, 4.2, 0.8]} />
         </mesh>
         {/* Right vertical emissive trim with chase animation */}
@@ -587,7 +587,7 @@ export default function Portal({
       {/* Top Lintel Arch Beam */}
       <RigidBody type="fixed" colliders={false} position={[0, 4.65, 0]}>
         <CuboidCollider args={[2.2, 0.45, 0.4]} />
-        <mesh material={trimMat} castShadow receiveShadow>
+        <mesh material={trimMat} receiveShadow>
           <boxGeometry args={[4.4, 0.9, 0.8]} />
         </mesh>
         {/* Top underside emissive trim strip with chase animation */}

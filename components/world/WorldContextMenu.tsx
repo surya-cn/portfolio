@@ -32,6 +32,11 @@ export default function WorldContextMenu({
       // If sleeping, suppress context menu
       if (isSleeping) return;
 
+      // Release pointer lock if active when right-click menu opens
+      if (document.pointerLockElement) {
+        document.exitPointerLock();
+      }
+
       // Keep inside window bounds
       const x = Math.min(e.clientX, window.innerWidth - 230);
       const y = Math.min(e.clientY, window.innerHeight - 200);

@@ -168,13 +168,13 @@ export default function TravelKiosk({
         <CuboidCollider args={[0.45, 0.6, 0.35]} />
 
         {/* Base Footing */}
-        <mesh position={[0, -0.52, 0]} castShadow receiveShadow>
+        <mesh position={[0, -0.52, 0]} receiveShadow>
           <boxGeometry args={[0.9, 0.16, 0.7]} />
           <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.3} />
         </mesh>
 
         {/* Slanted Pedestal Column (angled 15 degrees back) */}
-        <mesh position={[0, -0.05, -0.05]} rotation={[-0.25, 0, 0]} castShadow receiveShadow>
+        <mesh position={[0, -0.05, -0.05]} rotation={[-0.25, 0, 0]} receiveShadow>
           <boxGeometry args={[0.5, 0.85, 0.28]} />
           <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.3} />
         </mesh>
@@ -190,7 +190,7 @@ export default function TravelKiosk({
         </mesh>
 
         {/* Angled Console Head / Screen Bezel (Tilted 35 degrees from vertical for easy reading) */}
-        <mesh position={[0, 0.46, 0.05]} rotation={[-0.6, 0, 0]} castShadow receiveShadow>
+        <mesh position={[0, 0.46, 0.05]} rotation={[-0.6, 0, 0]} receiveShadow>
           <boxGeometry args={[0.92, 0.66, 0.12]} />
           <meshStandardMaterial color="#273244" metalness={0.9} roughness={0.25} />
         </mesh>
