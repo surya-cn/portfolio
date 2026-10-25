@@ -9,8 +9,19 @@ import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 
 import CityBlock from "./CityBlock";
-import CharacterController from "./CharacterController";
+import ArcadeRoad from "./ArcadeRoad";
+import ArcadeDistrict from "./ArcadeDistrict";
+import CharacterController, { InteractionTarget } from "./CharacterController";
 import WorldHUD from "./WorldHUD";
+import WorldCompass from "./WorldCompass";
+import WorldMinimap from "./WorldMinimap";
+import InteractionOverlay from "./InteractionOverlay";
+import DynamicWorldLighting from "./DynamicWorldLighting";
+import {
+  SpawnDirectionalSignpost,
+  ArcadeGateSign,
+  BlockedRoadGate,
+} from "./WorldSignposts";
 import BillboardOverlay from "./BillboardOverlay";
 import WorldContextMenu from "./WorldContextMenu";
 import SleepFadeOverlay from "./SleepFadeOverlay";
@@ -18,16 +29,20 @@ import WorldLoadingScreen from "./WorldLoadingScreen";
 import DeviceBenchmarkPrompt from "./DeviceBenchmarkPrompt";
 import { PerfHUD, PerfReporter } from "./PerfMonitor";
 import { useTheme } from "@/components/layout/ThemeProvider";
+import { WORLD_ZONES } from "./worldConfig";
 
 // Inner 3D component driving the dynamic Sky, Sun/Moon, Fog, and Lighting continuously
+// Includes seamless 3-second mood crossfading between City and Arcade districts
 function DayNightLighting({
   timeOfDayRef,
   onDayNightChange,
   isTimeFrozen,
+  playerPosRef,
 }: {
   timeOfDayRef: React.MutableRefObject<number>;
   onDayNightChange: (dayFactor: number, timeVal: number) => void;
   isTimeFrozen?: React.MutableRefObject<boolean>;
+  playerPosRef?: React.MutableRefObject<THREE.Vector3>;
 }) {
   const dirLightRef = useRef<THREE.DirectionalLight>(null);
   const hemiLightRef = useRef<THREE.HemisphereLight>(null);
@@ -39,7 +54,7 @@ function DayNightLighting({
   const daySunColor = useRef(new THREE.Color("#fffdf5"));
   const nightMoonColor = useRef(new THREE.Color("#93c5fd"));
   const duskAmberColor = useRef(new THREE.Color("#f97316")); // Pure warm golden orange dusk
-  const dawnAmberColor = useRef(new THREE.Color("#ea580c")); // Pure warm golden amber dawn (no pink/coral)
+  const dawnAmberColor = useRef(new THREE.Color("#ea580c")); // Pure warm golden amber dawn
 
   const dayHemiSky = useRef(new THREE.Color("#bae6fd"));
   const nightHemiSky = useRef(new THREE.Color("#08142c")); // Slate navy night bounce
@@ -49,8 +64,13 @@ function DayNightLighting({
   const dayFogColor = useRef(new THREE.Color("#9fc0d8"));
   // Night fog: darker blue, not grey (#061024)
   const nightFogColor = useRef(new THREE.Color("#061024"));
-  const duskFogColor = useRef(new THREE.Color("#d97706")); // Warm amber sunset fog (strictly no violet/magenta)
+  const duskFogColor = useRef(new THREE.Color("#d97706")); // Warm amber sunset fog
   const dawnFogColor = useRef(new THREE.Color("#b45309")); // Warm golden amber sunrise fog
+
+  // Arcade District Mood Fog & Ambient
+  const arcadeFogNight = useRef(new THREE.Color("#081021"));
+  const arcadeFogDay = useRef(new THREE.Color("#182638"));
+  const arcadeMoodFactor = useRef(0);
 
   useFrame((state, delta) => {
     // 1. Advance automatic drift: ~10 minutes (600s) per full cycle (unless frozen by ?freeze=true)
@@ -70,7 +90,27 @@ function DayNightLighting({
     const twilightFactor = Math.max(0, 1 - Math.pow(rawSin / 0.6, 2));
     const isDusk = Math.cos(alpha) < 0; // After noon heading into night
 
-    // 4. Directional Light (Sun / Moon) - ONLY shadow-casting light in scene
+    // 4. Smooth 3-Second Zone Mood Crossfade
+    const pPos = playerPosRef?.current;
+    let targetArcadeMood = 0;
+    if (pPos) {
+      if (pPos.z < -140) {
+        targetArcadeMood = 1.0;
+      } else if (pPos.z > -70) {
+        targetArcadeMood = 0.0;
+      } else {
+        targetArcadeMood = (-70 - pPos.z) / 70;
+      }
+    }
+    // lambda = 1.0 gives ~3.0s exponential smooth transition
+    arcadeMoodFactor.current = THREE.MathUtils.damp(
+      arcadeMoodFactor.current,
+      targetArcadeMood,
+      1.0,
+      delta
+    );
+
+    // 5. Directional Light (Sun / Moon) - ONLY shadow-casting light in scene
     const sunX = Math.cos(alpha) * 45;
     const sunY = rawSin * 45;
     const sunZ = Math.sin(alpha) * 22;
@@ -84,42 +124,65 @@ function DayNightLighting({
       }
 
       // Base color between cool moon and warm daylight
-      const lightCol = new THREE.Color().lerpColors(nightMoonColor.current, daySunColor.current, dayFactor);
-      // Strictly warm amber/orange tint during dusk and dawn (NO pink/coral)
+      const lightCol = new THREE.Color().lerpColors(
+        nightMoonColor.current,
+        daySunColor.current,
+        dayFactor
+      );
+      // Warm amber/orange tint during dusk and dawn
       const warmSkyTint = isDusk ? duskAmberColor.current : dawnAmberColor.current;
       lightCol.lerp(warmSkyTint, twilightFactor * 0.7);
+
+      // Subtle cyan moon tint when in Arcade at night
+      lightCol.lerp(new THREE.Color("#38bdf8"), arcadeMoodFactor.current * 0.25 * (1 - dayFactor));
       dirLightRef.current.color.copy(lightCol);
 
       // Night moon light raised to 0.65 for high street readability
       dirLightRef.current.intensity = THREE.MathUtils.lerp(0.65, 2.0, dayFactor);
     }
 
-    // 5. Hemisphere Lighting (Ambient ground/sky bounce: replaces separate ambientLight)
+    // 6. Hemisphere Lighting (Ambient ground/sky bounce: replaces separate ambientLight)
     if (hemiLightRef.current) {
       hemiLightRef.current.intensity = THREE.MathUtils.lerp(0.42, 0.85, dayFactor);
-      const skyCol = new THREE.Color().lerpColors(nightHemiSky.current, dayHemiSky.current, dayFactor);
+      const skyCol = new THREE.Color().lerpColors(
+        nightHemiSky.current,
+        dayHemiSky.current,
+        dayFactor
+      );
       skyCol.lerp(duskHemiSky.current, twilightFactor * 0.6);
+      skyCol.lerp(new THREE.Color("#0ea5e9"), arcadeMoodFactor.current * 0.35);
       hemiLightRef.current.color.copy(skyCol);
     }
 
-    // 6. Dynamic Camera Tone Mapping Exposure
+    // 7. Dynamic Camera Tone Mapping Exposure
     state.gl.toneMappingExposure = THREE.MathUtils.lerp(0.95, 1.15, dayFactor);
 
-    // 7. Dynamic Fog & Background (Strictly warm amber dusk/dawn to deep navy blue night; NO purple)
-    const baseFog = new THREE.Color().lerpColors(nightFogColor.current, dayFogColor.current, dayFactor);
+    // 8. Dynamic Fog & Background with Zone Mood Blending
+    const baseFog = new THREE.Color().lerpColors(
+      nightFogColor.current,
+      dayFogColor.current,
+      dayFactor
+    );
     const twilightFog = isDusk ? duskFogColor.current : dawnFogColor.current;
     const currentFog = baseFog.clone().lerp(twilightFog, twilightFactor * 0.75);
 
-    state.gl.setClearColor(currentFog, 1);
-    state.scene.background = currentFog;
+    // Crossfade into Arcade cyber mood
+    const arcadeBaseFog = new THREE.Color().lerpColors(
+      arcadeFogNight.current,
+      arcadeFogDay.current,
+      dayFactor
+    );
+    const blendedFog = currentFog.lerp(arcadeBaseFog, arcadeMoodFactor.current * 0.85);
+
+    state.gl.setClearColor(blendedFog, 1);
+    state.scene.background = blendedFog;
     if (state.scene.fog instanceof THREE.Fog) {
-      state.scene.fog.color = currentFog;
-      // Daytime fog starts at 90m, ends at 220m; Night fog is closer (45m to 140m) but darker blue
+      state.scene.fog.color = blendedFog;
       state.scene.fog.near = THREE.MathUtils.lerp(45, 90, dayFactor);
       state.scene.fog.far = THREE.MathUtils.lerp(140, 220, dayFactor);
     }
 
-    // 8. Sky Scattering (Capped Rayleigh <= 1.4 to strictly prevent purple/magenta scattering at horizon)
+    // 9. Sky Scattering (Capped Rayleigh <= 1.4 to strictly prevent purple/magenta scattering at horizon)
     if (skyRef.current && skyRef.current.material) {
       const shaderMat = skyRef.current.material as THREE.ShaderMaterial;
       if (shaderMat.uniforms) {
@@ -134,7 +197,6 @@ function DayNightLighting({
           );
         }
         if (shaderMat.uniforms.rayleigh) {
-          // Keep rayleigh low so sunlight scatters into golden amber, never purple/magenta
           shaderMat.uniforms.rayleigh.value = THREE.MathUtils.lerp(
             0.4 + twilightFactor * 0.8,
             1.2,
@@ -144,7 +206,7 @@ function DayNightLighting({
       }
     }
 
-    // 9. Throttled UI update (at most 10 times per second = 100ms interval)
+    // 10. Throttled UI update (at most 10 times per second = 100ms interval)
     const now = state.clock.getElapsedTime();
     if (now - lastUiUpdate.current >= 0.1) {
       lastUiUpdate.current = now;
@@ -189,6 +251,58 @@ function DayNightLighting({
   );
 }
 
+// Zone Streaming Hysteresis Watcher: loads within radius, unloads beyond 1.5x radius
+function ZoneStreamingWatcher({
+  playerPosRef,
+  onZoneStreamingChange,
+}: {
+  playerPosRef: React.MutableRefObject<THREE.Vector3>;
+  onZoneStreamingChange: (cityLoaded: boolean, arcadeLoaded: boolean) => void;
+}) {
+  const cityLoadedRef = useRef(true);
+  const arcadeLoadedRef = useRef(false);
+  const lastCheck = useRef(0);
+
+  useFrame((state) => {
+    const now = state.clock.getElapsedTime();
+    if (now - lastCheck.current < 0.25) return;
+    lastCheck.current = now;
+
+    const p = playerPosRef.current;
+    if (!p) return;
+
+    const distCity = Math.hypot(p.x, p.z);
+    const distArcade = Math.hypot(p.x - WORLD_ZONES.arcade.center[0], p.z - WORLD_ZONES.arcade.center[2]);
+
+    let cityChanged = false;
+    let arcadeChanged = false;
+
+    // City hysteresis: load at <= 70m, unload at > 105m (1.5x)
+    if (!cityLoadedRef.current && distCity <= 70) {
+      cityLoadedRef.current = true;
+      cityChanged = true;
+    } else if (cityLoadedRef.current && distCity > 105) {
+      cityLoadedRef.current = false;
+      cityChanged = true;
+    }
+
+    // Arcade hysteresis: load at <= 85m, unload at > 127.5m (1.5x)
+    if (!arcadeLoadedRef.current && distArcade <= 85) {
+      arcadeLoadedRef.current = true;
+      arcadeChanged = true;
+    } else if (arcadeLoadedRef.current && distArcade > 127.5) {
+      arcadeLoadedRef.current = false;
+      arcadeChanged = true;
+    }
+
+    if (cityChanged || arcadeChanged) {
+      onZoneStreamingChange(cityLoadedRef.current, arcadeLoadedRef.current);
+    }
+  });
+
+  return null;
+}
+
 export default function WorldScene() {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -196,6 +310,7 @@ export default function WorldScene() {
   const timeOfDayRef = useRef(0.25);
   const isTimeFrozen = useRef(false);
   const playerPosRef = useRef(new THREE.Vector3(0, 1.2, 0));
+  const camYawRef = useRef(0);
 
   const [timeOfDayState, setTimeOfDayState] = useState(0.25);
   const [dayFactorState, setDayFactorState] = useState(1.0);
@@ -203,12 +318,25 @@ export default function WorldScene() {
   // Pixel ratio quality scaling
   const [dpr, setDpr] = useState(1.5);
 
+  // Zone streaming states
+  const [isCityLoaded, setIsCityLoaded] = useState(true);
+  const [isArcadeLoaded, setIsArcadeLoaded] = useState(false);
+
+  const handleZoneStreamingChange = useCallback((city: boolean, arcade: boolean) => {
+    setIsCityLoaded(city);
+    setIsArcadeLoaded(arcade);
+  }, []);
+
   // Interaction states
   const [isBillboardOpen, setIsBillboardOpen] = useState(false);
   const [isBillboardViewOnly, setIsBillboardViewOnly] = useState(false);
   const [viewDist, setViewDist] = useState<number | undefined>(undefined);
   const [canInteractBillboard, setCanInteractBillboard] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
+
+  // Arcade & Pod Custom Interaction states
+  const [nearbyInteraction, setNearbyInteraction] = useState<InteractionTarget | null>(null);
+  const [activeInteraction, setActiveInteraction] = useState<InteractionTarget | null>(null);
 
   // Sleep sequence states
   const [isSleeping, setIsSleeping] = useState(false);
@@ -327,6 +455,16 @@ export default function WorldScene() {
           setViewDist(d);
         }
       }
+      if (params.has("pos")) {
+        const parts = params.get("pos")!.split(",").map(Number);
+        if (parts.length === 3 && parts.every((n) => !isNaN(n))) {
+          playerPosRef.current.set(parts[0], parts[1], parts[2]);
+          if (parts[2] < -100) {
+            setIsArcadeLoaded(true);
+            if (parts[2] < -130) setIsCityLoaded(false);
+          }
+        }
+      }
     }
 
     // Immediately synchronize CSS variables and theme on mount
@@ -358,6 +496,7 @@ export default function WorldScene() {
     setIsSleeping(true);
     setIsSitting(true);
     setIsBillboardOpen(false);
+    setActiveInteraction(null);
 
     // Determine target phase
     const nextIsDay = dayFactorState < 0.5;
@@ -415,7 +554,33 @@ export default function WorldScene() {
         canInteractBillboard={canInteractBillboard}
         isBillboardOpen={isBillboardOpen}
         onOpenBillboard={() => setIsBillboardOpen(true)}
+        nearbyInteraction={nearbyInteraction}
+        onTriggerInteraction={setActiveInteraction}
+        isCustomInteractionOpen={!!activeInteraction}
         timeOfDay={timeOfDayState}
+        dayFactor={dayFactorState}
+      />
+
+      {/* Top Centre Compass Strip (Hidden while interaction is open) */}
+      <WorldCompass
+        playerPosRef={playerPosRef}
+        camYawRef={camYawRef}
+        dayFactor={dayFactorState}
+        isHidden={isBillboardOpen || !!activeInteraction}
+      />
+
+      {/* Bottom Right Minimap with M Toggle */}
+      <WorldMinimap
+        playerPosRef={playerPosRef}
+        camYawRef={camYawRef}
+        dayFactor={dayFactorState}
+      />
+
+      {/* Custom Interaction Overlay for Arcade Cabinets & Project Pods */}
+      <InteractionOverlay
+        target={activeInteraction}
+        isOpen={!!activeInteraction}
+        onClose={() => setActiveInteraction(null)}
         dayFactor={dayFactorState}
       />
 
@@ -460,11 +625,24 @@ export default function WorldScene() {
 
         <fog attach="fog" args={["#9fc0d8", 90, 220]} />
 
-        {/* Dynamic Day/Night Lighting, Sun/Moon, Sky, and Fog */}
+        {/* Dynamic Day/Night Lighting, Sun/Moon, Sky, and Fog with 3s Mood Crossfade */}
         <DayNightLighting
           timeOfDayRef={timeOfDayRef}
           onDayNightChange={handleDayNightChange}
           isTimeFrozen={isTimeFrozen}
+          playerPosRef={playerPosRef}
+        />
+
+        {/* Dynamic Real Point Lights: at most 3 lights nearest to the player across world */}
+        <DynamicWorldLighting
+          playerPosRef={playerPosRef}
+          dayFactor={dayFactorState}
+        />
+
+        {/* Zone Streaming Hysteresis Watcher */}
+        <ZoneStreamingWatcher
+          playerPosRef={playerPosRef}
+          onZoneStreamingChange={handleZoneStreamingChange}
         />
 
         {/* Rapier Physics World (60Hz fixed step + interpolated visual bodies) */}
@@ -475,20 +653,61 @@ export default function WorldScene() {
             debug={isDebugColliders}
             gravity={[0, -9.81, 0]}
           >
-            {/* City Block with Props, Colliders, Billboard & Dynamic Nearest Street Lighting */}
-            <CityBlock
-              isBillboardFocused={isBillboardOpen || isBillboardViewOnly}
-              dayFactor={dayFactorState}
-              playerPosRef={playerPosRef}
-            />
+            {/* City Block with Props, Colliders, Billboard & Signposts (Streamed) */}
+            <group visible={isCityLoaded}>
+              <CityBlock
+                isBillboardFocused={isBillboardOpen || isBillboardViewOnly}
+                dayFactor={dayFactorState}
+                playerPosRef={playerPosRef}
+              />
+              <SpawnDirectionalSignpost playerPosRef={playerPosRef} />
+              <BlockedRoadGate
+                position={[-18, 0, 0]}
+                rotationY={Math.PI / 2}
+                destinationName="Tech Foundry"
+                distance={150}
+              />
+              <BlockedRoadGate
+                position={[18, 0, 0]}
+                rotationY={-Math.PI / 2}
+                destinationName="Green Valley"
+                distance={160}
+              />
+              <BlockedRoadGate
+                position={[0, 0, 23.5]}
+                rotationY={Math.PI}
+                destinationName="Comms Tower"
+                distance={150}
+              />
+            </group>
+
+            {/* 150-200m Curving Road to Arcade District */}
+            <ArcadeRoad dayFactor={dayFactorState} />
+
+            {/* Large Overhead Gate Sign at Arcade Entrance */}
+            <ArcadeGateSign />
+
+            {/* Arcade District Shell (80m Plaza, Holo-Tower, Cabinets, Pods, Buildings) (Streamed) */}
+            <group visible={isArcadeLoaded}>
+              <ArcadeDistrict
+                dayFactor={dayFactorState}
+                playerPosRef={playerPosRef}
+                onInteractionTrigger={setNearbyInteraction}
+              />
+            </group>
 
             {/* Third-Person Character Controller */}
             <CharacterController
               isBillboardOpen={isBillboardOpen || isBillboardViewOnly}
               onToggleBillboard={setIsBillboardOpen}
               onProximityChange={setCanInteractBillboard}
+              activeInteraction={activeInteraction}
+              nearbyInteraction={nearbyInteraction}
+              onTriggerInteraction={setActiveInteraction}
+              onCloseInteraction={() => setActiveInteraction(null)}
               isSitting={isSitting}
               playerPosRef={playerPosRef}
+              camYawRef={camYawRef}
               viewDist={viewDist}
             />
           </Physics>

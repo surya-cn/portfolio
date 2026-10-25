@@ -1,12 +1,10 @@
 "use client";
 
-import { useMemo, useEffect, useRef } from "react";
-import { useFrame } from "@react-three/fiber";
+import { useMemo, useEffect } from "react";
 import { RigidBody, CuboidCollider, CylinderCollider } from "@react-three/rapier";
 import * as THREE from "three";
 
-// Dimensions of the city block
-export const BILLBOARD_POSITION: [number, number, number] = [0, 0, -9];
+import { BILLBOARD_POSITION } from "./worldConfig";
 
 export interface BuildingDef {
   x: number;
@@ -40,9 +38,10 @@ export const BUILDINGS: BuildingDef[] = [
   { x: -17, z: 22, w: 12, d: 8, h: 24, variant: 1 },
   { x: 17, z: 22, w: 12, d: 8, h: 26, variant: 0 },
 
-  // Across North Cross-Street
+  // Across North Cross-Street (road passes cleanly through center into Arcade Road)
   { x: -22, z: -34, w: 16, d: 10, h: 32, variant: 2 },
-  { x: 0, z: -40, w: 22, d: 12, h: 42, variant: 0 },
+  { x: -16, z: -44, w: 12, d: 12, h: 36, variant: 0 },
+  { x: 16, z: -44, w: 12, d: 12, h: 38, variant: 1 },
   { x: 22, z: -34, w: 16, d: 10, h: 34, variant: 1 },
 
   // Across South Cross-Street
@@ -54,8 +53,8 @@ export const BUILDINGS: BuildingDef[] = [
 // Distant skyline silhouettes
 const DISTANT_SKYLINE: { x: number; z: number; w: number; d: number; h: number }[] = [
   { x: -36, z: -55, w: 16, d: 16, h: 52 },
-  { x: -16, z: -62, w: 20, d: 18, h: 64 },
-  { x: 14, z: -58, w: 18, d: 16, h: 58 },
+  { x: -24, z: -62, w: 18, d: 18, h: 64 },
+  { x: 20, z: -62, w: 18, d: 18, h: 60 },
   { x: 38, z: -52, w: 16, d: 16, h: 48 },
   { x: -34, z: 54, w: 18, d: 16, h: 50 },
   { x: -12, z: 62, w: 20, d: 18, h: 60 },
@@ -333,95 +332,7 @@ function StreetLamp({
   );
 }
 
-// 8 Street Lamp world bulb positions
-const STREET_LAMP_BULBS: [number, number, number][] = [
-  // West lamps
-  [-7.5, 5.2, -18.8],
-  [-7.5, 5.2, -5.8],
-  [-7.5, 5.2, 7.2],
-  [-7.5, 5.2, 17.2],
-  // East lamps
-  [7.5, 5.2, -17.2],
-  [7.5, 5.2, -4.2],
-  [7.5, 5.2, 8.8],
-  [7.5, 5.2, 18.8],
-];
 
-// Dynamic Real Point Lights: at most 2-3 lights nearest to the player, no shadows, off in daytime
-function DynamicStreetLighting({
-  playerPosRef,
-  dayFactor,
-}: {
-  playerPosRef?: React.MutableRefObject<THREE.Vector3>;
-  dayFactor: number;
-}) {
-  const light1Ref = useRef<THREE.PointLight>(null);
-  const light2Ref = useRef<THREE.PointLight>(null);
-  const light3Ref = useRef<THREE.PointLight>(null);
-
-  // Lamps off in full daytime (dayFactor >= 0.75), fade on at dusk
-  const lightIntensity = Math.max(0, (0.75 - dayFactor) / 0.75) * 2.2;
-
-  useFrame(() => {
-    if (lightIntensity <= 0.01) {
-      if (light1Ref.current) light1Ref.current.intensity = 0;
-      if (light2Ref.current) light2Ref.current.intensity = 0;
-      if (light3Ref.current) light3Ref.current.intensity = 0;
-      return;
-    }
-
-    const pPos = playerPosRef?.current || new THREE.Vector3(0, 1.2, 0);
-
-    // Sort lamps by 2D ground distance to player
-    const sorted = [...STREET_LAMP_BULBS].sort((a, b) => {
-      const distA = Math.hypot(a[0] - pPos.x, a[2] - pPos.z);
-      const distB = Math.hypot(b[0] - pPos.x, b[2] - pPos.z);
-      return distA - distB;
-    });
-
-    if (light1Ref.current) {
-      light1Ref.current.position.set(sorted[0][0], sorted[0][1], sorted[0][2]);
-      light1Ref.current.intensity = lightIntensity;
-    }
-    if (light2Ref.current) {
-      light2Ref.current.position.set(sorted[1][0], sorted[1][1], sorted[1][2]);
-      light2Ref.current.intensity = lightIntensity;
-    }
-    if (light3Ref.current) {
-      light3Ref.current.position.set(sorted[2][0], sorted[2][1], sorted[2][2]);
-      light3Ref.current.intensity = lightIntensity * 0.7;
-    }
-  });
-
-  return (
-    <>
-      <pointLight
-        ref={light1Ref}
-        color="#fff7ed"
-        intensity={0}
-        distance={12}
-        decay={2}
-        castShadow={false}
-      />
-      <pointLight
-        ref={light2Ref}
-        color="#fff7ed"
-        intensity={0}
-        distance={12}
-        decay={2}
-        castShadow={false}
-      />
-      <pointLight
-        ref={light3Ref}
-        color="#fff7ed"
-        intensity={0}
-        distance={10}
-        decay={2}
-        castShadow={false}
-      />
-    </>
-  );
-}
 
 // Soft radial bulb glow texture for billboard lamps
 function createBulbGlowTexture() {
@@ -988,7 +899,6 @@ function DistantTower({ def, dayFactor }: { def: typeof DISTANT_SKYLINE[0]; dayF
 
 export default function CityBlock({
   dayFactor = 1.0,
-  playerPosRef,
 }: {
   isBillboardFocused?: boolean;
   dayFactor?: number;
@@ -1115,8 +1025,7 @@ export default function CityBlock({
       <StreetLamp position={[7.5, 0.2, 8]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
       <StreetLamp position={[7.5, 0.2, 18]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
 
-      {/* Dynamic 2-3 Real Point Lights: Placed at lamps nearest to player, no shadows, off in daytime */}
-      <DynamicStreetLighting playerPosRef={playerPosRef} dayFactor={dayFactor} />
+
 
       {/* Interactive Billboard Structure (Unlit face, 2 far-end fixtures, short warm beams) */}
       <BillboardStructure dayFactor={dayFactor} />
@@ -1124,11 +1033,7 @@ export default function CityBlock({
       {/* =========================================================================
           SOLID PROPS WITH RAPIER COLLIDERS
          ========================================================================= */}
-      {/* North End Barriers & Props */}
-      <JerseyBarrier position={[-2.5, 0, -22.4]} dayFactor={dayFactor} />
-      <ConstructionFence position={[0, 0, -22.4]} dayFactor={dayFactor} />
-      <JerseyBarrier position={[2.5, 0, -22.4]} dayFactor={dayFactor} />
-      <ParkedVehicle position={[5.2, 0, -22.3]} rotationY={-0.12} color="#0284c7" isVan={true} dayFactor={dayFactor} />
+      {/* North End Sidewalk Props (Roadway is open towards Arcade District) */}
       <UrbanPlanter position={[-5.5, 0, -22.2]} dayFactor={dayFactor} />
       <UrbanPlanter position={[8.2, 0.2, -22.0]} dayFactor={dayFactor} />
       <StreetTree position={[-8.5, 0.2, -20.5]} />
@@ -1158,8 +1063,9 @@ export default function CityBlock({
       <StreetBin position={[-9.2, 0.2, -1.8]} />
       <StreetBin position={[9.2, 0.2, 4.2]} />
 
-      {/* Invisible Perimeter Walls */}
-      <RigidBody type="fixed" colliders="cuboid" position={[0, 8, -23]}><mesh><boxGeometry args={[32, 16, 0.6]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>
+      {/* Invisible Perimeter Walls (North roadway is open into Arcade Road!) */}
+      <RigidBody type="fixed" colliders="cuboid" position={[-16, 8, -23]}><mesh><boxGeometry args={[14, 16, 0.6]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>
+      <RigidBody type="fixed" colliders="cuboid" position={[16, 8, -23]}><mesh><boxGeometry args={[14, 16, 0.6]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>
       <RigidBody type="fixed" colliders="cuboid" position={[0, 8, 23]}><mesh><boxGeometry args={[32, 16, 0.6]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>
       <RigidBody type="fixed" colliders="cuboid" position={[-14, 8, 0]}><mesh><boxGeometry args={[0.6, 16, 48]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>
       <RigidBody type="fixed" colliders="cuboid" position={[14, 8, 0]}><mesh><boxGeometry args={[0.6, 16, 48]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>

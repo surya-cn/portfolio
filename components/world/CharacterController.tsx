@@ -6,14 +6,27 @@ import { RigidBody, CapsuleCollider, RapierRigidBody } from "@react-three/rapier
 import * as THREE from "three";
 
 import CharacterModel from "./CharacterModel";
-import { BILLBOARD_POSITION } from "./CityBlock";
+import { BILLBOARD_POSITION, WORLD_SPAWN } from "./worldConfig";
+
+export interface InteractionTarget {
+  id: string;
+  name: string;
+  type: "cabinet" | "pod" | "billboard";
+  cameraPos: [number, number, number];
+  lookAt: [number, number, number];
+}
 
 interface CharacterControllerProps {
   isBillboardOpen: boolean;
   onToggleBillboard: (open: boolean) => void;
   onProximityChange: (inRange: boolean) => void;
+  activeInteraction?: InteractionTarget | null;
+  nearbyInteraction?: InteractionTarget | null;
+  onTriggerInteraction?: (target: InteractionTarget) => void;
+  onCloseInteraction?: () => void;
   isSitting?: boolean;
   playerPosRef?: React.MutableRefObject<THREE.Vector3>;
+  camYawRef?: React.MutableRefObject<number>;
   viewDist?: number;
 }
 
@@ -21,8 +34,13 @@ export default function CharacterController({
   isBillboardOpen,
   onToggleBillboard,
   onProximityChange,
+  activeInteraction,
+  nearbyInteraction,
+  onTriggerInteraction,
+  onCloseInteraction,
   isSitting = false,
   playerPosRef,
+  camYawRef,
   viewDist,
 }: CharacterControllerProps) {
   const { camera, gl } = useThree();
@@ -42,8 +60,21 @@ export default function CharacterController({
   const JOG_SPEED = 7.0;
 
   // Frame-rate-independent interpolated positions for zero camera stutter
-  const interpolatedPos = useRef(new THREE.Vector3(0, 1.2, 0));
-  const cameraLookAt = useRef(new THREE.Vector3(0, 2.45, 0));
+  const initialPos = useMemo(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("pos")) {
+        const parts = params.get("pos")!.split(",").map(Number);
+        if (parts.length === 3 && parts.every((n) => !isNaN(n))) {
+          return parts as [number, number, number];
+        }
+      }
+    }
+    return (WORLD_SPAWN || [0, 1.2, 0]) as [number, number, number];
+  }, []);
+
+  const interpolatedPos = useRef(new THREE.Vector3(...initialPos));
+  const cameraLookAt = useRef(new THREE.Vector3(initialPos[0], initialPos[1] + 1.25, initialPos[2]));
 
   // Third-person camera orbit state
   const camState = useRef({
@@ -73,22 +104,47 @@ export default function CharacterController({
     boxes.push(new THREE.Box3(new THREE.Vector3(11, 0, -26), new THREE.Vector3(24, 32, 26)));
 
     // Cross-street backdrop buildings
-    boxes.push(new THREE.Box3(new THREE.Vector3(-30, 0, -46), new THREE.Vector3(-14, 35, -26)));
-    boxes.push(new THREE.Box3(new THREE.Vector3(-11, 0, -46), new THREE.Vector3(11, 45, -34)));
-    boxes.push(new THREE.Box3(new THREE.Vector3(14, 0, -46), new THREE.Vector3(30, 35, -26)));
+    boxes.push(new THREE.Box3(new THREE.Vector3(-35, 0, -50), new THREE.Vector3(-12, 35, -24)));
+    boxes.push(new THREE.Box3(new THREE.Vector3(12, 0, -50), new THREE.Vector3(35, 35, -24)));
 
     boxes.push(new THREE.Box3(new THREE.Vector3(-30, 0, 26), new THREE.Vector3(-14, 35, 46)));
     boxes.push(new THREE.Box3(new THREE.Vector3(-11, 0, 34), new THREE.Vector3(11, 45, 46)));
     boxes.push(new THREE.Box3(new THREE.Vector3(14, 0, 26), new THREE.Vector3(30, 35, 46)));
 
-    // Perimeter boundary walls
-    boxes.push(new THREE.Box3(new THREE.Vector3(-16, 0, -23.5), new THREE.Vector3(16, 18, -22.5)));
+    // Perimeter boundary walls for City Block (North is open!)
     boxes.push(new THREE.Box3(new THREE.Vector3(-16, 0, 22.5), new THREE.Vector3(16, 18, 23.5)));
     boxes.push(new THREE.Box3(new THREE.Vector3(-14.5, 0, -25), new THREE.Vector3(-13.5, 18, 25)));
     boxes.push(new THREE.Box3(new THREE.Vector3(13.5, 0, -25), new THREE.Vector3(14.5, 18, 25)));
 
+    // Arcade Road Boundary Colliders (Camera collision along curving road)
+    boxes.push(new THREE.Box3(new THREE.Vector3(-45, 0, -155), new THREE.Vector3(-25, 24, -24)));
+    boxes.push(new THREE.Box3(new THREE.Vector3(10, 0, -155), new THREE.Vector3(45, 24, -24)));
+
+    // Arcade Plaza Perimeter (Plaza center at x = -15, z = -185, radius ~42m)
+    boxes.push(new THREE.Box3(new THREE.Vector3(-65, 0, -232), new THREE.Vector3(-55, 32, -145)));
+    boxes.push(new THREE.Box3(new THREE.Vector3(25, 0, -232), new THREE.Vector3(35, 32, -145)));
+    boxes.push(new THREE.Box3(new THREE.Vector3(-65, 0, -235), new THREE.Vector3(35, 32, -225)));
+
     return boxes;
   }, []);
+
+  // Interaction references for keyboard handlers without re-binding
+  const activeInteractionRef = useRef(activeInteraction);
+  useEffect(() => {
+    activeInteractionRef.current = activeInteraction;
+  }, [activeInteraction]);
+  const nearbyInteractionRef = useRef(nearbyInteraction);
+  useEffect(() => {
+    nearbyInteractionRef.current = nearbyInteraction;
+  }, [nearbyInteraction]);
+  const onCloseInteractionRef = useRef(onCloseInteraction);
+  useEffect(() => {
+    onCloseInteractionRef.current = onCloseInteraction;
+  }, [onCloseInteraction]);
+  const onTriggerInteractionRef = useRef(onTriggerInteraction);
+  useEffect(() => {
+    onTriggerInteractionRef.current = onTriggerInteraction;
+  }, [onTriggerInteraction]);
 
   // Keyboard listeners
   useEffect(() => {
@@ -115,9 +171,10 @@ export default function CharacterController({
           keys.current.right = true;
           break;
         case "KeyE":
-          if (!isBillboardOpen && !isSitting) {
-            // Check distance
-            if (rigidRef.current) {
+          if (!isBillboardOpen && !isSitting && !activeInteractionRef.current) {
+            if (nearbyInteractionRef.current && onTriggerInteractionRef.current) {
+              onTriggerInteractionRef.current(nearbyInteractionRef.current);
+            } else if (rigidRef.current) {
               const trans = rigidRef.current.translation();
               const pPos = new THREE.Vector3(trans.x, trans.y, trans.z);
               if (pPos.distanceTo(billboardPos) < 5.0) {
@@ -127,7 +184,9 @@ export default function CharacterController({
           }
           break;
         case "Escape":
-          if (isBillboardOpen && !isSitting) {
+          if (activeInteractionRef.current && onCloseInteractionRef.current) {
+            onCloseInteractionRef.current();
+          } else if (isBillboardOpen && !isSitting) {
             onToggleBillboard(false);
           }
           break;
@@ -222,20 +281,22 @@ export default function CharacterController({
 
     const translation = rigidRef.current.translation();
 
-    // Kill plane & out-of-bounds safety respawn
+    // Kill plane & out-of-bounds safety respawn (supporting entire world bounds)
     const isOutOfBounds =
       translation.y < -5.0 ||
-      Math.abs(translation.x) > 28 ||
-      Math.abs(translation.z) > 32;
+      translation.x < -68 ||
+      translation.x > 50 ||
+      translation.z > 35 ||
+      translation.z < -245;
 
     if (isOutOfBounds) {
       // Respawn at spawn point and reset camera
-      rigidRef.current.setTranslation({ x: 0, y: 1.2, z: 0 }, true);
+      rigidRef.current.setTranslation({ x: initialPos[0], y: initialPos[1], z: initialPos[2] }, true);
       rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
       rigidRef.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
 
-      interpolatedPos.current.set(0, 1.2, 0);
-      cameraLookAt.current.set(0, 2.45, 0);
+      interpolatedPos.current.set(initialPos[0], initialPos[1], initialPos[2]);
+      cameraLookAt.current.set(initialPos[0], initialPos[1] + 1.25, initialPos[2]);
 
       camState.current.yaw = 0;
       camState.current.pitch = 0.38;
@@ -259,6 +320,9 @@ export default function CharacterController({
     if (playerPosRef) {
       playerPosRef.current.copy(interpolatedPos.current);
     }
+    if (camYawRef) {
+      camYawRef.current = camState.current.yaw;
+    }
 
     // Aim point positioned just above the character's head
     const playerTargetPos = new THREE.Vector3(
@@ -271,11 +335,12 @@ export default function CharacterController({
     const distToBillboard = interpolatedPos.current.distanceTo(billboardPos);
     onProximityChange(distToBillboard < 4.8);
 
-    // 2. Character Movement Handling (disabled when inspecting billboard or sitting/sleeping)
+    // 2. Character Movement Handling (disabled when inspecting billboard, interacting, or sitting/sleeping)
     let inputZ = 0;
     let inputX = 0;
+    const isControlLocked = isBillboardOpen || isSitting || !!activeInteraction;
 
-    if (!isBillboardOpen && !isSitting) {
+    if (!isControlLocked) {
       if (keys.current.forward) inputZ -= 1;
       if (keys.current.left) inputX -= 1;
       if (keys.current.right) inputX += 1;
@@ -286,7 +351,7 @@ export default function CharacterController({
 
     const currentLinvel = rigidRef.current.linvel();
 
-    if (moving && !isBillboardOpen && !isSitting) {
+    if (moving && !isControlLocked) {
       // Movement relative to camera's horizontal yaw
       const camYaw = camState.current.yaw;
       const forward = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
@@ -341,7 +406,20 @@ export default function CharacterController({
     }
 
     // 4. Camera Positioning with frame-rate-independent damping
-    if (viewDist !== undefined || isBillboardOpen) {
+    if (activeInteraction) {
+      // CUSTOM INTERACTION TAKEOVER (Cabinet, Pod, etc.)
+      const targetPos = new THREE.Vector3(...activeInteraction.cameraPos);
+      const lookAtPos = new THREE.Vector3(...activeInteraction.lookAt);
+
+      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos.x, 8, delta);
+      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos.y, 8, delta);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPos.z, 8, delta);
+
+      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, lookAtPos.x, 10, delta);
+      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, lookAtPos.y, 10, delta);
+      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, lookAtPos.z, 10, delta);
+      camera.lookAt(cameraLookAt.current);
+    } else if (viewDist !== undefined || isBillboardOpen) {
       // CAMERA TAKEOVER / DISTANCE VIEW: Focus cleanly on the billboard screen
       let billboardTargetPos: THREE.Vector3;
       let billboardLookAt = new THREE.Vector3(0, 6.5, -8.8);
@@ -432,7 +510,7 @@ export default function CharacterController({
   return (
     <RigidBody
       ref={rigidRef}
-      position={[0, 1.2, 0]}
+      position={initialPos}
       type="dynamic"
       colliders={false}
       enabledRotations={[false, false, false]}

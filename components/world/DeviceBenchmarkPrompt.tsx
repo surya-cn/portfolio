@@ -26,6 +26,11 @@ export default function DeviceBenchmarkPrompt() {
 
     async function checkDevice() {
       try {
+        if (typeof window !== "undefined") {
+          const params = new URLSearchParams(window.location.search);
+          if (params.has("debug") || params.has("test")) return;
+        }
+
         const tier = await getGPUTier();
         if (!isMounted) return;
 
