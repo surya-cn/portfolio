@@ -242,6 +242,143 @@ export function getArcadeGateBackTexture(): THREE.Texture {
 }
 
 // =========================================================================
+// 0. SPAWN WAYFINDING SIGN (Single sign pointing to Portal Plaza; 0 pole overlap)
+// =========================================================================
+
+function createSpawnWayfindingTexture(distanceText: string = "56 M"): THREE.Texture {
+  if (typeof document === "undefined") return new THREE.Texture();
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 320;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return new THREE.Texture();
+
+  // Dark slate background (luminance >= 0.08)
+  ctx.fillStyle = "#0c1322";
+  ctx.fillRect(0, 0, 512, 320);
+
+  // Border with neon cyan accent
+  ctx.strokeStyle = "#00f0ff";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, 496, 304);
+
+  // Header tag
+  ctx.fillStyle = "#38bdf8";
+  ctx.font = "bold 20px monospace";
+  ctx.fillText("// WAYFINDING DIRECTORY", 30, 48);
+
+  // Arrow box on left
+  ctx.fillStyle = "#00f0ff";
+  ctx.fillRect(30, 72, 70, 70);
+  ctx.fillStyle = "#000000";
+  ctx.font = "900 48px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("↑", 65, 107);
+
+  // Main Destination
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 36px monospace, sans-serif";
+  ctx.fillText("PORTAL PLAZA", 120, 114);
+
+  // Live Distance Tag
+  ctx.fillStyle = "rgba(0, 240, 255, 0.18)";
+  ctx.fillRect(120, 130, 150, 36);
+  ctx.strokeStyle = "#00f0ff";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(120, 130, 150, 36);
+
+  ctx.fillStyle = "#38bdf8";
+  ctx.font = "900 22px monospace";
+  ctx.fillText(distanceText, 134, 156);
+
+  // Subtitle / Sector description
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "bold 18px monospace";
+  ctx.fillText("SECTOR TRANSIT GATEWAYS", 30, 215);
+
+  ctx.fillStyle = "#67e8f9";
+  ctx.font = "16px monospace";
+  ctx.fillText("• ARCADE DISTRICT (ACTIVE)", 30, 245);
+  ctx.fillText("• FOUNDRY & VALLEY (EXPANSION)", 30, 272);
+
+  // Proximity prompt reminder
+  ctx.fillStyle = "#475569";
+  ctx.font = "bold 14px monospace";
+  ctx.textAlign = "right";
+  ctx.fillText("[E] READ SIGN", 480, 298);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.anisotropy = 8;
+  return texture;
+}
+
+let CACHED_SPAWN_WAYFINDING_TEX: THREE.Texture | null = null;
+function getSpawnWayfindingTexture(distanceText: string = "56 M"): THREE.Texture {
+  if (!CACHED_SPAWN_WAYFINDING_TEX) {
+    CACHED_SPAWN_WAYFINDING_TEX = createSpawnWayfindingTexture(distanceText);
+  }
+  return CACHED_SPAWN_WAYFINDING_TEX;
+}
+
+export function SpawnWayfindingSign({
+  position = [4.5, 0.2, -1.5],
+  rotationY = 0,
+  distanceText = "56 M",
+}: {
+  position?: [number, number, number];
+  rotationY?: number;
+  distanceText?: string;
+}) {
+  const texture = useMemo(() => getSpawnWayfindingTexture(distanceText), [distanceText]);
+
+  return (
+    <group position={position} rotation={[0, rotationY, 0]}>
+      {/* Dual Steel Mounting Posts - Mounted strictly behind the sign plate at z = -0.08 */}
+      <RigidBody type="fixed" colliders={false} position={[0, 1.9, -0.08]}>
+        <CuboidCollider args={[0.9, 1.9, 0.15]} />
+        <mesh position={[-0.6, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.05, 0.055, 3.8, 16]} />
+          <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.25} />
+        </mesh>
+        <mesh position={[0.6, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.05, 0.055, 3.8, 16]} />
+          <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.25} />
+        </mesh>
+        {/* Footing flange */}
+        <mesh position={[0, -1.85, 0]}>
+          <boxGeometry args={[1.5, 0.1, 0.35]} />
+          <meshStandardMaterial color="#1e293b" metalness={0.8} />
+        </mesh>
+      </RigidBody>
+
+      {/* Crossbar brackets connecting posts to plate back at z = -0.04 */}
+      <mesh position={[0, 3.5, -0.04]}>
+        <boxGeometry args={[1.4, 0.08, 0.08]} />
+        <meshStandardMaterial color="#334155" metalness={0.85} />
+      </mesh>
+      <mesh position={[0, 2.9, -0.04]}>
+        <boxGeometry args={[1.4, 0.08, 0.08]} />
+        <meshStandardMaterial color="#334155" metalness={0.85} />
+      </mesh>
+
+      {/* Main Sign Plate (Mounted in front of posts at z = 0, y = 3.2m, facing +Z): ZERO pole overlap! */}
+      <mesh position={[0, 3.2, 0]} castShadow>
+        <boxGeometry args={[1.9, 1.15, 0.05]} />
+        <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.3} />
+      </mesh>
+      {/* Front Face Plane */}
+      <mesh position={[0, 3.2, 0.028]}>
+        <planeGeometry args={[1.86, 1.11]} />
+        <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
+      </mesh>
+    </group>
+  );
+}
+
+// =========================================================================
 // 1. SPAWN DIRECTIONAL SIGNPOST (Zero pole overlap; side mounting arms)
 // =========================================================================
 

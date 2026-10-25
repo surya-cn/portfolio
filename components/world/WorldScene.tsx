@@ -445,10 +445,13 @@ export default function WorldScene() {
     [isTransitioning]
   );
 
-  // Custom Interaction Trigger (Handles Signs, Cabinets, and Pods)
+  // Custom Interaction Trigger (Handles Signs, Cabinets, Pods, and Kiosks)
   const handleTriggerInteraction = useCallback(
     (target: InteractionTarget) => {
       setActiveInteraction(target);
+      if (target.type === "kiosk") {
+        setIsFastTravelOpen(true);
+      }
     },
     []
   );
@@ -611,7 +614,6 @@ export default function WorldScene() {
           setActiveInteraction(null);
           setIsFastTravelOpen(false);
         }}
-        onFastTravel={handlePortalTransition}
         isCustomInteractionOpen={!!activeInteraction && activeInteraction.type !== "sign"}
         timeOfDay={timeOfDayState}
         dayFactor={dayFactorState}

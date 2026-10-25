@@ -13,7 +13,6 @@ interface WorldHUDProps {
   activeInteraction?: InteractionTarget | null;
   onTriggerInteraction?: (target: InteractionTarget) => void;
   onCloseInteraction?: () => void;
-  onFastTravel?: (districtId: string) => void;
   isCustomInteractionOpen?: boolean;
   timeOfDay?: number;
   dayFactor?: number;
@@ -27,7 +26,6 @@ export default function WorldHUD({
   activeInteraction,
   onTriggerInteraction,
   onCloseInteraction,
-  onFastTravel,
   isCustomInteractionOpen = false,
   dayFactor = 1.0,
 }: WorldHUDProps) {
@@ -89,6 +87,8 @@ export default function WorldHUD({
                 borderColor: nearbyInteraction
                   ? nearbyInteraction.type === "cabinet"
                     ? "#00f0ff"
+                    : nearbyInteraction.type === "kiosk"
+                    ? "#00f0ff"
                     : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory"
                     ? "#38bdf8"
                     : "#a855f7"
@@ -101,7 +101,7 @@ export default function WorldHUD({
               <span
                 className={`flex items-center justify-center w-8 h-8 rounded-lg font-heading font-black text-sm shadow-md animate-bounce ${
                   nearbyInteraction
-                    ? nearbyInteraction.type === "cabinet"
+                    ? nearbyInteraction.type === "cabinet" || nearbyInteraction.type === "kiosk"
                       ? "bg-cyan-400 text-black"
                       : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory"
                       ? "bg-sky-400 text-black"
@@ -119,6 +119,8 @@ export default function WorldHUD({
                     nearbyInteraction
                       ? nearbyInteraction.type === "cabinet"
                         ? "text-cyan-400 group-hover:text-cyan-300"
+                        : nearbyInteraction.type === "kiosk"
+                        ? "text-cyan-300 group-hover:text-white"
                         : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory"
                         ? "text-sky-400 group-hover:text-sky-300"
                         : "text-purple-400 group-hover:text-purple-300"
@@ -130,6 +132,11 @@ export default function WorldHUD({
                       <>
                         <Gamepad2 className="w-3.5 h-3.5" />
                         <span>PLAY {nearbyInteraction.name.toUpperCase()}</span>
+                      </>
+                    ) : nearbyInteraction.type === "kiosk" ? (
+                      <>
+                        <Compass className="w-3.5 h-3.5" />
+                        <span>OPEN TRAVEL MAP</span>
                       </>
                     ) : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory" ? (
                       <>
@@ -156,8 +163,10 @@ export default function WorldHUD({
                   {nearbyInteraction
                     ? nearbyInteraction.type === "cabinet"
                       ? "Arcade Retro Cabinet // Press E or Click"
+                      : nearbyInteraction.type === "kiosk"
+                      ? "District Transit Kiosk // Press E to Open Map"
                       : nearbyInteraction.type === "sign" || nearbyInteraction.id === "fast-travel-directory"
-                      ? "Roadway Sign // Press E to Inspect"
+                      ? "Wayfinding Directory // Press E to Inspect"
                       : "Project Showcase Pod // Press E or Click"
                     : "View Surya CN Career & Anti-Cheat Dossier"}
                 </span>
@@ -176,12 +185,12 @@ export default function WorldHUD({
             exit={{ opacity: 0, y: 15, scale: 0.95 }}
             transition={{ duration: 0.2 }}
             style={{
-              backgroundColor: "var(--world-ui-bg)",
-              borderColor: "var(--world-ui-accent)",
-              color: "var(--world-ui-text)",
-              textShadow: "var(--world-ui-text-shadow)",
+              backgroundColor: "rgba(10, 15, 26, 0.95)",
+              borderColor: "#00f0ff",
+              color: "#ffffff",
+              boxShadow: "0 0 40px rgba(0, 0, 0, 0.85), 0 0 20px rgba(0, 240, 255, 0.25)",
             }}
-            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 pointer-events-auto flex flex-col items-center gap-1.5 px-6 py-3 rounded-2xl border-2 shadow-[0_0_40px_rgba(0,0,0,0.85)] backdrop-blur-md select-none font-mono"
+            className="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 pointer-events-auto flex flex-col items-center gap-1.5 px-6 py-3 rounded-2xl border-2 backdrop-blur-md select-none font-mono"
           >
             <div className="flex items-center gap-3">
               <Compass className="w-4 h-4 text-cyan-400" />
@@ -197,23 +206,15 @@ export default function WorldHUD({
               )}
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-[var(--world-ui-muted)] font-medium">
+            <div className="flex items-center gap-3 text-xs text-slate-300 font-medium">
               {activeInteraction.subtitle && (
-                <span className="tracking-wide text-zinc-300">
+                <span className="tracking-wide text-slate-300">
                   {activeInteraction.subtitle}
                 </span>
               )}
-              {activeInteraction.activeDistrictId && (
-                <button
-                  onClick={() => onFastTravel?.(activeInteraction.activeDistrictId!)}
-                  className="px-2 py-0.5 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500 text-emerald-300 font-bold tracking-wider cursor-pointer transition-colors"
-                >
-                  [F] TRAVEL THERE
-                </button>
-              )}
               <button
                 onClick={onCloseInteraction}
-                className="px-2 py-0.5 rounded bg-zinc-800/80 hover:bg-zinc-700 border border-[var(--world-ui-border)] text-zinc-300 cursor-pointer transition-colors"
+                className="px-2.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 cursor-pointer transition-colors"
               >
                 [ESC] RETURN
               </button>

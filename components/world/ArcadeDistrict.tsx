@@ -6,12 +6,7 @@ import { RigidBody, CuboidCollider, CylinderCollider } from "@react-three/rapier
 import * as THREE from "three";
 import { InteractionTarget } from "./CharacterController";
 import PortalGate from "./PortalGate";
-import {
-  SpawnDirectionalSignpost,
-  RoadMilestoneMarker,
-  ArcadeGateSign,
-} from "./WorldSignposts";
-import { ARCADE_ROAD_MILESTONES } from "./worldConfig";
+import TravelKiosk from "./TravelKiosk";
 import {
   getArcadeSignTargets,
   checkSignProximity,
@@ -594,16 +589,8 @@ export default function ArcadeDistrict({
         onPreload={onPreloadDistrict}
       />
 
-      {/* Arcade Entry Gate Sign (Overhead truss & signboards at z = 24) */}
-      <ArcadeGateSign position={[0, 0, 24]} rotationY={0} />
-
-      {/* Roadway Milestones inside Arcade Plaza */}
-      {ARCADE_ROAD_MILESTONES.map((m) => (
-        <RoadMilestoneMarker key={m.id} milestone={m} />
-      ))}
-
-      {/* Directional Fast Travel Directory Sign near Arrival Point */}
-      <SpawnDirectionalSignpost position={[4.5, 0.2, 24]} />
+      {/* Travel Map Kiosk near Arrival Point */}
+      <TravelKiosk position={[3.5, 0, 26.0]} rotationY={-Math.PI / 2} />
 
       {/* =========================================================================
           3 ARCADE CABINETS (Solid props with Rapier colliders & interactive previews)

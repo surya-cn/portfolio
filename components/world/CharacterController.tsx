@@ -11,7 +11,7 @@ import { BILLBOARD_POSITION, getDistrictArrivalPoint } from "./worldConfig";
 export interface InteractionTarget {
   id: string;
   name: string;
-  type: "cabinet" | "pod" | "billboard" | "sign";
+  type: "cabinet" | "pod" | "billboard" | "sign" | "kiosk";
   cameraPos: [number, number, number];
   lookAt: [number, number, number];
   destination?: string;

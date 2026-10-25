@@ -8,13 +8,10 @@ import * as THREE from "three";
 import {
   BILLBOARD_POSITION,
   WORLD_DISTRICTS,
-  CITY_ROAD_MILESTONES,
 } from "./worldConfig";
 import PortalGate from "./PortalGate";
-import {
-  SpawnDirectionalSignpost,
-  RoadMilestoneMarker,
-} from "./WorldSignposts";
+import { SpawnWayfindingSign } from "./WorldSignposts";
+import TravelKiosk from "./TravelKiosk";
 import { InteractionTarget } from "./CharacterController";
 import {
   getCitySignTargets,
@@ -797,12 +794,12 @@ function BillboardStructure({
             {/* Top dome */}
             <mesh position={[0, 0.04, 0]}>
               <cylinderGeometry args={[0.035, 0.06, 0.06, 16]} />
-              <meshStandardMaterial color="#090d16" metalness={0.85} roughness={0.3} />
+              <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.3} />
             </mesh>
             {/* Hooded shade/cowl */}
             <mesh position={[0, -0.02, 0]}>
               <cylinderGeometry args={[0.06, 0.13, 0.10, 16, 1, false]} />
-              <meshStandardMaterial color="#090d16" metalness={0.85} roughness={0.3} />
+              <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.3} />
             </mesh>
 
             {/* Warm Bulb (Emissive, #ffb347) */}
@@ -1029,6 +1026,7 @@ export default function CityBlock({
     if (rootRef.current) {
       const res = auditAndEnforceMinLuminance(rootRef.current, 0.08, true);
       if (typeof window !== "undefined") {
+        (window as unknown as { __materialAuditResult: unknown }).__materialAuditResult = res;
         (window as unknown as { __auditMaterialLuminance: () => unknown }).__auditMaterialLuminance = () => {
           return auditAndEnforceMinLuminance(rootRef.current!, 0.08, false);
         };
@@ -1233,15 +1231,14 @@ export default function CityBlock({
       <StreetLamp position={[-7.5, 0.2, -50]} rotationY={Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
       <StreetLamp position={[7.5, 0.2, -50]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
 
-      {/* Directional Signposts */}
-      <SpawnDirectionalSignpost position={[4.6, 0.2, -1.5]} />
-      {/* Portal Plaza Directional Directory Sign */}
-      <SpawnDirectionalSignpost position={[4.5, 0.2, -50]} />
+      {/* Single Spawn Wayfinding Sign pointing to Portal Plaza */}
+      <SpawnWayfindingSign position={[4.5, 0.2, -1.5]} rotationY={0} />
 
-      {/* Roadway Milestones along North Avenue */}
-      {CITY_ROAD_MILESTONES.map((m) => (
-        <RoadMilestoneMarker key={m.id} milestone={m} />
-      ))}
+      {/* Travel Map Kiosk at Spawn */}
+      <TravelKiosk position={[3.5, 0.2, 2.0]} rotationY={-Math.PI / 2} />
+
+      {/* Travel Map Kiosk in Portal Plaza */}
+      <TravelKiosk position={[4.5, 0.2, -50.0]} rotationY={-Math.PI / 2} />
 
       {/* Buildings using shared muted architectural materials */}
       {BUILDINGS.map((b, idx) => (
