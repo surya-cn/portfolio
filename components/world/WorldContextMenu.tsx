@@ -9,7 +9,8 @@ interface WorldContextMenuProps {
   onOpenBillboard: () => void;
   onSleep: () => void;
   onToggleTheme: () => void;
-  isNight: boolean;
+  isNight?: boolean;
+  dayFactor?: number;
   isSleeping?: boolean;
 }
 
@@ -17,9 +18,10 @@ export default function WorldContextMenu({
   onOpenBillboard,
   onSleep,
   onToggleTheme,
-  isNight,
+  dayFactor = 1.0,
   isSleeping = false,
 }: WorldContextMenuProps) {
+  const isNight = dayFactor < 0.5;
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
   const [showControlsHelp, setShowControlsHelp] = useState(false);
 
@@ -68,18 +70,19 @@ export default function WorldContextMenu({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.12 }}
-            style={{ top: menuPos.y, left: menuPos.x }}
-            className={`fixed z-[100] w-56 p-1.5 rounded-xl border-2 shadow-[0_0_35px_rgba(0,0,0,0.85)] text-left font-mono select-none pointer-events-auto backdrop-blur-md ${
-              isNight
-                ? "bg-zinc-950/95 border-emerald-500/60 text-zinc-200"
-                : "bg-[#fbf9ee]/95 border-emerald-600/70 text-zinc-900 shadow-xl"
-            }`}
+            style={{
+              top: menuPos.y,
+              left: menuPos.x,
+              backgroundColor: "var(--world-ui-bg)",
+              borderColor: "var(--world-ui-border)",
+              color: "var(--world-ui-text)",
+            }}
+            className="fixed z-[100] w-56 p-1.5 rounded-xl border-2 shadow-[0_0_35px_rgba(0,0,0,0.85)] text-left font-mono select-none pointer-events-auto backdrop-blur-md transition-all duration-[1500ms] ease-out"
             onClick={(e) => e.stopPropagation()}
           >
             <div
-              className={`px-3 py-1.5 border-b text-[10px] uppercase tracking-widest font-bold ${
-                isNight ? "border-zinc-800 text-zinc-500" : "border-zinc-300 text-zinc-500"
-              }`}
+              style={{ borderColor: "var(--world-ui-border)", color: "var(--world-ui-muted)" }}
+              className="px-3 py-1.5 border-b text-[10px] uppercase tracking-widest font-bold transition-colors duration-[1500ms]"
             >
               World Menu
             </div>

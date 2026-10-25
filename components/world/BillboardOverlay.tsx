@@ -7,10 +7,18 @@ interface BillboardOverlayProps {
   isOpen: boolean;
   onClose: () => void;
   isNight?: boolean;
+  dayFactor?: number;
 }
 
-export default function BillboardOverlay({ isOpen, onClose, isNight = false }: BillboardOverlayProps) {
+export default function BillboardOverlay({
+  isOpen,
+  onClose,
+  isNight = false,
+  dayFactor = 1.0,
+}: BillboardOverlayProps) {
   if (!isOpen) return null;
+
+  const nightActive = dayFactor < 0.5 || isNight;
 
   return (
     <AnimatePresence>
@@ -20,25 +28,25 @@ export default function BillboardOverlay({ isOpen, onClose, isNight = false }: B
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.92, y: 15 }}
           transition={{ duration: 0.25, ease: "easeOut" }}
-          className={`relative w-full max-w-2xl max-h-[85vh] border-2 rounded-2xl flex flex-col overflow-hidden text-left transition-colors duration-300 ${
-            isNight
-              ? "bg-zinc-950/95 border-emerald-500/70 text-zinc-200 shadow-[0_0_60px_rgba(16,185,129,0.35)]"
-              : "bg-[#fbf9ee] border-emerald-600/80 text-zinc-900 shadow-[0_0_50px_rgba(5,150,105,0.25)]"
-          }`}
+          style={{
+            backgroundColor: "var(--world-ui-bg)",
+            borderColor: "var(--world-ui-accent)",
+            color: "var(--world-ui-text)",
+          }}
+          className="relative w-full max-w-2xl max-h-[85vh] border-2 rounded-2xl flex flex-col overflow-hidden text-left transition-all duration-[1500ms] ease-out shadow-[0_0_60px_rgba(16,185,129,0.35)]"
         >
           {/* Top Decorative Cyber Stripe */}
           <div className="w-full h-1.5 bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500" />
 
           {/* Header */}
           <div
-            className={`p-5 sm:p-6 border-b flex items-center justify-between gap-4 transition-colors ${
-              isNight ? "border-zinc-800 bg-zinc-900/50" : "border-zinc-300/80 bg-[#f4efdd]"
-            }`}
+            style={{ borderColor: "var(--world-ui-border)" }}
+            className="p-5 sm:p-6 border-b flex items-center justify-between gap-4 transition-colors duration-[1500ms]"
           >
             <div className="flex items-center gap-3">
               <div
-                className={`p-2.5 rounded-xl border ${
-                  isNight
+                className={`p-2.5 rounded-xl border transition-colors duration-[1500ms] ${
+                  nightActive
                     ? "bg-emerald-950/80 border-emerald-500/40 text-emerald-400"
                     : "bg-emerald-100 border-emerald-400 text-emerald-800"
                 }`}
@@ -48,26 +56,28 @@ export default function BillboardOverlay({ isOpen, onClose, isNight = false }: B
               <div>
                 <div className="flex items-center gap-2">
                   <span
-                    className={`text-xs font-mono px-2 py-0.5 rounded border uppercase tracking-wider ${
-                      isNight
+                    className={`text-xs font-mono px-2 py-0.5 rounded border uppercase tracking-wider transition-colors duration-[1500ms] ${
+                      nightActive
                         ? "bg-emerald-500/20 text-emerald-300 border-emerald-400/30"
                         : "bg-emerald-200/80 text-emerald-900 border-emerald-400/50"
                     }`}
                   >
                     Dossier // Verified
                   </span>
-                  <span className={`text-xs font-mono ${isNight ? "text-zinc-400" : "text-zinc-600"}`}>
+                  <span
+                    style={{ color: "var(--world-ui-muted)" }}
+                    className="text-xs font-mono transition-colors duration-[1500ms]"
+                  >
                     Electronic Arts QA
                   </span>
                 </div>
                 <h2
-                  className={`text-xl sm:text-2xl font-heading tracking-wide mt-1 ${
-                    isNight ? "text-white" : "text-zinc-950"
-                  }`}
+                  style={{ color: "var(--world-ui-text)" }}
+                  className="text-xl sm:text-2xl font-heading tracking-wide mt-1 transition-colors duration-[1500ms]"
                 >
                   Surya CN
                 </h2>
-                <p className={`text-xs font-mono font-bold ${isNight ? "text-emerald-400" : "text-emerald-700"}`}>
+                <p className="text-xs font-mono font-bold text-emerald-500">
                   The Lazy Genius XD // QA Engineer &amp; Anti-Cheat Specialist
                 </p>
               </div>
