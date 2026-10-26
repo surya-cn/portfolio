@@ -10,6 +10,7 @@ import TravelKiosk from "./TravelKiosk";
 import ArrivalLightBeam from "./ArrivalLightBeam";
 import { PortalState } from "./portalState";
 import { WORLD_DISTRICTS } from "./worldConfig";
+import { ARCADE_TITLES, ARCADE_SUBTITLES } from "@/components/games/arcadeConfig";
 import {
   getArcadeSignTargets,
   checkSignProximity,
@@ -32,8 +33,8 @@ export interface ArcadeCabinetDef {
 export const ARCADE_CABINETS: ArcadeCabinetDef[] = [
   {
     id: "mario-run",
-    name: "Mario Retro Run",
-    subtitle: "Classic 8-Bit Jump & Run Platformer",
+    name: ARCADE_TITLES.mario,
+    subtitle: ARCADE_SUBTITLES.mario,
     position: [-10.5, 0, 7.5],
     rotationY: 2.19,
     neonColor: "#22d3ee",
@@ -43,8 +44,8 @@ export const ARCADE_CABINETS: ArcadeCabinetDef[] = [
   },
   {
     id: "space-invaders",
-    name: "Space Invaders DX",
-    subtitle: "Arcade Retro Alien Defence",
+    name: ARCADE_TITLES.invaders,
+    subtitle: ARCADE_SUBTITLES.invaders,
     position: [-13.5, 0, 0.0],
     rotationY: Math.PI / 2,
     neonColor: "#22d3ee",
@@ -54,8 +55,8 @@ export const ARCADE_CABINETS: ArcadeCabinetDef[] = [
   },
   {
     id: "tetris-matrix",
-    name: "Tetris Matrix",
-    subtitle: "Falling Polyominoes Puzzle",
+    name: ARCADE_TITLES.matrix,
+    subtitle: ARCADE_SUBTITLES.matrix,
     position: [-10.5, 0, -7.5],
     rotationY: 0.95,
     neonColor: "#f43f5e",
@@ -293,72 +294,92 @@ function ArcadeCabinetMesh({ cab }: { cab: ArcadeCabinetDef }) {
       {/* Exact Matching Rapier Collider (0.75m wide, 1.8m tall, 0.8m deep) */}
       <CuboidCollider args={[0.375, 0.9, 0.4]} position={[0, 0.9, 0]} />
 
-      {/* 1. Main Base Chassis (Dark charcoal finish) */}
-      <mesh position={[0, 0.42, 0]} receiveShadow>
-        <boxGeometry args={[0.71, 0.84, 0.76]} />
-        <meshStandardMaterial color="#111827" roughness={0.45} metalness={0.4} />
+      {/* 1. Symmetrical Flush Side Panels on both sides (0.8m deep, 1.8m tall, 0.02m thick) */}
+      {/* Left side panel */}
+      <mesh position={[-0.365, 0.90, 0]} receiveShadow>
+        <boxGeometry args={[0.02, 1.80, 0.80]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.5} />
+      </mesh>
+      {/* Right side panel */}
+      <mesh position={[0.365, 0.90, 0]} receiveShadow>
+        <boxGeometry args={[0.02, 1.80, 0.80]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.5} />
       </mesh>
 
-      {/* 2. Kick Plate & Coin Door (Lower Front) */}
-      <mesh position={[0, 0.12, 0.385]}>
-        <planeGeometry args={[0.55, 0.18]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.7} />
+      {/* 2. Main Chassis Internal Frame (Back, Roof, Base) */}
+      {/* Back panel */}
+      <mesh position={[0, 0.90, -0.39]}>
+        <boxGeometry args={[0.71, 1.78, 0.02]} />
+        <meshStandardMaterial color="#111827" roughness={0.5} />
       </mesh>
-      {/* Coin Door Frame */}
-      <mesh position={[0, 0.45, 0.385]}>
-        <planeGeometry args={[0.32, 0.36]} />
-        <meshStandardMaterial color="#0f172a" roughness={0.4} metalness={0.8} />
+      {/* Top roof plane */}
+      <mesh position={[0, 1.79, -0.02]}>
+        <boxGeometry args={[0.71, 0.02, 0.76]} />
+        <meshStandardMaterial color="#111827" roughness={0.5} />
       </mesh>
-      {/* Illuminated Coin Slots (Warm white) */}
-      <mesh position={[-0.06, 0.52, 0.388]}>
-        <planeGeometry args={[0.015, 0.05]} />
-        <meshBasicMaterial color={warmWhite} toneMapped={false} />
-      </mesh>
-      <mesh position={[0.06, 0.52, 0.388]}>
-        <planeGeometry args={[0.015, 0.05]} />
-        <meshBasicMaterial color={warmWhite} toneMapped={false} />
-      </mesh>
-      {/* Coin Return Buttons (Primary Accent) */}
-      <mesh position={[-0.06, 0.40, 0.388]}>
-        <planeGeometry args={[0.04, 0.04]} />
-        <meshBasicMaterial color={primaryAccent} toneMapped={false} />
-      </mesh>
-      <mesh position={[0.06, 0.40, 0.388]}>
-        <planeGeometry args={[0.04, 0.04]} />
-        <meshBasicMaterial color={primaryAccent} toneMapped={false} />
+      {/* Bottom base plinth */}
+      <mesh position={[0, 0.02, 0]}>
+        <boxGeometry args={[0.71, 0.04, 0.78]} />
+        <meshStandardMaterial color="#111827" roughness={0.5} />
       </mesh>
 
-      {/* 3. Angled Control Panel (At y = 0.88, tilted -18 deg) */}
-      <group position={[0, 0.88, 0.28]} rotation={[-0.31, 0, 0]}>
-        {/* Panel surface */}
+      {/* 3. Clean Flat Kick Plate (Lower front: y = 0.04 to 0.58) - ZERO buttons, ZERO face */}
+      <mesh position={[0, 0.31, 0.38]} receiveShadow>
+        <boxGeometry args={[0.71, 0.54, 0.04]} />
+        <meshStandardMaterial color="#18202f" roughness={0.7} metalness={0.3} />
+      </mesh>
+
+      {/* 4. Realistic Coin Door (Mounted below control deck: y = 0.58 to 0.82) */}
+      <mesh position={[0, 0.70, 0.385]}>
+        <boxGeometry args={[0.34, 0.22, 0.02]} />
+        <meshStandardMaterial color="#273244" roughness={0.4} metalness={0.8} />
+      </mesh>
+      {/* Two vertical metal coin slots */}
+      <mesh position={[-0.07, 0.74, 0.398]}>
+        <planeGeometry args={[0.012, 0.045]} />
+        <meshBasicMaterial color={warmWhite} toneMapped={false} />
+      </mesh>
+      <mesh position={[0.07, 0.74, 0.398]}>
+        <planeGeometry args={[0.012, 0.045]} />
+        <meshBasicMaterial color={warmWhite} toneMapped={false} />
+      </mesh>
+      {/* Coin return reject cup */}
+      <mesh position={[0, 0.63, 0.396]}>
+        <boxGeometry args={[0.10, 0.045, 0.015]} />
+        <meshStandardMaterial color="#0f172a" roughness={0.5} metalness={0.6} />
+      </mesh>
+
+      {/* 5. Angled Control Deck at Waist Height (y = 0.90, tilted -15 deg) */}
+      <group position={[0, 0.90, 0.24]} rotation={[-0.26, 0, 0]}>
+        {/* Deck body */}
         <mesh>
-          <boxGeometry args={[0.71, 0.08, 0.28]} />
+          <boxGeometry args={[0.71, 0.06, 0.28]} />
           <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.6} />
         </mesh>
-        {/* T-molding trim on front edge */}
-        <mesh position={[0, 0, 0.142]}>
-          <boxGeometry args={[0.72, 0.02, 0.01]} />
+        {/* Subtle accent trim along front edge */}
+        <mesh position={[0, 0, 0.141]}>
+          <boxGeometry args={[0.71, 0.015, 0.005]} />
           <meshBasicMaterial color={primaryAccent} toneMapped={false} />
         </mesh>
 
         {/* Joystick: Chrome shaft + primary accent ball top */}
-        <mesh position={[-0.18, 0.07, 0]}>
+        <mesh position={[-0.18, 0.06, 0]}>
           <cylinderGeometry args={[0.007, 0.007, 0.08, 12]} />
           <meshStandardMaterial color="#e2e8f0" metalness={0.95} roughness={0.1} />
         </mesh>
-        <mesh position={[-0.18, 0.115, 0]}>
+        <mesh position={[-0.18, 0.105, 0]}>
           <sphereGeometry args={[0.024, 16, 16]} />
           <meshStandardMaterial color={primaryAccent} roughness={0.2} metalness={0.3} />
         </mesh>
 
         {/* 6 Action Buttons (2 rows of 3, secondary accent & warm white) */}
         {[-0.04, 0.05, 0.14].map((bx, i) => (
-          <group key={`btn-row1-${i}`}>
-            <mesh position={[bx, 0.046, -0.04]}>
+          <group key={`btn-col-${i}`}>
+            <mesh position={[bx, 0.035, -0.03]}>
               <cylinderGeometry args={[0.016, 0.016, 0.012, 12]} />
               <meshBasicMaterial color={secondaryAccent} toneMapped={false} />
             </mesh>
-            <mesh position={[bx, 0.046, 0.03]}>
+            <mesh position={[bx, 0.035, 0.04]}>
               <cylinderGeometry args={[0.016, 0.016, 0.012, 12]} />
               <meshBasicMaterial color={warmWhite} toneMapped={false} />
             </mesh>
@@ -366,80 +387,43 @@ function ArcadeCabinetMesh({ cab }: { cab: ArcadeCabinetDef }) {
         ))}
 
         {/* 1P / 2P Start buttons */}
-        <mesh position={[-0.18, 0.046, -0.08]}>
+        <mesh position={[-0.18, 0.035, -0.08]}>
           <cylinderGeometry args={[0.012, 0.012, 0.01, 12]} />
           <meshBasicMaterial color={warmWhite} toneMapped={false} />
         </mesh>
-        <mesh position={[-0.12, 0.046, -0.08]}>
+        <mesh position={[-0.11, 0.035, -0.08]}>
           <cylinderGeometry args={[0.012, 0.012, 0.01, 12]} />
           <meshBasicMaterial color={warmWhite} toneMapped={false} />
         </mesh>
       </group>
 
-      {/* 4. Recessed CRT Screen with Bezel (y = 1.05 to 1.52, angled +22 deg) */}
-      <group position={[0, 1.28, 0.14]} rotation={[0.38, 0, 0]}>
+      {/* 6. Recessed CRT Screen with Bezel (y = 1.02 to 1.50, angled +20 deg) */}
+      <group position={[0, 1.26, 0.12]} rotation={[0.35, 0, 0]}>
         {/* Recessed bezel frame */}
         <mesh>
-          <boxGeometry args={[0.71, 0.44, 0.06]} />
+          <boxGeometry args={[0.71, 0.44, 0.08]} />
           <meshStandardMaterial color="#0a0f1d" roughness={0.7} metalness={0.3} />
         </mesh>
         {/* Screen Display Face */}
-        <mesh position={[0, 0, 0.032]}>
+        <mesh position={[0, 0, 0.042]}>
           <planeGeometry args={[0.62, 0.38]} />
           <meshBasicMaterial map={screenTex} toneMapped={false} fog={false} />
         </mesh>
       </group>
 
-      {/* 5. Lit Marquee on Top (y = 1.68, angled -12 deg) */}
-      <group position={[0, 1.68, 0.22]} rotation={[-0.20, 0, 0]}>
+      {/* 7. Lit Marquee on Top (y = 1.54 to 1.76, angled -7 deg) */}
+      <group position={[0, 1.65, 0.24]} rotation={[-0.12, 0, 0]}>
         {/* Marquee casing */}
         <mesh>
-          <boxGeometry args={[0.73, 0.20, 0.24]} />
+          <boxGeometry args={[0.71, 0.20, 0.24]} />
           <meshStandardMaterial color="#111827" roughness={0.5} metalness={0.4} />
         </mesh>
         {/* Lit Marquee Plate */}
         <mesh position={[0, 0, 0.122]}>
-          <planeGeometry args={[0.69, 0.17]} />
+          <planeGeometry args={[0.68, 0.17]} />
           <meshBasicMaterial map={marqueeTex} toneMapped={false} fog={false} />
         </mesh>
       </group>
-
-      {/* Cabinet Top Roof Plane */}
-      <mesh position={[0, 1.80, -0.05]}>
-        <boxGeometry args={[0.73, 0.04, 0.65]} />
-        <meshStandardMaterial color="#111827" roughness={0.5} />
-      </mesh>
-
-      {/* 6. Side Art Panels (Left & Right Flanks) */}
-      {/* Left flank */}
-      <mesh position={[-0.37, 0.90, 0]}>
-        <boxGeometry args={[0.02, 1.80, 0.78]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.5} />
-      </mesh>
-      {/* Left side art stripe */}
-      <mesh position={[-0.382, 0.90, 0]}>
-        <planeGeometry args={[0.65, 1.4]} />
-        <meshBasicMaterial color={primaryAccent} toneMapped={false} />
-      </mesh>
-      <mesh position={[-0.383, 0.90, 0]}>
-        <planeGeometry args={[0.55, 1.2]} />
-        <meshStandardMaterial color="#0b1220" roughness={0.3} />
-      </mesh>
-
-      {/* Right flank */}
-      <mesh position={[0.37, 0.90, 0]}>
-        <boxGeometry args={[0.02, 1.80, 0.78]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.5} />
-      </mesh>
-      {/* Right side art stripe */}
-      <mesh position={[0.382, 0.90, 0]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[0.65, 1.4]} />
-        <meshBasicMaterial color={primaryAccent} toneMapped={false} />
-      </mesh>
-      <mesh position={[0.383, 0.90, 0]} rotation={[0, Math.PI, 0]}>
-        <planeGeometry args={[0.55, 1.2]} />
-        <meshStandardMaterial color="#0b1220" roughness={0.3} />
-      </mesh>
     </RigidBody>
   );
 }
@@ -883,6 +867,7 @@ export default function ArcadeDistrict({
         themeColor="#10b981"
         state={portalState}
         uBoot={uBoot}
+        facadeMaterial={facadeMat}
       />
 
       {/* Vertical Cylindrical Light Beam Arrival Effect (Exact single arrivalPoint [0, 0, 26]) */}

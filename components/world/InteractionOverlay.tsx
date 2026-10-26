@@ -1,358 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Shield, Gamepad2, ExternalLink, Trophy, AlertTriangle } from "lucide-react";
+import { X, Shield, Gamepad2, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { InteractionTarget } from "./CharacterController";
+import MarioRunner from "@/components/games/MarioRunner";
+import SpaceInvadersDX from "@/components/games/SpaceInvadersDX";
+import BlockMatrix from "@/components/games/BlockMatrix";
+import { ARCADE_TITLES } from "@/components/games/arcadeConfig";
 
 interface InteractionOverlayProps {
   target: InteractionTarget | null;
   isOpen: boolean;
   onClose: () => void;
   dayFactor?: number;
-}
-
-// =========================================================================
-// EMBEDDED IN-WORLD MARIO RUNNER GAME (Real Canvas, Real LocalStorage Score)
-// =========================================================================
-
-function InWorldMarioRunner() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [highScore, setHighScore] = useState<number>(0);
-  const [currentScore, setCurrentScore] = useState<number>(0);
-  const [isGameOver, setIsGameOver] = useState<boolean>(false);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
-
-  // Load real high score from localStorage
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("portfolio_mario_highscore");
-      if (saved) {
-        const val = parseInt(saved, 10);
-        if (!isNaN(val)) setHighScore(val);
-      }
-    } catch {
-      // Ignore
-    }
-  }, []);
-
-  // Save new high score to localStorage
-  const updateHighScore = useCallback((score: number) => {
-    setHighScore((prev) => {
-      if (score > prev) {
-        try {
-          localStorage.setItem("portfolio_mario_highscore", String(Math.floor(score)));
-        } catch {
-          // Ignore
-        }
-        return Math.floor(score);
-      }
-      return prev;
-    });
-  }, []);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let animId: number;
-    let lastTime = performance.now();
-
-    const groundY = 195;
-    const gravity = 2200;
-    const jumpForce = -720;
-
-    const state = {
-      isPlaying: false,
-      isGameOver: false,
-      score: 0,
-      speed: 300,
-      activeTime: 0,
-      nextSpawn: 1.2,
-    };
-
-    const player = {
-      x: 45,
-      y: groundY - 40,
-      w: 28,
-      h: 40,
-      vy: 0,
-      isGrounded: true,
-    };
-
-    interface Obstacle {
-      x: number;
-      y: number;
-      w: number;
-      h: number;
-      speedMod: number;
-    }
-    const obstacles: Obstacle[] = [];
-
-    const resetGame = () => {
-      state.isPlaying = true;
-      state.isGameOver = false;
-      state.score = 0;
-      state.speed = 300;
-      state.activeTime = 0;
-      state.nextSpawn = 1.0;
-      player.y = groundY - player.h;
-      player.vy = 0;
-      player.isGrounded = true;
-      obstacles.length = 0;
-      setIsGameOver(false);
-      setIsPlaying(true);
-      setCurrentScore(0);
-    };
-
-    const jump = () => {
-      if (!state.isPlaying && !state.isGameOver) {
-        state.isPlaying = true;
-        setIsPlaying(true);
-      } else if (state.isGameOver) {
-        resetGame();
-      } else if (player.isGrounded) {
-        player.vy = jumpForce;
-        player.isGrounded = false;
-      }
-    };
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code === "Space" || e.code === "ArrowUp") {
-        e.preventDefault();
-        e.stopPropagation();
-        jump();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    const loop = (now: number) => {
-      const dt = Math.min((now - lastTime) / 1000, 0.05);
-      lastTime = now;
-
-      if (state.isPlaying && !state.isGameOver) {
-        state.activeTime += dt;
-        state.score += dt * (state.speed / 20);
-        state.speed = Math.min(650, 300 + state.activeTime * 12);
-        setCurrentScore(Math.floor(state.score));
-        updateHighScore(state.score);
-
-        // Physics
-        player.vy += gravity * dt;
-        player.y += player.vy * dt;
-
-        if (player.y >= groundY - player.h) {
-          player.y = groundY - player.h;
-          player.vy = 0;
-          player.isGrounded = true;
-        }
-
-        // Spawn obstacles
-        if (state.activeTime >= state.nextSpawn) {
-          obstacles.push({
-            x: canvas.width + 10,
-            y: groundY - 28,
-            w: 26,
-            h: 28,
-            speedMod: (Math.random() - 0.5) * 40,
-          });
-          const delay = Math.max(0.7, 1.8 - state.activeTime * 0.03 + Math.random() * 0.6);
-          state.nextSpawn = state.activeTime + delay;
-        }
-
-        // Move obstacles
-        for (let i = obstacles.length - 1; i >= 0; i--) {
-          const obs = obstacles[i];
-          obs.x -= (state.speed + obs.speedMod) * dt;
-
-          // AABB Collision with forgiveness
-          const pad = 4;
-          if (
-            player.x + pad < obs.x + obs.w &&
-            player.x + player.w - pad > obs.x &&
-            player.y + pad < obs.y + obs.h &&
-            player.y + player.h - pad > obs.y
-          ) {
-            state.isGameOver = true;
-            setIsGameOver(true);
-            setIsPlaying(false);
-          }
-
-          if (obs.x + obs.w < -20) {
-            obstacles.splice(i, 1);
-          }
-        }
-      }
-
-      // -------------------------------------------------------------
-      // DRAW CANVAS
-      // -------------------------------------------------------------
-      ctx.fillStyle = "#070c16";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Cyber Grid Ground
-      ctx.fillStyle = "#0f172a";
-      ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
-      ctx.strokeStyle = "#22d3ee";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, groundY);
-      ctx.lineTo(canvas.width, groundY);
-      ctx.stroke();
-
-      // Moving ground grid ticks
-      ctx.strokeStyle = "rgba(34, 211, 238, 0.25)";
-      ctx.lineWidth = 1;
-      const tickOffset = (state.activeTime * state.speed) % 32;
-      for (let x = -tickOffset; x < canvas.width; x += 32) {
-        ctx.beginPath();
-        ctx.moveTo(x, groundY);
-        ctx.lineTo(x, canvas.height);
-        ctx.stroke();
-      }
-
-      // Draw Obstacles (Cyber Glitch Spikes)
-      obstacles.forEach((obs) => {
-        ctx.fillStyle = "#fb7185";
-        ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(obs.x + 4, obs.y + 4, 5, 5);
-        ctx.fillRect(obs.x + obs.w - 9, obs.y + 4, 5, 5);
-      });
-
-      // Draw Player (Cyberpunk QA Runner)
-      ctx.fillStyle = "#22d3ee";
-      ctx.fillRect(player.x, player.y, player.w, player.h);
-      // Visor
-      ctx.fillStyle = "#0b1220";
-      ctx.fillRect(player.x + 10, player.y + 6, 16, 8);
-      ctx.fillStyle = "#fbbf24";
-      ctx.fillRect(player.x + 14, player.y + 8, 8, 4);
-
-      // HUD overlay inside canvas
-      ctx.fillStyle = "rgba(11, 18, 32, 0.85)";
-      ctx.fillRect(0, 0, canvas.width, 32);
-      ctx.fillStyle = "#22d3ee";
-      ctx.font = "bold 13px monospace";
-      ctx.textAlign = "left";
-      ctx.fillText(`SCORE: ${Math.floor(state.score).toString().padStart(6, "0")}`, 16, 21);
-
-      ctx.fillStyle = "#fbbf24";
-      ctx.textAlign = "right";
-      ctx.fillText(`SPEED: ${Math.floor(state.speed)} PX/S`, canvas.width - 16, 21);
-
-      // Start / Game Over message
-      if (!state.isPlaying && !state.isGameOver) {
-        ctx.fillStyle = "rgba(11, 18, 32, 0.75)";
-        ctx.fillRect(0, 32, canvas.width, canvas.height - 32);
-        ctx.fillStyle = "#f1f5f9";
-        ctx.font = "900 20px monospace";
-        ctx.textAlign = "center";
-        ctx.fillText("MARIO RETRO RUN // READY", canvas.width / 2, 110);
-        ctx.fillStyle = "#22d3ee";
-        ctx.font = "bold 14px monospace";
-        ctx.fillText("PRESS [SPACE] OR [↑] TO JUMP", canvas.width / 2, 140);
-      } else if (state.isGameOver) {
-        ctx.fillStyle = "rgba(11, 18, 32, 0.85)";
-        ctx.fillRect(0, 32, canvas.width, canvas.height - 32);
-        ctx.fillStyle = "#f43f5e";
-        ctx.font = "900 24px monospace";
-        ctx.textAlign = "center";
-        ctx.fillText("CRITICAL EXCEPTION", canvas.width / 2, 95);
-        ctx.fillStyle = "#f1f5f9";
-        ctx.font = "bold 14px monospace";
-        ctx.fillText(`FINAL SCORE: ${Math.floor(state.score)}`, canvas.width / 2, 125);
-        ctx.fillStyle = "#22d3ee";
-        ctx.fillText("PRESS [SPACE] TO REBOOT", canvas.width / 2, 155);
-      }
-
-      animId = requestAnimationFrame(loop);
-    };
-
-    animId = requestAnimationFrame(loop);
-
-    return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [updateHighScore]);
-
-  return (
-    <div className="flex flex-col gap-3">
-      {/* CRT Display Container */}
-      <div
-        className="relative w-full rounded-xl overflow-hidden border-2 border-[var(--world-ui-border)] shadow-[inset_0_0_25px_rgba(0,0,0,0.9)] cursor-pointer"
-        onClick={() => {
-          // Trigger jump/restart on click
-          window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space" }));
-        }}
-      >
-        <canvas
-          ref={canvasRef}
-          width={640}
-          height={240}
-          className="w-full h-auto block select-none bg-[#070c16]"
-        />
-
-        {/* Subtle Scanline Overlay */}
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.22)_50%)] bg-[length:100%_4px] opacity-35" />
-      </div>
-
-      {/* Real High Score Bar */}
-      <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--world-ui-surface)] border border-[var(--world-ui-border)] text-xs">
-        <div className="flex items-center gap-2 text-[var(--world-ui-warning)] font-bold">
-          <Trophy className="w-4 h-4" />
-          <span>YOUR BEST SCORE: {highScore.toLocaleString()}</span>
-        </div>
-        <div className="text-[var(--world-ui-muted)]">
-          {isPlaying ? `CURRENT: ${currentScore.toLocaleString()}` : isGameOver ? "GAME OVER" : "PRESS SPACE TO PLAY"}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// =========================================================================
-// IN-DEVELOPMENT SCREEN FOR SPACE INVADERS & TETRIS
-// =========================================================================
-
-function InDevelopmentGameScreen({ gameId, gameTitle }: { gameId: string; gameTitle: string }) {
-  const isTetris = gameId === "tetris-matrix";
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="relative w-full rounded-xl p-8 flex flex-col items-center justify-center text-center gap-4 bg-[#070c16] border-2 border-[var(--world-ui-border)] shadow-[inset_0_0_30px_rgba(0,0,0,0.85)] min-h-[240px]">
-        {/* Subtle Scanline Overlay */}
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%)] bg-[length:100%_4px] opacity-30 rounded-xl" />
-
-        <div className="w-12 h-12 rounded-xl flex items-center justify-center bg-amber-950/60 border border-[var(--world-ui-warning)] text-[var(--world-ui-warning)] shadow-md">
-          <AlertTriangle className="w-6 h-6" />
-        </div>
-
-        <div className="flex flex-col gap-1 z-10">
-          <span className="text-[10px] tracking-widest uppercase font-bold text-[var(--world-ui-warning)]">
-            ROM CORE // COMING SOON
-          </span>
-          <h4 className="text-xl font-heading font-black uppercase text-[var(--world-ui-text)]">
-            {gameTitle}
-          </h4>
-          <p className="text-xs text-[var(--world-ui-muted)] max-w-md mt-1 leading-relaxed">
-            {isTetris
-              ? "The Tetris Matrix rotation logic and falling tetromino physics are currently in development. Full interactive cabin emulation will go live in the upcoming sector update."
-              : "The Space Invaders 2D arcade core is currently in active development. Game sprite pipelines and collision matrices are being calibrated for the upcoming sector expansion."}
-          </p>
-        </div>
-
-        <div className="px-3 py-1.5 rounded-lg bg-[var(--world-ui-surface)] border border-[var(--world-ui-border)] text-[11px] text-[var(--world-ui-muted)] z-10">
-          STATUS: <span className="text-[var(--world-ui-warning)] font-bold">IN DEVELOPMENT</span> {"//"} NO INVENTED SCORES
-        </div>
-      </div>
-    </div>
-  );
 }
 
 // =========================================================================
@@ -411,6 +73,10 @@ export default function InteractionOverlay({
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" || e.code === "Escape") {
+        // If an inner easter egg modal is active, let it handle Escape
+        if (typeof document !== "undefined" && document.querySelector('[data-easter-egg-modal="true"]')) {
+          return;
+        }
         e.preventDefault();
         e.stopPropagation();
         onClose();
@@ -423,8 +89,23 @@ export default function InteractionOverlay({
   if (!target || target.type === "sign" || target.type === "kiosk") return null;
 
   const isCabinet = target.type === "cabinet";
-  const isMario = target.id === "mario-run";
   const podData = !isCabinet ? POD_DETAILS[target.id] : null;
+
+  const cabinetTitle =
+    target.id === "mario-run"
+      ? ARCADE_TITLES.mario
+      : target.id === "space-invaders"
+      ? ARCADE_TITLES.invaders
+      : target.id === "tetris-matrix"
+      ? ARCADE_TITLES.matrix
+      : target.name;
+
+  const controlsHint =
+    target.id === "mario-run"
+      ? "Space / ↑: Jump | P: Pause"
+      : target.id === "space-invaders"
+      ? "← / →: Move | Space: Fire | P: Pause"
+      : "← / →: Move | ↑: Rotate | ↓: Soft Drop | Space: Hard Drop | P: Pause";
 
   return (
     <AnimatePresence>
@@ -467,7 +148,7 @@ export default function InteractionOverlay({
                     {isCabinet ? "ARCADE SECTOR // RETRO TERMINAL" : "PROJECT POD // SECURITY DOSSIER"}
                   </span>
                   <h3 className="text-lg font-heading tracking-wide uppercase font-black text-[var(--world-ui-text,#f1f5f9)]">
-                    {target.name}
+                    {isCabinet ? cabinetTitle : target.name}
                   </h3>
                 </div>
               </div>
@@ -485,16 +166,14 @@ export default function InteractionOverlay({
             <div className="flex flex-col gap-4 text-xs leading-relaxed">
               {isCabinet ? (
                 <>
-                  {isMario ? (
-                    <InWorldMarioRunner />
-                  ) : (
-                    <InDevelopmentGameScreen gameId={target.id} gameTitle={target.name} />
-                  )}
+                  {target.id === "mario-run" && <MarioRunner />}
+                  {target.id === "space-invaders" && <SpaceInvadersDX />}
+                  {target.id === "tetris-matrix" && <BlockMatrix />}
 
                   {/* Secondary Text Link to Classic Site (Never main action) */}
                   <div className="flex items-center justify-between pt-1">
                     <span className="text-[11px] text-[var(--world-ui-muted,#aab6cb)]">
-                      Controls: <span className="text-[var(--world-ui-accent,#22d3ee)] font-bold">Space / Arrow Keys</span> to jump &amp; play
+                      Controls: <span className="text-[var(--world-ui-accent,#22d3ee)] font-bold">{controlsHint}</span>
                     </span>
                     <Link
                       href="/classic#game-terminal"
