@@ -28,7 +28,8 @@ export default function DeviceBenchmarkPrompt() {
       try {
         if (typeof window !== "undefined") {
           const params = new URLSearchParams(window.location.search);
-          if (params.has("debug") || params.has("test")) return;
+          if (params.get("debug") === "perf") return;
+          if (process.env.NEXT_PUBLIC_E2E && (params.has("debug") || params.has("test"))) return;
         }
 
         const tier = await getGPUTier();
@@ -83,14 +84,14 @@ export default function DeviceBenchmarkPrompt() {
             </div>
             <div>
               <h3 className="text-lg font-heading text-white">Performance Advisory</h3>
-              <p className="text-xs text-amber-400">
+              <p className="text-[14px] text-amber-400 font-mono">
                 GPU Tier {tierInfo?.tier ?? 1} • {tierInfo?.isMobile ? "Mobile / Integrated" : "Standard GPU"}
               </p>
             </div>
           </div>
 
           {/* Description */}
-          <p className="text-sm text-zinc-300 leading-relaxed mb-6 font-mono">
+          <p className="text-[15px] text-zinc-300 leading-relaxed mb-6 font-mono">
             We detected that your device or viewport may have lower graphics bandwidth. The 3D World runs real-time physics and shaders. For the fastest, smoothest experience, you can switch to the lightweight Classic site instead.
           </p>
 
@@ -98,7 +99,7 @@ export default function DeviceBenchmarkPrompt() {
           <div className="flex flex-col sm:flex-row items-center gap-3">
             <Link
               href="/classic"
-              className="w-full sm:flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--accent-yellow)] hover:bg-amber-400 text-black font-bold text-xs uppercase tracking-wider transition-all shadow-pixel"
+              className="w-full sm:flex-1 flex items-center justify-center min-h-[44px] gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent-yellow)] hover:bg-amber-400 text-black font-bold text-[14px] uppercase tracking-wider transition-all shadow-pixel cursor-pointer"
             >
               <Zap className="w-4 h-4" />
               Switch to Classic
@@ -106,7 +107,7 @@ export default function DeviceBenchmarkPrompt() {
 
             <button
               onClick={handleDismiss}
-              className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white text-xs uppercase tracking-wider border border-zinc-700 transition-colors"
+              className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 hover:text-white text-[14px] font-bold uppercase tracking-wider border border-zinc-700 transition-colors cursor-pointer"
             >
               Continue in 3D
             </button>

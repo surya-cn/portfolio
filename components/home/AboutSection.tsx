@@ -10,6 +10,7 @@ import profileImg from "@/public/profile.jpg";
 import profileLightImg from "@/public/profile_light.jpg";
 import BreakOverlay from "@/components/ui/BreakOverlay";
 import { useRetroAudio } from "@/hooks/useRetroAudio";
+import { PERSONAL_INFO, EDUCATION, getYearsOfExperience } from "@/lib/content";
 
 export default function AboutSection() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -46,18 +47,6 @@ export default function AboutSection() {
   });
 
   const bgY = useTransform(scrollYProgress, [0, 1], ["0%", "30%"]);
-
-  const calculateExperience = () => {
-    const startDate = new Date('2022-08-18');
-    const now = new Date();
-    let years = now.getFullYear() - startDate.getFullYear();
-    let months = now.getMonth() - startDate.getMonth();
-    if (months < 0) {
-      years--;
-      months += 12;
-    }
-    return `${years}.${months}+`;
-  };
 
   return (
     <section 
@@ -157,13 +146,13 @@ export default function AboutSection() {
             
             <div className="space-y-4 text-[var(--text-secondary)] font-sans leading-relaxed">
               <p>
-                I am a Senior QA Engineer specializing in deep technical security analysis, anti-cheat validation, and functionality testing, PlayStation compliance, and age rating validation.
+                {PERSONAL_INFO.summary}
               </p>
               <p>
-                Currently operating at Ring 0 to validate kernel-level disruptions and driver integrity for proprietary anti-cheat systems. My mission is to guarantee fair play and bulletproof compliance across the world&apos;s biggest gaming franchises.
+                Currently operating at Ring 0 to validate kernel-level disruptions, driver integrity, and cheat prevention across Electronic Arts&apos; AAA gaming portfolio.
               </p>
               <p>
-                When I&apos;m not auditing kernel-level drivers or blocking critical bugs, you&apos;ll probably find me knee-deep in water. I&apos;m a massive aquascaping and fishkeeping enthusiast—crafting balanced, thriving aquatic ecosystems takes the exact same patience and precision as hunting down a complex software bug.
+                When I&apos;m not auditing kernel-level drivers or intercepting network streams, you&apos;ll probably find me knee-deep in water. I&apos;m a dedicated aquascaping and fishkeeping enthusiast—crafting balanced, thriving aquatic ecosystems takes the exact same patience and precision as hunting down complex software bugs.
               </p>
             </div>
           </motion.div>
@@ -177,14 +166,14 @@ export default function AboutSection() {
             className="bg-[var(--bg-secondary)] p-6 border-4 border-[var(--border)] shadow-pixel flex flex-col md:flex-row items-start md:items-center justify-between gap-4 group hover:-translate-y-1 hover:shadow-pixel-yellow hover:border-[var(--accent-yellow)] transition-all"
           >
             <div>
-              <div className="text-xs font-mono text-[var(--accent-green)] uppercase tracking-wider mb-1">Current Status</div>
+              <div className="text-[14px] font-mono text-[var(--accent-green)] uppercase tracking-wider mb-1">Current Status</div>
               <div className="text-xl font-bold font-heading text-[var(--text-primary)]">
                 <a href="https://ea.com" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-400 transition-colors underline decoration-emerald-500/30 underline-offset-4">Electronic Arts Games India Private Limited</a>
               </div>
-              <div className="text-sm text-[var(--text-secondary)]">Anti-Cheat & AdTech Validation</div>
+              <div className="text-[15px] text-[var(--text-secondary)]">QA 2, Anti-Cheat &amp; AdTech Validation Tester</div>
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-xs font-mono uppercase text-[var(--text-secondary)]">Active</span>
+              <span className="text-[14px] font-mono uppercase text-[var(--text-secondary)]">Active</span>
               <div className="w-3 h-3 bg-[var(--accent-yellow)] animate-pulse border-2 border-[var(--border)]" />
             </div>
           </motion.div>
@@ -192,10 +181,10 @@ export default function AboutSection() {
           {/* Bento Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
             {[
-              { title: "Location", value: "Hyderabad, India", color: "var(--accent-cyan)" },
-              { title: "Experience", value: `${calculateExperience()} Years`, color: "var(--accent-purple)" },
-              { title: "Specialization", value: "AdTech & Anticheat Validation", color: "var(--accent-red)" },
-              { title: "Education", value: "B.E. Comp Sci", color: "var(--accent-amber)" },
+              { title: "Location", value: PERSONAL_INFO.location, color: "var(--accent-cyan)" },
+              { title: "Experience", value: `${getYearsOfExperience()} Years`, color: "var(--accent-purple)" },
+              { title: "Specialization", value: "Anti-Cheat & AdTech Validation", color: "var(--accent-red)" },
+              { title: "Education", value: `${EDUCATION.degree} (${EDUCATION.grade})`, color: "var(--accent-amber)" },
             ].map((item, i) => (
               <motion.div
                 key={i}
@@ -206,7 +195,7 @@ export default function AboutSection() {
                 whileHover={{ y: -5, borderColor: item.color }}
                 className="bg-[var(--bg-secondary)] p-6 border-4 border-[var(--border)] shadow-pixel relative overflow-hidden group transition-all hover:shadow-pixel-hover"
               >
-                <div className="text-xs font-mono text-[var(--text-secondary)] uppercase tracking-wider mb-2 group-hover:text-[var(--text-primary)] transition-colors">
+                <div className="text-[14px] font-mono text-[var(--text-secondary)] uppercase tracking-wider mb-2 group-hover:text-[var(--text-primary)] transition-colors">
                   {item.title}
                 </div>
                 <div className="text-lg sm:text-xl lg:text-2xl font-bold font-heading text-[var(--text-primary)]" style={{ color: item.color }}>

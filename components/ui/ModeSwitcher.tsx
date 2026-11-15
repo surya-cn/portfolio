@@ -40,7 +40,7 @@ export default function ModeSwitcher() {
       >
         <Link
           href="/world"
-          className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/85 hover:bg-black text-[var(--accent-yellow)] border border-[var(--accent-yellow)]/40 hover:border-[var(--accent-yellow)] text-xs font-mono shadow-pixel backdrop-blur-md transition-all hover:scale-105 active:scale-95 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-yellow)]"
+          className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/85 hover:bg-black text-[var(--accent-yellow)] border border-[var(--accent-yellow)]/40 hover:border-[var(--accent-yellow)] text-[14px] font-mono shadow-pixel backdrop-blur-md transition-all hover:scale-105 active:scale-95 group focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-yellow)]"
           aria-label="Switch mode: Enter the 3D World"
         >
           <span className="relative flex h-2 w-2">

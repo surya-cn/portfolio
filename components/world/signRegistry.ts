@@ -1,5 +1,10 @@
 import * as THREE from "three";
 import { InteractionTarget } from "./CharacterController";
+import { DISTRICTS } from "@/lib/content";
+import {
+  CITY_WAYFINDING_CONFIG,
+  getCityWayfindingPosition,
+} from "./worldConfig";
 
 export interface SignTargetDef {
   id: string;
@@ -16,7 +21,8 @@ export interface SignTargetDef {
 }
 
 /**
- * Checks if the player is within range (<= maxDist, default 3.0m) AND "roughly in front" of the sign face.
+ * Checks if the player is within range AND "roughly in front" of the sign face.
+ * For 2x scaled kiosks: range is 6.0m (scaled 2x from 3.0m).
  * "roughly in front" requires dot((p - plateCenter), faceNormal) / dist > minDot (default 0.15).
  */
 export function checkSignProximity(
@@ -29,7 +35,8 @@ export function checkSignProximity(
   const dz = playerPos.z - sign.plateCenter[2];
   const dist = Math.hypot(dx, dz);
 
-  if (dist > maxDist) return false;
+  const effectiveMaxDist = sign.signType === "kiosk" ? 6.0 : maxDist;
+  if (dist > effectiveMaxDist) return false;
 
   // Dot product between horizontal displacement from sign to player and the face normal
   const dot = (dx * sign.faceNormal[0] + dz * sign.faceNormal[2]) / (dist || 1);
@@ -60,40 +67,57 @@ export function toInteractionTarget(
  * Generates interactive sign and kiosk targets for the Central City Block.
  * Contains exactly:
  * 1. Single Wayfinding Sign at spawn pointing to Portal Plaza with live distance.
- * 2. Travel Map Kiosk in Portal Plaza.
+ * 2. Travel Map Kiosk in Portal Plaza (2x scaled kiosk).
  */
 export function getCitySignTargets(playerPos: THREE.Vector3): SignTargetDef[] {
   // Live distance from player to the Portal Plaza center [0, 0, -56]
   const distToPlaza = Math.round(Math.hypot(playerPos.x - 0, playerPos.z - -56));
 
+  // Dynamically derived wayfinding sign position, facing normal, and camera inspection frame
+  const wayfindingPos = getCityWayfindingPosition();
+  const facing = CITY_WAYFINDING_CONFIG.facing;
+  const normalX = Math.sin(facing);
+  const normalZ = Math.cos(facing);
+  const camDist = 2.5;
+
+  const plateCenter: [number, number, number] = [
+    wayfindingPos[0],
+    CITY_WAYFINDING_CONFIG.plateCenterY,
+    wayfindingPos[2],
+  ];
+
   return [
-    // 1. Single Wayfinding Sign on sidewalk at [4.5, 0.2, -24.0] (15m past billboard, facing oncoming player from spawn)
+    // 1. Single Wayfinding Sign on LEFT footpath, rotated to face oncoming player walking north
     {
-      id: "spawn-wayfinding-plaza",
+      id: CITY_WAYFINDING_CONFIG.id,
       name: "SIGN",
       signType: "spawn_directional",
-      plateCenter: [4.5, 3.2, -24.0],
-      faceNormal: [0, 0, 1], // Facing South towards oncoming player from spawn
-      cameraPos: [4.5, 3.2, -21.5], // Squarely 2.5m in front of sign face
-      lookAt: [4.5, 3.2, -24.0],
+      plateCenter,
+      faceNormal: [normalX, 0, normalZ],
+      cameraPos: [
+        plateCenter[0] + normalX * camDist,
+        plateCenter[1],
+        plateCenter[2] + normalZ * camDist,
+      ],
+      lookAt: plateCenter,
       destination: "PORTAL PLAZA",
       distance: `${distToPlaza} M`,
-      subtitle: "SECTOR PORTALS // ARCADE & TRANSIT NETWORK",
+      subtitle: DISTRICTS.city.caption || "SECTOR PORTALS // ARCADE, COMMS & TRANSIT",
       activeDistrictId: "arcade",
     },
 
-    // 2. Travel Map Kiosk in Portal Plaza (East sidewalk at [4.5, 0.2, -50.0], facing West)
+    // 2. Travel Map Kiosk in Portal Plaza (East sidewalk at [4.5, 0.2, -50.0], 2x scale anchor)
     {
       id: "kiosk-plaza",
       name: "TRAVEL MAP",
       signType: "kiosk",
-      plateCenter: [4.5, 1.1, -50.0],
+      plateCenter: [4.5, 2.1, -50.0],
       faceNormal: [-1, 0, 0], // Facing West towards avenue
-      cameraPos: [2.7, 1.45, -50.0], // Squarely 1.8m in front of console screen
-      lookAt: [4.5, 1.05, -50.0],
+      cameraPos: [0.9, 2.4, -50.0], // 3.6m in front of 2x console screen
+      lookAt: [4.5, 2.1, -50.0],
       destination: "TRAVEL MAP",
       distance: "STAND",
-      subtitle: "DISTRICT TRANSIT NETWORK // OPERATE PORTALS",
+      subtitle: DISTRICTS.city.description || "DISTRICT TRANSIT NETWORK // OPERATE PORTALS",
     },
   ];
 }
@@ -101,23 +125,92 @@ export function getCitySignTargets(playerPos: THREE.Vector3): SignTargetDef[] {
 /**
  * Generates interactive sign and kiosk targets for the Arcade District.
  * Contains exactly:
- * 1. Travel Map Kiosk near arrival point ([3.5, 0, 26.0], facing West).
+ * 1. Travel Map Kiosk near arrival point ([3.5, 0, 24.0], 2x scale anchor).
  */
 export function getArcadeSignTargets(playerPos?: THREE.Vector3): SignTargetDef[] {
   void playerPos;
   return [
-    // 1. Travel Map Kiosk near Arcade arrival point
     {
       id: "kiosk-arcade",
       name: "TRAVEL MAP",
       signType: "kiosk",
-      plateCenter: [3.5, 0.9, 26.0],
+      plateCenter: [3.5, 2.1, 24.0],
       faceNormal: [-1, 0, 0], // Facing West towards arrival point
-      cameraPos: [1.7, 1.25, 26.0], // Squarely 1.8m in front of console screen
-      lookAt: [3.5, 0.85, 26.0],
+      cameraPos: [-0.1, 2.4, 24.0], // 3.6m in front of 2x console screen
+      lookAt: [3.5, 2.1, 24.0],
       destination: "TRAVEL MAP",
       distance: "STAND",
-      subtitle: "DISTRICT TRANSIT NETWORK // PRESS [E] TO RETURN",
+      subtitle: DISTRICTS.arcade.caption || "DISTRICT TRANSIT NETWORK // PRESS [E] TO RETURN",
+    },
+  ];
+}
+
+/**
+ * Generates interactive sign and kiosk targets for the Comms Tower District.
+ * Contains exactly:
+ * 1. Travel Map Kiosk near arrival point ([3.5, 0, 17.0], 2x scale anchor).
+ */
+export function getContactSignTargets(playerPos?: THREE.Vector3): SignTargetDef[] {
+  void playerPos;
+  return [
+    {
+      id: "kiosk-contact",
+      name: "TRAVEL MAP",
+      signType: "kiosk",
+      plateCenter: [3.5, 2.1, 17.0],
+      faceNormal: [-1, 0, 0], // Facing West towards arrival point
+      cameraPos: [-0.1, 2.4, 17.0], // 3.6m in front of 2x console screen
+      lookAt: [3.5, 2.1, 17.0],
+      destination: "TRAVEL MAP",
+      distance: "STAND",
+      subtitle: DISTRICTS.contact.caption || "DISTRICT TRANSIT NETWORK // PRESS [E] TO RETURN",
+    },
+  ];
+}
+
+/**
+ * Generates interactive sign and kiosk targets for the Tech Foundry District.
+ * Contains exactly:
+ * 1. Travel Map Kiosk near arrival point ([3.5, 0, 19.0], 2x scale anchor).
+ */
+export function getSkillsSignTargets(playerPos?: THREE.Vector3): SignTargetDef[] {
+  void playerPos;
+  return [
+    {
+      id: "kiosk-skills",
+      name: "TRAVEL MAP",
+      signType: "kiosk",
+      plateCenter: [3.5, 2.1, 19.0],
+      faceNormal: [-1, 0, 0], // Facing West towards arrival point
+      cameraPos: [-0.1, 2.4, 19.0], // 3.6m in front of 2x console screen
+      lookAt: [3.5, 2.1, 19.0],
+      destination: "TRAVEL MAP",
+      distance: "STAND",
+      subtitle: DISTRICTS.skills.caption || "DISTRICT TRANSIT NETWORK // PRESS [E] TO RETURN",
+    },
+  ];
+}
+
+/**
+ * Generates interactive sign and kiosk targets for the Green Valley District.
+ * Contains exactly:
+ * 1. Travel Map Kiosk near arrival point ([3.5, 0.3, 35.0], 2x scale anchor).
+ */
+export function getGreenValleySignTargets(playerPos?: THREE.Vector3): SignTargetDef[] {
+  void playerPos;
+  return [
+    {
+      id: "kiosk-green-valley",
+      name: "TRAVEL MAP",
+      signType: "kiosk",
+      plateCenter: [3.5, 2.1, 35.0],
+      faceNormal: [-1, 0, 0], // Facing West towards arrival point
+      cameraPos: [-0.1, 2.4, 35.0], // 3.6m in front of 2x console screen
+      lookAt: [3.5, 2.1, 35.0],
+      destination: "TRAVEL MAP",
+      distance: "STAND",
+      subtitle: DISTRICTS["green-valley"]?.caption || "DISTRICT TRANSIT NETWORK // SELECT DESTINATION",
+      activeDistrictId: "green-valley",
     },
   ];
 }

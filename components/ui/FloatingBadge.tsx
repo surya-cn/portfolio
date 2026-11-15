@@ -25,7 +25,7 @@ const HINTS = [
   "Try typing 'vim'... good luck",
   "'skills' loads my skillset",
   "'projects' lists my work",
-  "'resume' downloads my CV",
+  "'contact' opens a direct channel",
   "'social' links my profiles",
   "'contact' opens a secure channel",
   "'neofetch' shows system specs",
@@ -259,7 +259,7 @@ export default function FloatingBadge() {
               {/* Header */}
               <div className="w-full border-b-2 border-dotted border-[var(--border)] pb-2 flex justify-between items-center gap-4">
                 <span
-                  className="font-mono font-bold text-[10px] md:text-xs uppercase tracking-widest"
+                  className="font-mono font-bold text-[14px] uppercase tracking-widest"
                   style={{ color: "var(--accent-yellow)", textShadow: "1px 1px 0px var(--accent-purple)" }}
                 >
                   LGXD TERMINAL [CTRL+K]
@@ -287,12 +287,12 @@ export default function FloatingBadge() {
                 </button>
                 <div className="flex flex-col sm:flex-row items-center gap-1.5 justify-center text-center px-2">
                   <span
-                    className="font-mono font-bold text-xs uppercase tracking-widest"
+                    className="font-mono font-bold text-[14px] uppercase tracking-widest"
                     style={{ color: "var(--accent-yellow)", textShadow: "1px 1px 0px var(--accent-purple)" }}
                   >
                     TIP:
                   </span>
-                  <span className="font-sans text-xs text-[var(--text-primary)] font-medium">
+                  <span className="font-sans text-[14px] text-[var(--text-primary)] font-medium">
                     {HINTS[hintIndex]}
                   </span>
                 </div>

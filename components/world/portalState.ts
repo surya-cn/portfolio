@@ -1,47 +1,65 @@
-export type PortalState = "OFF" | "BOOTING" | "ONLINE" | "SHUTTING_DOWN";
+import { DISTRICT_REGISTRY } from "@/lib/world/districts";
+
+export type PortalState =
+  | "OFFLINE"
+  | "RISING"
+  | "ONLINE"
+  | "SINKING"
+  // Backwards compatibility aliases
+  | "OFF"
+  | "BOOTING"
+  | "SHUTTING_DOWN";
 
 export interface PortalFramingDef {
-  targetPortalId: string;
   cameraPos: [number, number, number];
   lookAt: [number, number, number];
 }
 
 /**
- * Camera framing positions for each active-capable portal in each district.
- * Placed ~5.8m in front of the 3.0m x 4.2m arch opening, looking at arch center.
+ * Camera framing positions for the SINGLE portal in each district.
+ * Positions camera squarely ~5.8m in front of the 3.0m x 4.2m arch opening, looking at arch center.
  */
-export const PORTAL_FRAMING_CONFIG: Record<string, Record<string, PortalFramingDef>> = {
+export const PORTAL_FRAMING_CONFIG: Record<string, PortalFramingDef> = {
   city: {
-    // Arcade Portal in Portal Plaza at [-4.97, 0, -68.01], rotationY = -2.7489
-    // Face normal: [0.3823, 0, 0.9240]
-    arcade: {
-      targetPortalId: "arcade",
-      cameraPos: [-2.75, 2.4, -62.65],
-      lookAt: [-4.97, 2.1, -68.01],
-    },
+    cameraPos: [0, 2.4, -62.2],
+    lookAt: [0, 2.1, -68.0],
   },
   arcade: {
-    // Return Portal to City at [0, 0, 32.0], rotationY = Math.PI
-    // Face normal: [0, 0, -1]
-    city: {
-      targetPortalId: "city",
-      cameraPos: [0, 2.4, 26.2],
-      lookAt: [0, 2.1, 32.0],
-    },
+    cameraPos: [0, 2.4, 25.2],
+    lookAt: [0, 2.1, 31.0],
+  },
+  skills: {
+    cameraPos: [0, 2.4, 20.2],
+    lookAt: [0, 2.1, 26.0],
+  },
+  contact: {
+    cameraPos: [0, 2.4, 18.2],
+    lookAt: [0, 2.1, 24.0],
+  },
+  "green-valley": {
+    cameraPos: [0, 2.4, 36.2],
+    lookAt: [0, 2.1, 42.0],
+  },
+  valley: {
+    cameraPos: [0, 2.4, 36.2],
+    lookAt: [0, 2.1, 42.0],
   },
 };
 
 /**
- * Returns the world coordinate of a portal for distance calculations.
+ * Returns the world coordinate of the single portal in the given district.
  */
-export function getPortalWorldPosition(districtId: string, portalId: string): [number, number, number] {
-  if (districtId === "city") {
-    if (portalId === "arcade") return [-4.97, 0, -68.01];
-    if (portalId === "valley") return [12.01, 0, -60.97];
-    if (portalId === "skills") return [-12.01, 0, -60.97];
-    if (portalId === "contact") return [4.97, 0, -68.01];
-  } else if (districtId === "arcade") {
-    if (portalId === "city") return [0, 0, 32.0];
-  }
-  return [0, 0, 0];
+export function getPortalWorldPosition(districtId: string): [number, number, number] {
+  const d = DISTRICT_REGISTRY[districtId];
+  return d ? d.portalPos : [0, 0, 0];
+}
+
+/**
+ * Helper to normalize state string (OFF -> OFFLINE, BOOTING -> RISING, etc.)
+ */
+export function normalizePortalState(s: PortalState): "OFFLINE" | "RISING" | "ONLINE" | "SINKING" {
+  if (s === "OFF" || s === "OFFLINE") return "OFFLINE";
+  if (s === "BOOTING" || s === "RISING") return "RISING";
+  if (s === "SHUTTING_DOWN" || s === "SINKING") return "SINKING";
+  return "ONLINE";
 }

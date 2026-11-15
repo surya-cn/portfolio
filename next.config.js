@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: {
+    NEXT_PUBLIC_E2E: process.env.NEXT_PUBLIC_E2E || '',
+  },
   transpilePackages: [
     'three',
     '@react-three/fiber',

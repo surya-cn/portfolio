@@ -19,7 +19,7 @@ const WorldScene = dynamic(() => import("@/components/world/WorldScene"), {
         INITIALIZING WORLD
       </h2>
 
-      <p className="text-xs text-zinc-400 font-mono tracking-widest uppercase mb-6">
+      <p className="text-[14px] text-zinc-400 font-mono tracking-widest uppercase mb-6">
         Loading WebGL Engine & Physics
       </p>
 
@@ -31,11 +31,11 @@ const WorldScene = dynamic(() => import("@/components/world/WorldScene"), {
       {/* Skip button */}
       <Link
         href="/classic"
-        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-[var(--accent-yellow)] hover:text-white border border-[var(--accent-yellow)]/40 hover:border-[var(--accent-yellow)] text-xs font-mono tracking-wider uppercase transition-all shadow-pixel hover:scale-105 active:scale-95"
+        className="inline-flex items-center min-h-[44px] gap-2 px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-[var(--accent-yellow)] hover:text-white border border-[var(--accent-yellow)]/40 hover:border-[var(--accent-yellow)] text-[14px] font-mono tracking-wider uppercase transition-all shadow-pixel hover:scale-105 active:scale-95 cursor-pointer"
       >
-        <Zap className="w-3.5 h-3.5 text-[var(--accent-yellow)]" />
+        <Zap className="w-4 h-4 text-[var(--accent-yellow)]" />
         <span>Skip to classic site</span>
-        <ArrowRight className="w-3.5 h-3.5 ml-1" />
+        <ArrowRight className="w-4 h-4 ml-1" />
       </Link>
     </div>
   ),

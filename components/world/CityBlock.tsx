@@ -1,15 +1,20 @@
 "use client";
 
-import { useMemo, useEffect, useRef } from "react";
+import { useMemo, useEffect, useRef, forwardRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RigidBody, CuboidCollider, CylinderCollider } from "@react-three/rapier";
 import * as THREE from "three";
+import { interactionManager } from "@/lib/world/interactionManager";
+import { districtStore } from "@/lib/world/districtStore";
+import { PERSONAL_INFO, getYearsOfExperience, SKILL_CATEGORIES } from "@/lib/content";
 
 import {
   BILLBOARD_POSITION,
   WORLD_DISTRICTS,
+  getCityWayfindingPosition,
 } from "./worldConfig";
-import PortalGate from "./PortalGate";
+import SingleDistrictPortal from "./SingleDistrictPortal";
+import { DISTRICT_REGISTRY } from "@/lib/world/districts";
 import { SpawnWayfindingSign } from "./WorldSignposts";
 import TravelKiosk from "./TravelKiosk";
 import ArrivalLightBeam from "./ArrivalLightBeam";
@@ -137,7 +142,7 @@ function createMutedWindowTexture(variantSeed: number) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return new THREE.Texture();
 
-  ctx.fillStyle = "#2d3748";
+  ctx.fillStyle = "#4b5a6f";
   ctx.fillRect(0, 0, 128, 256);
 
   // Muted city window palette: warm white, soft yellow, pale blue/white, and unlit
@@ -154,7 +159,7 @@ function createMutedWindowTexture(variantSeed: number) {
         ctx.fillStyle = palette[colIdx];
       } else {
         // Unlit office/apartment window
-        ctx.fillStyle = "#1e293b";
+        ctx.fillStyle = "#384658";
       }
       ctx.fillRect(x, y, 16, 17);
     }
@@ -181,7 +186,7 @@ function getSharedBuildingAssets() {
     const tex1 = createMutedWindowTexture(202);
     const tex2 = createMutedWindowTexture(303);
 
-    const baseColors = ["#475569", "#3b4759", "#3f4c60"];
+    const baseColors = ["#728399", "#6b7c93", "#76879d"];
 
     const materials = [
       new THREE.MeshStandardMaterial({
@@ -191,7 +196,7 @@ function getSharedBuildingAssets() {
         metalness: 0.15,
         emissiveMap: tex0,
         emissive: new THREE.Color("#fefce8"),
-        emissiveIntensity: 0.2,
+        emissiveIntensity: 0.25,
       }),
       new THREE.MeshStandardMaterial({
         color: baseColors[1],
@@ -200,7 +205,7 @@ function getSharedBuildingAssets() {
         metalness: 0.15,
         emissiveMap: tex1,
         emissive: new THREE.Color("#fefce8"),
-        emissiveIntensity: 0.2,
+        emissiveIntensity: 0.25,
       }),
       new THREE.MeshStandardMaterial({
         color: baseColors[2],
@@ -209,12 +214,12 @@ function getSharedBuildingAssets() {
         metalness: 0.15,
         emissiveMap: tex2,
         emissive: new THREE.Color("#fefce8"),
-        emissiveIntensity: 0.2,
+        emissiveIntensity: 0.25,
       }),
     ];
 
     const roofMaterial = new THREE.MeshStandardMaterial({
-      color: "#1e293b",
+      color: "#68798e",
       roughness: 0.8,
     });
 
@@ -225,10 +230,10 @@ function getSharedBuildingAssets() {
     const baseCtx = baseCanvas.getContext("2d");
     if (baseCtx) {
       const grad = baseCtx.createLinearGradient(0, 64, 0, 0); // bottom to top
-      grad.addColorStop(0, "rgba(8, 14, 24, 0.85)");
-      grad.addColorStop(0.35, "rgba(10, 18, 30, 0.5)");
-      grad.addColorStop(0.7, "rgba(15, 23, 42, 0.18)");
-      grad.addColorStop(1, "rgba(15, 23, 42, 0.0)");
+      grad.addColorStop(0, "rgba(30, 41, 59, 0.25)");
+      grad.addColorStop(0.35, "rgba(30, 41, 59, 0.12)");
+      grad.addColorStop(0.7, "rgba(30, 41, 59, 0.04)");
+      grad.addColorStop(1, "rgba(30, 41, 59, 0.0)");
       baseCtx.fillStyle = grad;
       baseCtx.fillRect(0, 0, 16, 64);
     }
@@ -563,20 +568,21 @@ function generateBillboardTexture(): THREE.Texture {
     // 3. Header Tag
     ctx.fillStyle = "#34d399";
     ctx.font = "bold 32px monospace";
-    ctx.fillText("// ARCHITECTURAL BIO-SYSTEM v2.6", contentX, 115);
+    ctx.fillText("// VERIFIED TECHNICAL DOSSIER", contentX, 115);
 
     // 4. Large Name Title
     ctx.fillStyle = "#ffffff";
     ctx.font = "900 112px sans-serif";
-    ctx.fillText("SURYA CN", contentX, 235);
+    ctx.fillText(PERSONAL_INFO.name.toUpperCase(), contentX, 235);
 
-    // 5. Subtitle with fixed "FULL-STACK" hyphen (Single clean line with abundant margin)
+    // 5. Subtitle from canonical personal info
     ctx.fillStyle = "#a7f3d0";
-    ctx.font = "bold 44px monospace";
-    ctx.fillText("FULL-STACK ARCHITECT & CREATIVE ENGINEER", contentX, 315);
+    ctx.font = "bold 40px monospace";
+    const titleText = PERSONAL_INFO.title.toUpperCase();
+    ctx.fillText(titleText.length > 55 ? titleText.slice(0, 52) + "..." : titleText, contentX, 315);
 
-    // 6. Tech Stack Badges (Auto-wrapping to stay strictly within frame)
-    const badges = ["TypeScript", "Next.js", "React 19", "Three.js", "Rust", "Node.js", "TailwindCSS"];
+    // 6. Tech Stack Badges from canonical skill categories
+    const badges = SKILL_CATEGORIES.flatMap((c) => c.skills).slice(0, 7);
     let bx = contentX;
     let by = 375;
     const badgeHeight = 58;
@@ -606,7 +612,7 @@ function generateBillboardTexture(): THREE.Texture {
     // 7. Key Metrics / Status Line
     ctx.fillStyle = "#e2e8f0";
     ctx.font = "bold 34px monospace";
-    ctx.fillText("STATUS: ACTIVE // 5+ YRS PROD EXP // 99.98% RELIABILITY", contentX, 580);
+    ctx.fillText(`STATUS: ACTIVE // ${getYearsOfExperience()} EXP // COMPLIANCE VERIFIED`, contentX, 580);
 
     // 8. Interactive Call to Action Banner
     const bannerY = 660;
@@ -695,167 +701,148 @@ function getBillboardTexture(): THREE.Texture {
 }
 
 // Interactive Billboard with Unlit Material (Immune to dusk/fog) & 2 Far-End Warm Fixtures
-function BillboardStructure({
-  dayFactor,
-}: {
-  dayFactor: number;
-}) {
-  const isNight = dayFactor < 0.55;
+const BillboardStructure = forwardRef<THREE.Group, { dayFactor: number }>(
+  function BillboardStructure({ dayFactor }, ref) {
+    const isNight = dayFactor < 0.55;
 
-  const billboardTexture = useMemo(() => getBillboardTexture(), []);
-  const billboardWashTexture = useMemo(() => getBillboardWashTexture(), []);
-  const bulbGlowTexture = useMemo(() => getBulbGlowTexture(), []);
+    const billboardTexture = useMemo(() => getBillboardTexture(), []);
+    const billboardWashTexture = useMemo(() => getBillboardWashTexture(), []);
+    const bulbGlowTexture = useMemo(() => getBulbGlowTexture(), []);
 
-  // ONLY 2 fixtures: far left and far right ends of top edge
-  const fixtureX = [-3.8, 3.8];
+    // ONLY 2 fixtures: far left and far right ends of top edge
+    const fixtureX = [-3.8, 3.8];
 
-  return (
-    <RigidBody type="fixed" colliders={false} position={BILLBOARD_POSITION}>
-      {/* 2 Heavy Support Pillars placed BEHIND the board (z = -0.40) so the front face is 100% unobstructed */}
-      <CylinderCollider args={[4.35, 0.25]} position={[-3.6, 4.35, -0.40]} />
-      <CylinderCollider args={[4.35, 0.25]} position={[3.6, 4.35, -0.40]} />
+    return (
+      <group ref={ref} position={BILLBOARD_POSITION}>
+        {/* Child anchor node on board face top-centre (facing approaching player from spawn at +Z) */}
+        <group name="interaction-anchor" position={[0, 8.7, 0.2]} />
+        <RigidBody type="fixed" colliders={false} position={[0, 0, 0]}>
+          {/* 2 Heavy Support Pillars centered at z = 0 inside frame box */}
+          <CylinderCollider args={[4.35, 0.25]} position={[-3.8, 4.35, 0]} />
+          <CylinderCollider args={[4.35, 0.25]} position={[3.8, 4.35, 0]} />
 
-      <mesh position={[-3.6, 4.35, -0.40]}>
-        <cylinderGeometry args={[0.22, 0.25, 8.7, 16]} />
-        <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.3} />
-      </mesh>
-      <mesh position={[3.6, 4.35, -0.40]}>
-        <cylinderGeometry args={[0.22, 0.25, 8.7, 16]} />
-        <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.3} />
-      </mesh>
-
-      {/* Structural mounting brackets connecting poles to back of billboard frame */}
-      <mesh position={[-3.6, 5.2, -0.25]}>
-        <boxGeometry args={[0.18, 0.18, 0.32]} />
-        <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
-      </mesh>
-      <mesh position={[3.6, 5.2, -0.25]}>
-        <boxGeometry args={[0.18, 0.18, 0.32]} />
-        <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
-      </mesh>
-      <mesh position={[-3.6, 7.8, -0.25]}>
-        <boxGeometry args={[0.18, 0.18, 0.32]} />
-        <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
-      </mesh>
-      <mesh position={[3.6, 7.8, -0.25]}>
-        <boxGeometry args={[0.18, 0.18, 0.32]} />
-        <meshStandardMaterial color="#334155" metalness={0.8} roughness={0.3} />
-      </mesh>
-
-      {/* Main Board Frame */}
-      <mesh position={[0, 6.5, 0]}>
-        <boxGeometry args={[8.4, 4.4, 0.35]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.7} metalness={0.5} />
-      </mesh>
-
-      {/* UNLIT BILLBOARD SCREEN FACE: toneMapped={false} and fog={false} (Immune to dusk/fog darkening, 100% unobstructed) */}
-      <mesh position={[0, 6.5, 0.2]}>
-        <planeGeometry args={[8, 4]} />
-        <meshBasicMaterial
-          map={billboardTexture}
-          toneMapped={false}
-          fog={false}
-        />
-      </mesh>
-
-      {/* SOFT WARM WASH: Covers top ~15% of the board face only (0.60m height at y=8.20, fading to transparent well above text) */}
-      <mesh position={[0, 8.20, 0.203]}>
-        <planeGeometry args={[8, 0.60]} />
-        <meshBasicMaterial
-          map={billboardWashTexture}
-          transparent
-          opacity={Math.max(0.02, (1 - dayFactor) * 0.16)}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-          toneMapped={false}
-        />
-      </mesh>
-
-      {/* REAL LAMP FIXTURES: Exactly 2 fixtures bolted to top frame edge extending forward ~0.5m */}
-      {fixtureX.map((fx, idx) => (
-        <group key={`billboard-lamp-${idx}`} position={[fx, 8.7, 0]}>
-          {/* Bolted Mounting Base Plate on top frame */}
-          <mesh position={[0, 0.02, 0.06]}>
-            <boxGeometry args={[0.18, 0.04, 0.22]} />
-            <meshStandardMaterial color="#334155" metalness={0.85} roughness={0.3} />
+          <mesh position={[-3.8, 4.35, 0]}>
+            <cylinderGeometry args={[0.22, 0.25, 8.7, 16]} />
+            <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.3} />
           </mesh>
-          {/* Hex Bolts */}
-          <mesh position={[-0.06, 0.045, -0.01]}>
-            <cylinderGeometry args={[0.012, 0.012, 0.015, 6]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
-          </mesh>
-          <mesh position={[0.06, 0.045, -0.01]}>
-            <cylinderGeometry args={[0.012, 0.012, 0.015, 6]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
-          </mesh>
-          <mesh position={[-0.06, 0.045, 0.13]}>
-            <cylinderGeometry args={[0.012, 0.012, 0.015, 6]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
-          </mesh>
-          <mesh position={[0.06, 0.045, 0.13]}>
-            <cylinderGeometry args={[0.012, 0.012, 0.015, 6]} />
-            <meshStandardMaterial color="#94a3b8" metalness={0.9} roughness={0.2} />
+          <mesh position={[3.8, 4.35, 0]}>
+            <cylinderGeometry args={[0.22, 0.25, 8.7, 16]} />
+            <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.3} />
           </mesh>
 
-          {/* Short Metal Arm: extending forward about 0.5m */}
-          <mesh position={[0, 0.06, 0.28]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.02, 0.02, 0.44, 12]} />
-            <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.25} />
-          </mesh>
-          <mesh position={[0, 0.06, 0.50]}>
-            <sphereGeometry args={[0.028, 12, 12]} />
-            <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.25} />
-          </mesh>
-          {/* Downward Angled Section */}
-          <mesh position={[0, -0.02, 0.54]} rotation={[0.45, 0, 0]}>
-            <cylinderGeometry args={[0.018, 0.018, 0.16, 12]} />
-            <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.25} />
+          {/* Main Board Frame (luminance floor >= 0.18 compliant) */}
+          <mesh position={[0, 6.5, 0]}>
+            <boxGeometry args={[8.4, 4.4, 0.38]} />
+            <meshStandardMaterial color="#3b4759" roughness={0.6} metalness={0.4} />
           </mesh>
 
-          {/* Dark Hooded Lamp Housing pointing downward toward board */}
-          <group position={[0, -0.10, 0.58]} rotation={[-0.25, 0, 0]}>
-            {/* Top dome */}
-            <mesh position={[0, 0.04, 0]}>
-              <cylinderGeometry args={[0.035, 0.06, 0.06, 16]} />
-              <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.3} />
-            </mesh>
-            {/* Hooded shade/cowl */}
-            <mesh position={[0, -0.02, 0]}>
-              <cylinderGeometry args={[0.06, 0.13, 0.10, 16, 1, false]} />
-              <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.3} />
-            </mesh>
+          {/* NORTH SCREEN FACE: Renders towards spawn approach (-Z, unobstructed view from spawn at Z = -50) */}
+          <mesh position={[0, 6.5, -0.191]} rotation={[0, Math.PI, 0]}>
+            <planeGeometry args={[8, 4]} />
+            <meshBasicMaterial
+              map={billboardTexture}
+              toneMapped={false}
+              fog={false}
+            />
+          </mesh>
 
-            {/* Warm Bulb (Emissive, #ffb347) */}
-            <mesh position={[0, -0.04, 0]}>
-              <sphereGeometry args={[0.035, 16, 16]} />
-              <meshStandardMaterial
-                color="#ffb347"
-                emissive="#ffb347"
-                emissiveIntensity={isNight ? 2.5 : 0.4}
-              />
-            </mesh>
+          {/* SOUTH SCREEN FACE: Renders towards town approach (+Z) */}
+          <mesh position={[0, 6.5, 0.191]} rotation={[0, 0, 0]}>
+            <planeGeometry args={[8, 4]} />
+            <meshBasicMaterial
+              map={billboardTexture}
+              toneMapped={false}
+              fog={false}
+            />
+          </mesh>
 
-            {/* Soft Radial Glow Sprite around Bulb */}
-            <sprite position={[0, -0.04, 0]} scale={[0.32, 0.32, 1]}>
-              <spriteMaterial
-                map={bulbGlowTexture}
-                transparent
-                opacity={Math.max(0.03, (1 - dayFactor) * 0.85)}
-                blending={THREE.AdditiveBlending}
-                depthWrite={false}
-              />
-            </sprite>
-          </group>
-        </group>
-      ))}
-    </RigidBody>
-  );
-}
+          {/* NORTH SOFT WARM WASH: Top ~15% on North face */}
+          <mesh position={[0, 8.20, -0.193]} rotation={[0, Math.PI, 0]}>
+            <planeGeometry args={[8, 0.60]} />
+            <meshBasicMaterial
+              map={billboardWashTexture}
+              transparent
+              opacity={Math.max(0.02, (1 - dayFactor) * 0.16)}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+
+          {/* SOUTH SOFT WARM WASH: Top ~15% on South face */}
+          <mesh position={[0, 8.20, 0.193]} rotation={[0, 0, 0]}>
+            <planeGeometry args={[8, 0.60]} />
+            <meshBasicMaterial
+              map={billboardWashTexture}
+              transparent
+              opacity={Math.max(0.02, (1 - dayFactor) * 0.16)}
+              blending={THREE.AdditiveBlending}
+              depthWrite={false}
+              toneMapped={false}
+            />
+          </mesh>
+
+          {/* REAL LAMP FIXTURES: Overhanging North Face towards spawn approach */}
+          {fixtureX.map((fx, idx) => (
+            <group key={`billboard-lamp-n-${idx}`} position={[fx, 8.7, 0]}>
+              <mesh position={[0, 0.02, -0.06]}>
+                <boxGeometry args={[0.18, 0.04, 0.22]} />
+                <meshStandardMaterial color="#334155" metalness={0.85} roughness={0.3} />
+              </mesh>
+              {/* Short Metal Arm extending towards -Z */}
+              <mesh position={[0, 0.06, -0.28]} rotation={[-Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.02, 0.02, 0.44, 12]} />
+                <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.25} />
+              </mesh>
+              <mesh position={[0, 0.06, -0.50]}>
+                <sphereGeometry args={[0.028, 12, 12]} />
+                <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.25} />
+              </mesh>
+              <mesh position={[0, -0.02, -0.54]} rotation={[-0.45, 0, 0]}>
+                <cylinderGeometry args={[0.018, 0.018, 0.16, 12]} />
+                <meshStandardMaterial color="#1e293b" metalness={0.9} roughness={0.25} />
+              </mesh>
+
+              {/* Hooded Lamp Housing pointing downward toward North face */}
+              <group position={[0, -0.10, -0.58]} rotation={[0.25, 0, 0]}>
+                <mesh position={[0, 0.04, 0]}>
+                  <cylinderGeometry args={[0.035, 0.06, 0.06, 16]} />
+                  <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.3} />
+                </mesh>
+                <mesh position={[0, -0.02, 0]}>
+                  <cylinderGeometry args={[0.06, 0.13, 0.10, 16, 1, false]} />
+                  <meshStandardMaterial color="#1e293b" metalness={0.85} roughness={0.3} />
+                </mesh>
+                <mesh position={[0, -0.04, 0]}>
+                  <sphereGeometry args={[0.035, 16, 16]} />
+                  <meshStandardMaterial
+                    color="#ffb347"
+                    emissive="#ffb347"
+                    emissiveIntensity={isNight ? 2.5 : 0.4}
+                  />
+                </mesh>
+                <sprite position={[0, -0.04, 0]} scale={[0.32, 0.32, 1]}>
+                  <spriteMaterial
+                    map={bulbGlowTexture}
+                    transparent
+                    opacity={Math.max(0.03, (1 - dayFactor) * 0.85)}
+                    blending={THREE.AdditiveBlending}
+                    depthWrite={false}
+                  />
+                </sprite>
+              </group>
+            </group>
+          ))}
+        </RigidBody>
+      </group>
+    );
+  }
+);
 
 // Props (Benches, Planters, Barriers, Trees, Bins)
 function JerseyBarrier({ position, rotationY = 0, dayFactor }: { position: [number, number, number]; rotationY?: number; dayFactor: number }) {
   const col = useMemo(() => {
-    const cN = new THREE.Color("#334155");
+    const cN = new THREE.Color("#546377");
     const cD = new THREE.Color("#64748b");
     return cN.lerp(cD, dayFactor).getStyle();
   }, [dayFactor]);
@@ -898,8 +885,8 @@ function ConstructionFence({ position, rotationY = 0, dayFactor }: { position: [
 
 function UrbanPlanter({ position, rotationY = 0, dayFactor }: { position: [number, number, number]; rotationY?: number; dayFactor: number }) {
   const boxColor = useMemo(() => {
-    const cN = new THREE.Color("#334155");
-    const cD = new THREE.Color("#475569");
+    const cN = new THREE.Color("#546377");
+    const cD = new THREE.Color("#64748b");
     return cN.lerp(cD, dayFactor).getStyle();
   }, [dayFactor]);
 
@@ -1011,8 +998,12 @@ export default function CityBlock({
   onPortalEnter,
   onPreloadDistrict,
   onNearbyInteraction,
+  onTriggerInteraction,
+  onToggleBillboard,
   portalState = "OFF",
+  activePortalId = null,
   uBoot = 0,
+  isArrivalLocked = false,
 }: {
   isBillboardFocused?: boolean;
   dayFactor?: number;
@@ -1020,27 +1011,171 @@ export default function CityBlock({
   onPortalEnter?: (districtId: string) => void;
   onPreloadDistrict?: (districtId: string) => void;
   onNearbyInteraction?: (target: InteractionTarget | null) => void;
+  onTriggerInteraction?: (target: InteractionTarget | null) => void;
+  onToggleBillboard?: (open: boolean) => void;
   portalState?: PortalState;
+  activePortalId?: string | null;
   uBoot?: number;
+  isArrivalLocked?: boolean;
 }) {
   const rootRef = useRef<THREE.Group>(null);
+  const kioskRef = useRef<THREE.Group>(null);
+  const billboardRef = useRef<THREE.Group>(null);
+  const wayfindingRef = useRef<THREE.Group>(null);
+
+  // Register City District interactables in central InteractionManager (WORLD_RULES.md Rule 8)
+  useEffect(() => {
+    districtStore.logMount("city", 3);
+    const unsubs: Array<() => void> = [];
+
+    // 1. City Travel Kiosk at [4.5, 0.2, -50.0]
+    unsubs.push(
+      interactionManager.register({
+        id: "city-travel-kiosk",
+        districtId: "city",
+        kind: "kiosk",
+        title: "District Transit Kiosk",
+        verb: "Open travel map",
+        anchor: [4.5, 0.3, -50.0],
+        objectRef: kioskRef,
+        radius: 4.8,
+        onInteract: () => {
+          onTriggerInteraction?.({
+            id: "kiosk-city",
+            name: "TRAVEL MAP",
+            type: "kiosk",
+            cameraPos: [2.0, 1.4, -50.0],
+            lookAt: [4.5, 1.2, -50.0],
+          });
+        },
+      })
+    );
+
+    // 2. Career Billboard at [0, 0, -9] (reading side facing player approaching from spawn at +Z)
+    unsubs.push(
+      interactionManager.register({
+        id: "city-career-billboard",
+        districtId: "city",
+        kind: "billboard",
+        title: "Career Billboard",
+        verb: "Inspect career board",
+        anchor: [0, 8.7, -8.8],
+        objectRef: billboardRef,
+        radius: 4.8,
+        viewingZone: {
+          type: "arc",
+          faceNormal: [0, 1], // Facing South (+Z) towards spawn approach
+          minDist: 4.0,
+          maxDist: 18.0,
+          halfAngle: (50 * Math.PI) / 180, // ~50 degrees
+          underRadius: 4.8, // still active directly under it
+        },
+        priority: 5,
+        floatingMarkerOffset: [0, 0.35, 0], // Floats just above the top-centre of the board face
+        cameraPos: [0, 5.0, -15.0],
+        lookAt: [0, 6.5, -9.0],
+        onInteract: () => {
+          if (onToggleBillboard) {
+            onToggleBillboard(true);
+          } else {
+            onTriggerInteraction?.({
+              id: "city-career-billboard",
+              name: "CAREER BILLBOARD",
+              type: "billboard",
+              cameraPos: [0, 5.0, -15.0],
+              lookAt: [0, 6.5, -9.0],
+            });
+          }
+        },
+      })
+    );
+
+    // 3. Fast Travel Directory Sign at left footpath getCityWayfindingPosition() [-8.8, 0.2, -24.0]
+    unsubs.push(
+      interactionManager.register({
+        id: "fast-travel-directory",
+        districtId: "city",
+        kind: "sign",
+        title: "District Directory",
+        verb: "Read directory",
+        anchor: [-7.2, 1.2, -24.0],
+        objectRef: wayfindingRef,
+        radius: 3.5,
+        viewingZone: {
+          type: "arc",
+          faceNormal: [1, 0], // Facing East (+X) towards the roadway
+          minDist: 1.5,
+          maxDist: 7.0,
+          halfAngle: (60 * Math.PI) / 180,
+          underRadius: 3.5,
+        },
+        priority: 1,
+        cameraPos: [-5.6, 3.2, -24.0],
+        lookAt: [-8.8, 3.2, -24.0],
+        onInteract: () => {
+          onTriggerInteraction?.({
+            id: "fast-travel-directory",
+            name: "DISTRICT DIRECTORY",
+            type: "directory",
+            description: "DISTRICT DIRECTORY // ALL DISTRICTS ACCESSIBLE AT TRANSIT KIOSK",
+            plateCenter: [-8.8, 3.2, -24.0],
+            cameraPos: [-5.6, 3.2, -24.0],
+            lookAt: [-8.8, 3.2, -24.0],
+          } as unknown as InteractionTarget);
+        },
+      })
+    );
+
+    return () => {
+      districtStore.logUnmount("city");
+      unsubs.forEach((u) => u());
+      interactionManager.unregisterDistrict("city");
+    };
+  }, [onTriggerInteraction, onToggleBillboard]);
   const buildingAssets = useSharedBuildingAssets(dayFactor);
 
   // Shared textures for street lamps (Cached singletons to prevent memory leaks)
   const lampGlowTexture = useMemo(() => getLampGlowTexture(), []);
   const warmWhiteGroundPoolTexture = useMemo(() => getWarmWhiteGroundPoolTexture(), []);
 
-  // Shared road, sidewalk and ground materials (albedo luminance >= 0.08, 0 pure black)
+  // Shared road, sidewalk and ground materials (albedo luminance >= 0.18, 0 pure black)
   const groundMaterial = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: "#334155", roughness: 0.95, metalness: 0.1 }),
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: "#68798e",
+        roughness: 0.95,
+        metalness: 0.1,
+        emissive: new THREE.Color("#1c2634"),
+        emissiveIntensity: 0.14,
+      }),
     []
   );
   const asphaltMaterial = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: "#27272a", roughness: 0.85, metalness: 0.05 }),
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: "#6c7d92",
+        roughness: 0.85,
+        metalness: 0.05,
+        emissive: new THREE.Color("#1c2634"),
+        emissiveIntensity: 0.16,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      }),
     []
   );
   const sidewalkMaterial = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: "#3f4651", roughness: 0.88, metalness: 0.04 }),
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: "#7e8fa4",
+        roughness: 0.88,
+        metalness: 0.04,
+        emissive: new THREE.Color("#202b3a"),
+        emissiveIntensity: 0.14,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      }),
     []
   );
   const crosswalkMaterial = useMemo(
@@ -1081,9 +1216,10 @@ export default function CityBlock({
 
   // Interpolate asphalt and sidewalk brightness smoothly with dayFactor
   useEffect(() => {
-    asphaltMaterial.color.lerpColors(new THREE.Color("#2a3342"), new THREE.Color("#6b788a"), dayFactor);
-    sidewalkMaterial.color.lerpColors(new THREE.Color("#3d495c"), new THREE.Color("#94a3b8"), dayFactor);
-  }, [dayFactor, asphaltMaterial, sidewalkMaterial]);
+    asphaltMaterial.color.lerpColors(new THREE.Color("#6c7d92"), new THREE.Color("#8897aa"), dayFactor);
+    sidewalkMaterial.color.lerpColors(new THREE.Color("#7e8fa4"), new THREE.Color("#a8b8cb"), dayFactor);
+    groundMaterial.color.lerpColors(new THREE.Color("#68798e"), new THREE.Color("#8a9ab0"), dayFactor);
+  }, [dayFactor, asphaltMaterial, sidewalkMaterial, groundMaterial]);
 
   // Read-Sign proximity check in useFrame (within 3m and roughly in front)
   const lastSignCheck = useRef(0);
@@ -1199,74 +1335,26 @@ export default function CityBlock({
       {/* Glowing Plaza Center Neon Ring */}
       <mesh position={[0, 0.028, -56]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[4.8, 5.2, 48]} />
-        <meshBasicMaterial color="#00f0ff" toneMapped={false} />
+        <meshBasicMaterial color="#00f0ff" toneMapped={false} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
       </mesh>
       <mesh position={[0, 0.028, -56]} rotation={[-Math.PI / 2, 0, 0]}>
         <ringGeometry args={[8.8, 9.2, 48]} />
-        <meshBasicMaterial color="#f000ff" toneMapped={false} />
+        <meshBasicMaterial color="#f000ff" toneMapped={false} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
       </mesh>
 
-      {/* 4 PORTAL GATES IN PORTAL PLAZA (Evenly spaced on 13.0m arc, matching 3.0x4.2m openings, recessed alcoves) */}
-      {/* 1. Tech Foundry Portal (Skills, Dormant - West Arc, facing plaza center) */}
-      <PortalGate
-        position={[-12.01, 0, -60.97]}
-        rotationY={1.1781}
-        districtId="skills"
-        name={WORLD_DISTRICTS.skills.name}
-        subtitle={WORLD_DISTRICTS.skills.subtitle}
-        isActive={false}
-        dayFactor={dayFactor}
-        playerPosRef={playerPosRef}
-        onPortalEnter={onPortalEnter}
-        onPreload={onPreloadDistrict}
-        themeColor="#a855f7"
-      />
-
-      {/* 2. Arcade District Portal (Active-capable - North-West Arc, facing plaza center, operated from Kiosk) */}
-      <PortalGate
-        position={[-4.97, 0, -68.01]}
-        rotationY={0.3927}
-        districtId="arcade"
-        name={WORLD_DISTRICTS.arcade.name}
-        subtitle={WORLD_DISTRICTS.arcade.subtitle}
-        isActive={true}
-        dayFactor={dayFactor}
-        playerPosRef={playerPosRef}
-        onPortalEnter={onPortalEnter}
-        onPreload={onPreloadDistrict}
-        themeColor="#00f0ff"
-        state={portalState}
+      {/* SINGLE DISTRICT PORTAL (Elevates out of flush ground hatch when target selected at kiosk) */}
+      <SingleDistrictPortal
+        districtId="city"
+        position={DISTRICT_REGISTRY.city.portalPos}
+        rotationY={DISTRICT_REGISTRY.city.portalFacing}
+        portalState={portalState}
+        targetDistrictId={activePortalId}
         uBoot={uBoot}
-      />
-
-      {/* 3. Comms Tower Portal (Contact, Dormant - North-East Arc, facing plaza center) */}
-      <PortalGate
-        position={[4.97, 0, -68.01]}
-        rotationY={-0.3927}
-        districtId="contact"
-        name={WORLD_DISTRICTS.contact.name}
-        subtitle={WORLD_DISTRICTS.contact.subtitle}
-        isActive={false}
         dayFactor={dayFactor}
         playerPosRef={playerPosRef}
         onPortalEnter={onPortalEnter}
         onPreload={onPreloadDistrict}
-        themeColor="#ec4899"
-      />
-
-      {/* 4. Green Valley Portal (Valley, Dormant - East Arc, facing plaza center) */}
-      <PortalGate
-        position={[12.01, 0, -60.97]}
-        rotationY={-1.1781}
-        districtId="valley"
-        name={WORLD_DISTRICTS.valley.name}
-        subtitle={WORLD_DISTRICTS.valley.subtitle}
-        isActive={false}
-        dayFactor={dayFactor}
-        playerPosRef={playerPosRef}
-        onPortalEnter={onPortalEnter}
-        onPreload={onPreloadDistrict}
-        themeColor="#22c55e"
+        isArrivalLocked={isArrivalLocked}
       />
 
       {/* Vertical Cylindrical Light Beam Arrival Effect (Exact single arrivalPoint [0, 0, -50]) */}
@@ -1283,11 +1371,11 @@ export default function CityBlock({
       <StreetLamp position={[-7.5, 0.2, -50]} rotationY={Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
       <StreetLamp position={[7.5, 0.2, -50]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
 
-      {/* Single Spawn Wayfinding Sign moved 15m past billboard to [4.5, 0.2, -24.0] facing oncoming player from spawn */}
-      <SpawnWayfindingSign position={[4.5, 0.2, -24.0]} rotationY={0} distanceText="32 M" />
+      {/* Single Spawn Wayfinding Sign on left footpath facing oncoming roadway */}
+      <SpawnWayfindingSign ref={wayfindingRef} position={getCityWayfindingPosition()} rotationY={Math.PI / 2} distanceText="32 M" />
 
       {/* Travel Map Kiosk in Portal Plaza (Spawn kiosk removed per requirements) */}
-      <TravelKiosk position={[4.5, 0.2, -50.0]} rotationY={-Math.PI / 2} />
+      <TravelKiosk ref={kioskRef} position={[4.5, 0.2, -50.0]} rotationY={-Math.PI / 2} currentDistrictName="Central Block" />
 
       {/* Buildings using shared muted architectural materials */}
       {BUILDINGS.map((b, idx) => (
@@ -1310,7 +1398,7 @@ export default function CityBlock({
       <StreetLamp position={[7.5, 0.2, 18]} rotationY={-Math.PI / 2} dayFactor={dayFactor} glowTexture={lampGlowTexture} groundTexture={warmWhiteGroundPoolTexture} />
 
       {/* Interactive Billboard Structure (Unlit face, 2 far-end fixtures, short warm beams) */}
-      <BillboardStructure dayFactor={dayFactor} />
+      <BillboardStructure ref={billboardRef} dayFactor={dayFactor} />
 
       {/* Solid Props */}
       <UrbanPlanter position={[-5.5, 0, -22.2]} dayFactor={dayFactor} />

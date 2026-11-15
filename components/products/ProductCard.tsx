@@ -106,7 +106,7 @@ export default function ProductCard({ product, index }: ProductCardProps) {
           </div>
           <div className="flex items-center gap-2 px-3 py-1 border-2 border-[var(--border)] bg-[var(--bg-primary)] w-max">
             <div className="w-2 h-2 animate-pulse" style={{ backgroundColor: glowColor }} />
-            <span className="text-[10px] font-mono text-[var(--text-secondary)] uppercase">{product.status}</span>
+            <span className="text-[14px] font-mono text-[var(--text-secondary)] uppercase">{product.status}</span>
           </div>
         </div>
 
@@ -117,7 +117,7 @@ export default function ProductCard({ product, index }: ProductCardProps) {
 
           <div className="flex flex-wrap gap-2 mt-auto">
             {product.tags.map((tag, i) => (
-              <span key={i} className="px-2 py-1 text-[10px] font-mono text-[var(--text-secondary)] border-2 border-[var(--border)] hover:border-[var(--accent-yellow)] hover:text-[var(--accent-yellow)] transition-colors">
+              <span key={i} className="px-2.5 py-1 text-[14px] font-mono text-[var(--text-secondary)] border-2 border-[var(--border)] hover:border-[var(--accent-yellow)] hover:text-[var(--accent-yellow)] transition-colors">
                 {tag}
               </span>
             ))}

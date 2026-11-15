@@ -42,14 +42,14 @@ export default function GateCards() {
         <div>
           {/* Header Row */}
           <div className="flex items-center justify-between gap-3 mb-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-semibold uppercase tracking-wider bg-emerald-950/80 text-emerald-400 border border-emerald-500/30">
-              <Sparkles className="w-3.5 h-3.5" />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[14px] font-mono font-bold uppercase tracking-wider bg-emerald-950/80 text-emerald-400 border border-emerald-500/30">
+              <Sparkles className="w-4 h-4" />
               <span>3D Interactive Hub</span>
             </div>
 
             {lastMode === "world" && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                <CheckCircle2 className="w-3 h-3" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[14px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                <CheckCircle2 className="w-3.5 h-3.5" />
                 Previous Choice
               </span>
             )}
@@ -60,19 +60,19 @@ export default function GateCards() {
             Enter the World of Surya
           </h2>
 
-          <p className="text-sm sm:text-base text-zinc-300 font-mono leading-relaxed mb-6">
+          <p className="text-[15px] sm:text-[16px] text-zinc-300 font-mono leading-relaxed mb-6">
             Explore an interactive 3D physics-driven world. Inspect interactive stations for Javelin Anti-Cheat validation, featured engineering projects, game dev showcases, and technical skills in real-time WebGL.
           </p>
 
           {/* Badges / Tech specs */}
-          <div className="flex flex-wrap gap-2 mb-8">
-            <span className="text-xs font-mono px-2.5 py-1 rounded bg-zinc-800/80 text-zinc-300 border border-zinc-700/60">
+          <div className="flex flex-wrap gap-2.5 mb-8">
+            <span className="text-[14px] font-mono px-3 py-1 rounded-lg bg-zinc-800/80 text-zinc-200 border border-zinc-700/60 font-medium">
               WebGL 3D
             </span>
-            <span className="text-xs font-mono px-2.5 py-1 rounded bg-zinc-800/80 text-zinc-300 border border-zinc-700/60">
+            <span className="text-[14px] font-mono px-3 py-1 rounded-lg bg-zinc-800/80 text-zinc-200 border border-zinc-700/60 font-medium">
               Rapier Physics
             </span>
-            <span className="text-xs font-mono px-2.5 py-1 rounded bg-zinc-800/80 text-zinc-300 border border-zinc-700/60">
+            <span className="text-[14px] font-mono px-3 py-1 rounded-lg bg-zinc-800/80 text-zinc-200 border border-zinc-700/60 font-medium">
               Interactive Stations
             </span>
           </div>
@@ -80,7 +80,7 @@ export default function GateCards() {
 
         {/* Action Button Strip */}
         <div className="pt-4 border-t border-zinc-800/80 flex items-center justify-between">
-          <span className="text-sm font-mono font-bold text-emerald-400 group-hover:text-emerald-300 flex items-center gap-2">
+          <span className="text-[15px] font-mono font-bold text-emerald-400 group-hover:text-emerald-300 flex items-center gap-2">
             Launch 3D World
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform duration-200" />
           </span>
@@ -102,14 +102,14 @@ export default function GateCards() {
         <div>
           {/* Header Row */}
           <div className="flex items-center justify-between gap-3 mb-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono font-semibold uppercase tracking-wider bg-amber-950/80 text-[var(--accent-yellow)] border border-[var(--accent-yellow)]/30">
-              <Zap className="w-3.5 h-3.5" />
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[14px] font-mono font-bold uppercase tracking-wider bg-amber-950/80 text-[var(--accent-yellow)] border border-[var(--accent-yellow)]/30">
+              <Zap className="w-4 h-4" />
               <span>Fast Classic Portfolio</span>
             </div>
 
             {lastMode === "classic" && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-amber-500/20 text-amber-300 border border-amber-400/30">
-                <CheckCircle2 className="w-3 h-3" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[14px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                <CheckCircle2 className="w-3.5 h-3.5" />
                 Previous Choice
               </span>
             )}
@@ -120,19 +120,19 @@ export default function GateCards() {
             No time, keep it simple
           </h2>
 
-          <p className="text-sm sm:text-base text-zinc-300 font-mono leading-relaxed mb-6">
+          <p className="text-[15px] sm:text-[16px] text-zinc-300 font-mono leading-relaxed mb-6">
             Jump straight into the clean, high-speed classic portfolio. Features complete resume timelines, project case studies, the interactive terminal shell, retro Mario runner, and games log with instant zero-overhead loading.
           </p>
 
           {/* Badges / Tech specs */}
-          <div className="flex flex-wrap gap-2 mb-8">
-            <span className="text-xs font-mono px-2.5 py-1 rounded bg-zinc-800/80 text-zinc-300 border border-zinc-700/60">
+          <div className="flex flex-wrap gap-2.5 mb-8">
+            <span className="text-[14px] font-mono px-3 py-1 rounded-lg bg-zinc-800/80 text-zinc-200 border border-zinc-700/60 font-medium">
               Instant Load
             </span>
-            <span className="text-xs font-mono px-2.5 py-1 rounded bg-zinc-800/80 text-zinc-300 border border-zinc-700/60">
+            <span className="text-[14px] font-mono px-3 py-1 rounded-lg bg-zinc-800/80 text-zinc-200 border border-zinc-700/60 font-medium">
               Interactive Terminal
             </span>
-            <span className="text-xs font-mono px-2.5 py-1 rounded bg-zinc-800/80 text-zinc-300 border border-zinc-700/60">
+            <span className="text-[14px] font-mono px-3 py-1 rounded-lg bg-zinc-800/80 text-zinc-200 border border-zinc-700/60 font-medium">
               Full Case Studies
             </span>
           </div>
@@ -140,7 +140,7 @@ export default function GateCards() {
 
         {/* Action Button Strip */}
         <div className="pt-4 border-t border-zinc-800/80 flex items-center justify-between">
-          <span className="text-sm font-mono font-bold text-[var(--accent-yellow)] group-hover:text-amber-300 flex items-center gap-2">
+          <span className="text-[15px] font-mono font-bold text-[var(--accent-yellow)] group-hover:text-amber-300 flex items-center gap-2">
             Open Classic Site
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform duration-200" />
           </span>

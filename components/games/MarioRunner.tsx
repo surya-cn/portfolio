@@ -4,9 +4,10 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Trophy, Pause, Play } from "lucide-react";
 import { useKonami } from "./useKonami";
 import ReflexNetModal from "./ReflexNetModal";
+import GameWindow from "./GameWindow";
 import { ARCADE_STORAGE_KEYS } from "./arcadeConfig";
 
-export default function MarioRunner() {
+export default function MarioRunner({ onClose }: { onClose?: () => void } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [highScore, setHighScore] = useState<number>(0);
   const [currentScore, setCurrentScore] = useState<number>(0);
@@ -338,55 +339,57 @@ export default function MarioRunner() {
   }, [updateHighScore, isKonamiOpen]);
 
   return (
-    <div className="flex flex-col gap-3 font-mono select-none">
-      {/* CRT Display Container */}
-      <div
-        className="relative w-full rounded-xl overflow-hidden border-2 border-[var(--world-ui-border)] shadow-[inset_0_0_25px_rgba(0,0,0,0.9)] cursor-pointer"
-        onClick={() => {
-          jump();
-        }}
+    <>
+      <GameWindow
+        title="Mario Retro Run"
+        subtitle="Classic 8-Bit Jump & Run Platformer"
+        aspectRatio={640 / 240}
+        onClose={onClose || (() => {})}
+        headerRight={
+          <div className="flex items-center gap-2">
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-[var(--world-ui-warning,#fbbf24)] text-[14px] font-bold font-mono">
+              <Trophy className="w-3.5 h-3.5" />
+              <span>BEST: {highScore.toLocaleString()}</span>
+            </div>
+          </div>
+        }
+        controlsHint="[SPACE / ↑] Jump / Start • [P] Pause"
+        footerCenter={
+          <div className="flex items-center gap-2.5">
+            {isPlaying && !isGameOver && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsPaused((prev) => !prev);
+                }}
+                className="flex items-center gap-1.5 min-h-[30px] px-2.5 py-0.5 rounded border border-[var(--world-ui-border,#263349)] hover:bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-accent,#22d3ee)] cursor-pointer text-[14px] font-bold font-mono transition-colors"
+              >
+                {isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+                <span>{isPaused ? "RESUME" : "PAUSE [P]"}</span>
+              </button>
+            )}
+            <div className="text-[var(--world-ui-muted,#cbd5e1)] text-[14px] font-mono hidden sm:inline-block">
+              {isPlaying
+                ? isPaused
+                  ? "PAUSED"
+                  : `CURRENT: ${currentScore.toLocaleString()}`
+                : isGameOver
+                ? "GAME OVER"
+                : "PRESS SPACE TO PLAY"}
+            </div>
+          </div>
+        }
       >
         <canvas
           ref={canvasRef}
           width={640}
           height={240}
-          className="w-full h-auto block select-none bg-[#070c16]"
+          onClick={() => jump()}
+          className="w-full h-full block select-none bg-[#070c16] cursor-pointer"
+          style={{ imageRendering: "pixelated" }}
         />
-
-        {/* Subtle Scanline Overlay */}
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.22)_50%)] bg-[length:100%_4px] opacity-35" />
-      </div>
-
-      {/* Real High Score Bar */}
-      <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--world-ui-surface)] border border-[var(--world-ui-border)] text-xs">
-        <div className="flex items-center gap-2 text-[var(--world-ui-warning)] font-bold">
-          <Trophy className="w-4 h-4" />
-          <span>YOUR BEST SCORE: {highScore.toLocaleString()}</span>
-        </div>
-        <div className="flex items-center gap-3">
-          {isPlaying && !isGameOver && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsPaused((prev) => !prev);
-              }}
-              className="flex items-center gap-1.5 px-2 py-0.5 rounded border border-[var(--world-ui-border)] hover:bg-[var(--world-ui-bg)] text-[var(--world-ui-accent)] cursor-pointer text-[11px]"
-            >
-              {isPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
-              <span>{isPaused ? "RESUME" : "PAUSE [P]"}</span>
-            </button>
-          )}
-          <div className="text-[var(--world-ui-muted)]">
-            {isPlaying
-              ? isPaused
-                ? "PAUSED"
-                : `CURRENT: ${currentScore.toLocaleString()}`
-              : isGameOver
-              ? "GAME OVER"
-              : "PRESS SPACE TO PLAY"}
-          </div>
-        </div>
-      </div>
+      </GameWindow>
 
       {/* ReflexNet Easter Egg Modal */}
       <ReflexNetModal
@@ -396,6 +399,6 @@ export default function MarioRunner() {
           setIsPaused(false);
         }}
       />
-    </div>
+    </>
   );
 }

@@ -35,6 +35,27 @@ const ARCADE_LIGHT_NODES: DynamicLightNode[] = [
   { pos: [0, 3.5, -28], color: "#38bdf8" },  // Plaza North Edge
 ];
 
+const CONTACT_LIGHT_NODES: DynamicLightNode[] = [
+  { pos: [0, 12, -10], color: "#ec4899" },   // Transmission Tower Beacon
+  { pos: [0, 2.8, -3.4], color: "#fff7ed" }, // Postbox inspection lamp
+  { pos: [0, 3.5, 23.5], color: "#10b981" }, // Return Portal arch accent
+];
+
+const SKILLS_LIGHT_NODES: DynamicLightNode[] = [
+  { pos: [0, 5.5, 0], color: "#a855f7" },    // Central Hologram Orb
+  { pos: [0, 3.5, 25.5], color: "#10b981" }, // Return Portal arch accent
+  { pos: [0, 2.5, 2.8], color: "#38bdf8" },  // Central Repository Console
+  { pos: [-10, 3.0, 0], color: "#8b5cf6" },  // West forge stations
+  { pos: [10, 3.0, 0], color: "#00ffcc" },   // East forge stations
+];
+
+const VALLEY_LIGHT_NODES: DynamicLightNode[] = [
+  { pos: [0, 3.5, 35], color: "#22c55e" },    // Arrival pad beam / kiosk
+  { pos: [0, 3.5, 41.5], color: "#22c55e" },  // Single Portal
+  { pos: [-18, 2.0, -12], color: "#38bdf8" }, // Zen Pond lantern
+  { pos: [24, 7.8, -20], color: "#4ade80" },  // Hilltop overlook
+];
+
 export default function DynamicWorldLighting({
   playerPosRef,
   dayFactor,
@@ -59,29 +80,64 @@ export default function DynamicWorldLighting({
       return;
     }
 
-    const pPos = playerPosRef?.current || new THREE.Vector3(0, 1.2, 0);
-    const nodes = currentDistrict === "arcade" ? ARCADE_LIGHT_NODES : CITY_LIGHT_NODES;
+    const px = playerPosRef?.current ? playerPosRef.current.x : 0;
+    const pz = playerPosRef?.current ? playerPosRef.current.z : 0;
+    const nodes =
+      currentDistrict === "green-valley" || currentDistrict === "valley"
+        ? VALLEY_LIGHT_NODES
+        : currentDistrict === "arcade"
+        ? ARCADE_LIGHT_NODES
+        : currentDistrict === "contact"
+        ? CONTACT_LIGHT_NODES
+        : currentDistrict === "skills"
+        ? SKILLS_LIGHT_NODES
+        : CITY_LIGHT_NODES;
 
-    // Sort lamps by 2D ground distance to player
-    const sorted = [...nodes].sort((a, b) => {
-      const distA = Math.hypot(a.pos[0] - pPos.x, a.pos[2] - pPos.z);
-      const distB = Math.hypot(b.pos[0] - pPos.x, b.pos[2] - pPos.z);
-      return distA - distB;
-    });
+    // Single-pass top 3 nearest lamps with 0 array/closure allocations per frame
+    let n1: DynamicLightNode | null = null;
+    let n2: DynamicLightNode | null = null;
+    let n3: DynamicLightNode | null = null;
+    let d1 = Infinity;
+    let d2 = Infinity;
+    let d3 = Infinity;
 
-    if (light1Ref.current && sorted[0]) {
-      light1Ref.current.position.set(sorted[0].pos[0], sorted[0].pos[1], sorted[0].pos[2]);
-      light1Ref.current.color.set(sorted[0].color);
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      const dx = node.pos[0] - px;
+      const dz = node.pos[2] - pz;
+      const distSq = dx * dx + dz * dz;
+
+      if (distSq < d1) {
+        d3 = d2;
+        n3 = n2;
+        d2 = d1;
+        n2 = n1;
+        d1 = distSq;
+        n1 = node;
+      } else if (distSq < d2) {
+        d3 = d2;
+        n3 = n2;
+        d2 = distSq;
+        n2 = node;
+      } else if (distSq < d3) {
+        d3 = distSq;
+        n3 = node;
+      }
+    }
+
+    if (light1Ref.current && n1) {
+      light1Ref.current.position.set(n1.pos[0], n1.pos[1], n1.pos[2]);
+      light1Ref.current.color.set(n1.color);
       light1Ref.current.intensity = lightIntensity;
     }
-    if (light2Ref.current && sorted[1]) {
-      light2Ref.current.position.set(sorted[1].pos[0], sorted[1].pos[1], sorted[1].pos[2]);
-      light2Ref.current.color.set(sorted[1].color);
+    if (light2Ref.current && n2) {
+      light2Ref.current.position.set(n2.pos[0], n2.pos[1], n2.pos[2]);
+      light2Ref.current.color.set(n2.color);
       light2Ref.current.intensity = lightIntensity;
     }
-    if (light3Ref.current && sorted[2]) {
-      light3Ref.current.position.set(sorted[2].pos[0], sorted[2].pos[1], sorted[2].pos[2]);
-      light3Ref.current.color.set(sorted[2].color);
+    if (light3Ref.current && n3) {
+      light3Ref.current.position.set(n3.pos[0], n3.pos[1], n3.pos[2]);
+      light3Ref.current.color.set(n3.color);
       light3Ref.current.intensity = lightIntensity * 0.7;
     }
   });

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Zap, Terminal, BedDouble } from "lucide-react";
+import { Zap, BedDouble } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 interface WorldContextMenuProps {
@@ -20,7 +20,7 @@ export default function WorldContextMenu({
   const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
       const p = new URLSearchParams(window.location.search);
       if (p.has("menu")) {
         setMenuPos({ x: 500, y: 300 });
@@ -82,43 +82,34 @@ export default function WorldContextMenu({
             color: "var(--world-ui-text, #f1f5f9)",
             boxShadow: "0 0 35px rgba(0, 0, 0, 0.85), 0 0 15px rgba(34, 211, 238, 0.15)",
           }}
-          className="fixed z-[100] w-56 p-1.5 rounded-xl border-2 text-left font-mono select-none pointer-events-auto backdrop-blur-md"
+          className="fixed z-[100] w-64 p-2 rounded-xl border-2 text-left font-mono select-none pointer-events-auto backdrop-blur-md"
           onClick={(e) => e.stopPropagation()}
         >
           <div
             style={{ borderColor: "var(--world-ui-border, #263349)", color: "var(--world-ui-muted, #aab6cb)" }}
-            className="px-3 py-1.5 border-b text-[10px] uppercase tracking-widest font-bold"
+            className="px-3.5 py-2 border-b text-[14px] uppercase tracking-widest font-bold"
           >
             World Menu
           </div>
 
-          <div className="py-1 space-y-0.5 text-xs">
-            {/* 1. Terminal (stub, closes menu) */}
-            <button
-              onClick={() => setMenuPos(null)}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors font-medium text-[var(--world-ui-accent,#22d3ee)] hover:bg-[var(--world-ui-surface,#131c2e)] cursor-pointer"
-            >
-              <Terminal className="w-4 h-4 text-[var(--world-ui-accent,#22d3ee)]" />
-              <span>Terminal</span>
-            </button>
-
-            {/* 2. Switch to Classic Site */}
+          <div className="py-1.5 space-y-1 text-[14px]">
+            {/* 1. Switch to Classic Site */}
             <Link
               href="/classic"
-              className="flex items-center gap-2.5 px-3 py-2 rounded-lg font-bold transition-colors text-[var(--world-ui-warning,#fbbf24)] hover:bg-[var(--world-ui-surface,#131c2e)] cursor-pointer"
+              className="flex items-center min-h-[44px] gap-2.5 px-3.5 py-2 rounded-lg font-bold transition-colors text-[var(--world-ui-warning,#fbbf24)] hover:bg-[var(--world-ui-surface,#131c2e)] cursor-pointer"
               onClick={() => setMenuPos(null)}
             >
               <Zap className="w-4 h-4 text-[var(--world-ui-warning,#fbbf24)]" />
               <span>Switch to Classic</span>
             </Link>
 
-            {/* 3. Sleep (label changes to Sleep to Night or Sleep to Day) */}
+            {/* 2. Sleep (label changes to Sleep to Night or Sleep to Day) */}
             <button
               onClick={() => {
                 setMenuPos(null);
                 onSleep();
               }}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors font-medium text-[var(--world-ui-text,#f1f5f9)] hover:bg-[var(--world-ui-surface,#131c2e)] cursor-pointer"
+              className="w-full flex items-center min-h-[44px] gap-2.5 px-3.5 py-2 rounded-lg transition-colors font-medium text-[var(--world-ui-text,#f1f5f9)] hover:bg-[var(--world-ui-surface,#131c2e)] cursor-pointer"
             >
               <BedDouble className="w-4 h-4 text-[var(--world-ui-accent,#22d3ee)]" />
               <span>{isNight ? "Sleep to Day" : "Sleep to Night"}</span>

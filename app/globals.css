@@ -3,9 +3,45 @@
 @tailwind utilities;
 
 @media (pointer: fine) {
-  *:not(input):not(textarea):not(select):not([contenteditable="true"]) {
+  /* Rule 4: Sword cursor is strictly scoped to /classic (html.cursor-sword).
+     In /world and the gate (/), the native default OS cursor is preserved. */
+  html.cursor-sword *:not(input):not(textarea):not(select):not([contenteditable="true"]):not([role="dialog"]):not([role="dialog"] *):not([data-panel="true"]):not([data-panel="true"] *):not([data-easter-egg-modal="true"]):not([data-easter-egg-modal="true"] *):not(.world-panel):not(.world-panel *) {
     cursor: none !important;
   }
+}
+
+/* Ensure default cursor and standard pointer inside in-world text windows and panels */
+[role="dialog"],
+[data-panel="true"],
+[data-easter-egg-modal="true"],
+.world-panel {
+  cursor: default !important;
+}
+
+[role="dialog"] a,
+[role="dialog"] button,
+[role="dialog"] [role="button"],
+[data-panel="true"] a,
+[data-panel="true"] button,
+[data-panel="true"] [role="button"],
+[data-easter-egg-modal="true"] a,
+[data-easter-egg-modal="true"] button,
+[data-easter-egg-modal="true"] [role="button"],
+.world-panel a,
+.world-panel button,
+.world-panel [role="button"] {
+  cursor: pointer !important;
+}
+
+[role="dialog"] input,
+[role="dialog"] textarea,
+[data-panel="true"] input,
+[data-panel="true"] textarea,
+[data-easter-egg-modal="true"] input,
+[data-easter-egg-modal="true"] textarea,
+.world-panel input,
+.world-panel textarea {
+  cursor: text !important;
 }
 
 :root {
@@ -22,12 +58,23 @@
   --border-glow: rgba(114, 9, 183, 0.4);
 
   /* World UI High-Contrast Fallbacks (Dark Phase) */
-  --world-ui-bg: rgba(12, 16, 28, 0.92);
-  --world-ui-border: rgba(71, 85, 105, 0.90);
+  --world-ui-bg: rgba(12, 16, 28, 0.96);
+  --world-ui-surface: #131c2e;
+  --world-ui-border: #263349;
   --world-ui-text: #ffffff;
   --world-ui-muted: #cbd5e1;
   --world-ui-accent: #34d399;
+  --world-ui-warning: #fbbf24;
   --world-ui-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85), 0 0 1px rgba(0, 0, 0, 0.7);
+
+  /* In-world Type Scale Tokens - Locked tight clamp (<= 2px variance, min 14px) */
+  --world-font-heading: clamp(22px, 0.15vw + 20px, 24px);
+  --world-font-subheading: clamp(18px, 0.15vw + 16px, 20px);
+  --world-font-body: 16px;
+  --world-font-secondary: 15px;
+  --world-font-tab: clamp(14px, 0.1vw + 13px, 15px);
+  --world-font-tag: 14px;
+  --world-font-min: 14px;
 }
 
 .light {
@@ -41,14 +88,16 @@
   --accent-purple: #594a73;
   --accent-yellow: #c9a04a;
   --border: rgba(0, 0, 0, 0.15);
-  --border-glow: rgba(0, 0, 0, 0); /* No glow in light mode */
+  --border-glow: rgba(0, 0, 0, 0);
 
   /* World UI High-Contrast Fallbacks (Light Phase) */
   --world-ui-bg: rgba(255, 255, 255, 0.94);
+  --world-ui-surface: #f1f5f9;
   --world-ui-border: rgba(203, 213, 225, 0.95);
   --world-ui-text: #09090b;
   --world-ui-muted: #475569;
   --world-ui-accent: #059669;
+  --world-ui-warning: #d97706;
   --world-ui-text-shadow: 0 1px 1px rgba(255, 255, 255, 0.8);
 }
 
@@ -77,22 +126,45 @@
     @apply bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans antialiased overflow-x-hidden selection:bg-[var(--accent-green)] selection:text-black;
   }
 
-  /* Custom Scrollbar */
+  /* Custom Scrollbar - Locked In-World Palette (track #131c2e, thumb #263349, hover #22d3ee) */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #263349 #131c2e;
+  }
+
   ::-webkit-scrollbar {
-    width: 10px;
+    width: 8px;
+    height: 8px;
   }
 
   ::-webkit-scrollbar-track {
-    @apply bg-[var(--bg-secondary)];
+    background: #131c2e;
   }
 
   ::-webkit-scrollbar-thumb {
-    @apply bg-[var(--border)];
-    border-radius: 5px;
+    background: #263349;
+    border-radius: 4px;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-[var(--accent-cyan)];
+    background: #22d3ee;
+  }
+
+  /* Explicit locked palette for in-world dialogs and panel scroll containers */
+  [data-panel="true"] ::-webkit-scrollbar-track,
+  [data-panel-scroll="true"]::-webkit-scrollbar-track {
+    background: #131c2e !important;
+  }
+
+  [data-panel="true"] ::-webkit-scrollbar-thumb,
+  [data-panel-scroll="true"]::-webkit-scrollbar-thumb {
+    background: #263349 !important;
+    border-radius: 4px;
+  }
+
+  [data-panel="true"] ::-webkit-scrollbar-thumb:hover,
+  [data-panel-scroll="true"]::-webkit-scrollbar-thumb:hover {
+    background: #22d3ee !important;
   }
 }
 
@@ -107,6 +179,43 @@
 
   .neon-border {
     @apply border border-[var(--border-glow)] shadow-[0_0_15px_var(--border-glow)];
+  }
+
+  /* In-World Typography Utilities */
+  .world-heading {
+    font-family: var(--font-press-start), cursive, sans-serif;
+    font-size: clamp(28px, 3.5vw, 40px);
+    line-height: 1.25;
+    letter-spacing: 0.05em;
+  }
+
+  .world-body {
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: clamp(18px, 1.4vw, 20px);
+    line-height: 1.6;
+    max-width: 70ch;
+  }
+
+  .world-secondary {
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: clamp(15px, 1.1vw, 16px);
+    line-height: 1.6;
+  }
+
+  .world-tab {
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: clamp(15px, 1.1vw, 16px);
+    font-weight: 700;
+    min-height: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .world-tag {
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: clamp(14px, 1.0vw, 15px);
+    line-height: 1.4;
   }
 }
 
@@ -185,4 +294,3 @@
     display: none !important;
   }
 }
-

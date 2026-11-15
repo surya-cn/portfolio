@@ -125,7 +125,7 @@ export default function Navbar() {
                       
                       {/* Tooltip: anchors and scales smoothly from the icon center-bottom */}
                       <div
-                        className="absolute -top-12 left-1/2 -translate-x-1/2 px-2 py-1 bg-[var(--bg-primary)] text-[var(--accent-yellow)] font-heading text-[10px] uppercase tracking-widest border-2 border-[var(--accent-yellow)] opacity-0 scale-75 origin-bottom group-hover:opacity-100 group-hover:scale-100 transition-all duration-200 shadow-pixel whitespace-nowrap pointer-events-none"
+                        className="absolute -top-12 left-1/2 -translate-x-1/2 px-2.5 py-1 bg-[var(--bg-primary)] text-[var(--accent-yellow)] font-heading text-[14px] uppercase tracking-widest border-2 border-[var(--accent-yellow)] opacity-0 scale-75 origin-bottom group-hover:opacity-100 group-hover:scale-100 transition-all duration-200 shadow-pixel whitespace-nowrap pointer-events-none"
                         aria-hidden="true"
                       >
                         {link.label}

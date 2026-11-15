@@ -354,7 +354,7 @@ export default function GamesCarousel({ games, overlayUrls }: GamesCarouselProps
                 </h3>
               </div>
 
-              <div className="flex-1 overflow-y-auto font-mono text-xs text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap pr-2">
+              <div className="flex-1 overflow-y-auto font-mono text-[14px] text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap pr-2">
                 {game.notes ? (
                   game.notes
                 ) : (
@@ -366,7 +366,7 @@ export default function GamesCarousel({ games, overlayUrls }: GamesCarouselProps
                 {game.rating ? (
                   <StarRating value={game.rating} readonly />
                 ) : (
-                  <span className="font-mono text-[10px] text-[var(--text-secondary)] uppercase tracking-widest">
+                  <span className="font-mono text-[14px] text-[var(--text-secondary)] uppercase tracking-widest">
                     Unrated
                   </span>
                 )}

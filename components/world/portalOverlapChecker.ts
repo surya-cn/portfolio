@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { WORLD_DISTRICTS } from "./worldConfig";
+import { DISTRICT_REGISTRY } from "@/lib/world/districts";
 
 export interface PortalOverlapResult {
   passed: boolean;
@@ -8,6 +8,26 @@ export interface PortalOverlapResult {
     portalId: string;
     buildingName: string;
     clearance: number;
+  }>;
+}
+
+export interface LivePortalOverlapResult {
+  passed: boolean;
+  minClearanceFound: number;
+  portalCount: number;
+  buildingCount: number;
+  overlaps: Array<{
+    portalId: string;
+    buildingName: string;
+    clearance: number;
+  }>;
+  portals: Array<{
+    id: string;
+    box: { min: [number, number, number]; max: [number, number, number] };
+  }>;
+  buildings: Array<{
+    name: string;
+    box: { min: [number, number, number]; max: [number, number, number] };
   }>;
 }
 
@@ -77,24 +97,9 @@ export function checkPortalBuildingOverlaps(
 ): PortalOverlapResult {
   const portals = [
     {
-      id: "skills",
-      pos: WORLD_DISTRICTS.skills.portalPosInCity,
-      rotY: 1.1781,
-    },
-    {
-      id: "arcade",
-      pos: WORLD_DISTRICTS.arcade.portalPosInCity,
-      rotY: 0.3927,
-    },
-    {
-      id: "contact",
-      pos: WORLD_DISTRICTS.contact.portalPosInCity,
-      rotY: -0.3927,
-    },
-    {
-      id: "valley",
-      pos: WORLD_DISTRICTS.valley.portalPosInCity,
-      rotY: -1.1781,
+      id: "city",
+      pos: DISTRICT_REGISTRY.city.portalPos,
+      rotY: DISTRICT_REGISTRY.city.portalFacing,
     },
   ];
 
@@ -136,5 +141,103 @@ export function checkPortalBuildingOverlaps(
     passed: overlaps.length === 0,
     minClearanceFound,
     overlaps,
+  };
+}
+
+/**
+ * Measures actual rendered geometry in the live Three.js scene:
+ * Computes Box3.setFromObject for every portal group and every building mesh.
+ * Fails if any pair intersects or is within `requiredClearance` (default 0.5m).
+ */
+export function checkLiveScenePortalOverlaps(
+  scene: THREE.Scene,
+  requiredClearance: number = 0.5
+): LivePortalOverlapResult {
+  scene.updateMatrixWorld(true);
+
+  const portalGroups: Array<{ id: string; obj: THREE.Object3D }> = [];
+  const buildingMeshes: Array<{ name: string; mesh: THREE.Mesh }> = [];
+
+  scene.traverse((obj) => {
+    if (obj.userData?.isPortalGroup || (obj.name && obj.name.startsWith("portal-group-"))) {
+      const id = obj.userData?.portalId || obj.name.replace("portal-group-", "");
+      // Ensure no duplicates
+      if (!portalGroups.some((p) => p.id === id)) {
+        portalGroups.push({ id, obj });
+      }
+    }
+    if ((obj as THREE.Mesh).isMesh) {
+      const mesh = obj as THREE.Mesh;
+      const isBld =
+        mesh.userData?.isBuilding ||
+        (mesh.name && (mesh.name.includes("building") || mesh.name.includes("skyline") || mesh.name.includes("cyber-building"))) ||
+        (mesh.parent?.name && (mesh.parent.name.includes("building") || mesh.parent.name.includes("skyline")));
+
+      if (isBld) {
+        buildingMeshes.push({
+          name: mesh.name || mesh.parent?.name || "building_mesh",
+          mesh,
+        });
+      }
+    }
+  });
+
+  const overlaps: LivePortalOverlapResult["overlaps"] = [];
+  let minClearanceFound = Number.POSITIVE_INFINITY;
+
+  const portalsInfo: LivePortalOverlapResult["portals"] = [];
+  const buildingsInfo: LivePortalOverlapResult["buildings"] = [];
+
+  for (const p of portalGroups) {
+    const pBox = new THREE.Box3().setFromObject(p.obj);
+    portalsInfo.push({
+      id: p.id,
+      box: {
+        min: [Number(pBox.min.x.toFixed(3)), Number(pBox.min.y.toFixed(3)), Number(pBox.min.z.toFixed(3))],
+        max: [Number(pBox.max.x.toFixed(3)), Number(pBox.max.y.toFixed(3)), Number(pBox.max.z.toFixed(3))],
+      },
+    });
+
+    for (const b of buildingMeshes) {
+      const bBox = new THREE.Box3().setFromObject(b.mesh);
+
+      // Distance calculation between the two axis-aligned bounding boxes
+      const dx = Math.max(0, Math.max(pBox.min.x - bBox.max.x, bBox.min.x - pBox.max.x));
+      const dz = Math.max(0, Math.max(pBox.min.z - bBox.max.z, bBox.min.z - pBox.max.z));
+      const clearance = Math.hypot(dx, dz);
+
+      if (clearance < minClearanceFound) {
+        minClearanceFound = clearance;
+      }
+
+      if (clearance < requiredClearance) {
+        overlaps.push({
+          portalId: p.id,
+          buildingName: b.name,
+          clearance: Number(clearance.toFixed(3)),
+        });
+      }
+    }
+  }
+
+  for (const b of buildingMeshes) {
+    const bBox = new THREE.Box3().setFromObject(b.mesh);
+    buildingsInfo.push({
+      name: b.name,
+      box: {
+        min: [Number(bBox.min.x.toFixed(3)), Number(bBox.min.y.toFixed(3)), Number(bBox.min.z.toFixed(3))],
+        max: [Number(bBox.max.x.toFixed(3)), Number(bBox.max.y.toFixed(3)), Number(bBox.max.z.toFixed(3))],
+      },
+    });
+  }
+
+  return {
+    passed: overlaps.length === 0,
+    minClearanceFound: Number(minClearanceFound.toFixed(3)),
+    portalCount: portalGroups.length,
+    buildingCount: buildingMeshes.length,
+    overlaps,
+    portals: portalsInfo,
+    buildings: buildingsInfo,
   };
 }

@@ -375,7 +375,7 @@ export default function MarioGame() {
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
-                className="absolute top-12 left-1/2 -translate-x-1/2 z-40 px-4 py-2 bg-black border border-[var(--accent-amber)] rounded text-[var(--accent-amber)] font-mono text-xs uppercase tracking-widest shadow-[0_0_15px_var(--accent-amber)] pointer-events-none whitespace-nowrap"
+                className="absolute top-12 left-1/2 -translate-x-1/2 z-40 px-4 py-2 bg-black border border-[var(--accent-amber)] rounded text-[var(--accent-amber)] font-mono text-[14px] uppercase tracking-widest shadow-[0_0_15px_var(--accent-amber)] pointer-events-none whitespace-nowrap"
               >
                 SYSTEM OVERRIDE HINT: ↑↑↓↓←→←→
               </motion.div>
@@ -419,7 +419,7 @@ export default function MarioGame() {
                     X
                   </button>
 
-                  <div className="text-xs font-mono tracking-widest text-emerald-400 uppercase mb-3 animate-pulse">
+                  <div className="text-[14px] font-mono tracking-widest text-emerald-400 uppercase mb-3 animate-pulse">
                     {`// SYSTEM_UNLOCK: SUCCESS`}
                   </div>
                   
@@ -427,7 +427,7 @@ export default function MarioGame() {
                     You&apos;ve Discovered an Easter Egg!
                   </h3>
                   
-                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed font-sans bg-[var(--bg-primary)] border-4 border-[var(--border)] p-4 mb-6 shadow-[4px_4px_0_0_rgba(0,0,0,0.5)]">
+                  <p className="text-[15px] text-[var(--text-secondary)] leading-relaxed font-sans bg-[var(--bg-primary)] border-4 border-[var(--border)] p-4 mb-6 shadow-[4px_4px_0_0_rgba(0,0,0,0.5)]">
                     Check out my new project <span className="text-cyan-400 font-semibold font-mono">&quot;ReflexNet&quot;</span> — An AI aim trainer that analyzes your gameplay and suggests in-game sensitivity.
                   </p>
 
@@ -435,7 +435,7 @@ export default function MarioGame() {
                     href="https://reflexnet.thelazygeniusxd.com/" 
                     target="_blank" 
                     rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center w-full py-3.5 px-6 font-mono font-bold text-sm text-[var(--bg-primary)] dark:text-[#0a0612] bg-[var(--accent-yellow)] border-4 border-[var(--border)] shadow-pixel transition-all duration-300 transform hover:-translate-y-1 hover:shadow-pixel-hover group"
+                    className="inline-flex items-center justify-center w-full py-3.5 px-6 font-mono font-bold text-[14px] text-[var(--bg-primary)] dark:text-[#0a0612] bg-[var(--accent-yellow)] border-4 border-[var(--border)] shadow-pixel transition-all duration-300 transform hover:-translate-y-1 hover:shadow-pixel-hover group"
                   >
                     TAKE ME THERE
                     <span className="ml-2 transform group-hover:translate-x-1 transition-transform duration-200">→</span>
@@ -447,7 +447,7 @@ export default function MarioGame() {
 
           {/* Title Bar */}
           <div className="w-full h-8 bg-[var(--bg-secondary)] border-b border-[var(--border)] flex items-center px-4">
-            <span className="text-[10px] text-[var(--text-secondary)] font-mono">
+            <span className="text-[14px] text-[var(--text-secondary)] font-mono">
               Terminal // ENDLESS_RUN.exe
             </span>
           </div>
@@ -491,7 +491,7 @@ export default function MarioGame() {
         {/* Controls Info */}
         {isDesktop === true && (
           <div className="flex justify-between items-center px-4">
-            <p className="text-[var(--text-secondary)] font-mono text-xs">
+            <p className="text-[var(--text-secondary)] font-mono text-[14px]">
               [SPACE] / [TAP] to jump over incoming bugs
             </p>
           </div>

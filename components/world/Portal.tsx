@@ -21,6 +21,7 @@ export interface PortalProps {
   includeAlcove?: boolean;
   state?: PortalState;
   uBoot?: number; // 0.0 (OFF) to 1.0 (ONLINE)
+  facadeMaterial?: THREE.Material;
 }
 
 // =========================================================================
@@ -341,26 +342,30 @@ function getPortalMaterials() {
   if (!CACHED_PORTAL_MATERIALS) {
     CACHED_PORTAL_MATERIALS = {
       frameMat: new THREE.MeshStandardMaterial({
-        color: "#1e293b",
+        color: "#2e3c4f",
         metalness: 0.85,
         roughness: 0.25,
       }),
       trimMat: new THREE.MeshStandardMaterial({
-        color: "#273244",
+        color: "#334155",
         metalness: 0.75,
         roughness: 0.35,
       }),
       alcoveWallMat: new THREE.MeshStandardMaterial({
-        color: "#1c2536",
+        color: "#2e3c4f",
         roughness: 0.85,
         metalness: 0.2,
       }),
       alcoveRoofMat: new THREE.MeshStandardMaterial({
-        color: "#18212f",
+        color: "#2e3c4f",
         roughness: 0.9,
         metalness: 0.15,
       }),
     };
+    (CACHED_PORTAL_MATERIALS.frameMat as unknown as { isFacadeMaterial?: boolean }).isFacadeMaterial = true;
+    (CACHED_PORTAL_MATERIALS.trimMat as unknown as { isFacadeMaterial?: boolean }).isFacadeMaterial = true;
+    (CACHED_PORTAL_MATERIALS.alcoveWallMat as unknown as { isFacadeMaterial?: boolean }).isFacadeMaterial = true;
+    (CACHED_PORTAL_MATERIALS.alcoveRoofMat as unknown as { isFacadeMaterial?: boolean }).isFacadeMaterial = true;
   }
   return CACHED_PORTAL_MATERIALS;
 }
@@ -445,7 +450,7 @@ export default function Portal({
       // Top arch chase:    uBoot in [0.35, 0.65]
       // Right pillar chase:uBoot in [0.65, 0.95]
       const themeCol = new THREE.Color(themeColor);
-      const dimCol = new THREE.Color("#1e293b");
+      const dimCol = new THREE.Color("#2e3c4f");
 
       if (leftTrimRef.current) {
         const pLeft = THREE.MathUtils.clamp((uBoot - 0.05) / 0.30, 0, 1);
@@ -507,16 +512,26 @@ export default function Portal({
   const isDormant = !isActive;
 
   return (
-    <group position={position} rotation={[0, rotationY, 0]}>
+    <group
+      name={`portal-group-${id}`}
+      userData={{ isPortalGroup: true, portalId: id }}
+      position={position}
+      rotation={[0, rotationY, 0]}
+    >
       {/* =========================================================================
           RECESSED ALCOVE ENCLOSURE (Back wall, Side walls, Roof, 0 sky voids)
          ========================================================================= */}
       {includeAlcove && (
-        <group>
+        <group name={`portal-alcove-${id}`}>
           {/* Solid Back Wall */}
           <RigidBody type="fixed" colliders={false} position={[0, 3.1, -1.8]}>
             <CuboidCollider args={[2.7, 3.1, 0.3]} />
-            <mesh material={alcoveWallMat} receiveShadow>
+            <mesh
+              name={`portal-alcove-back-${id}`}
+              userData={{ isBuildingWall: true }}
+              material={alcoveWallMat}
+              receiveShadow
+            >
               <boxGeometry args={[5.4, 6.2, 0.6]} />
             </mesh>
           </RigidBody>
@@ -524,7 +539,12 @@ export default function Portal({
           {/* Left Alcove Side Wall */}
           <RigidBody type="fixed" colliders={false} position={[-2.4, 3.1, -0.7]}>
             <CuboidCollider args={[0.3, 3.1, 1.2]} />
-            <mesh material={alcoveWallMat} receiveShadow>
+            <mesh
+              name={`portal-alcove-left-${id}`}
+              userData={{ isBuildingWall: true }}
+              material={alcoveWallMat}
+              receiveShadow
+            >
               <boxGeometry args={[0.6, 6.2, 2.4]} />
             </mesh>
           </RigidBody>
@@ -532,7 +552,12 @@ export default function Portal({
           {/* Right Alcove Side Wall */}
           <RigidBody type="fixed" colliders={false} position={[2.4, 3.1, -0.7]}>
             <CuboidCollider args={[0.3, 3.1, 1.2]} />
-            <mesh material={alcoveWallMat} receiveShadow>
+            <mesh
+              name={`portal-alcove-right-${id}`}
+              userData={{ isBuildingWall: true }}
+              material={alcoveWallMat}
+              receiveShadow
+            >
               <boxGeometry args={[0.6, 6.2, 2.4]} />
             </mesh>
           </RigidBody>
@@ -540,7 +565,7 @@ export default function Portal({
           {/* Alcove Ceiling / Roof */}
           <RigidBody type="fixed" colliders={false} position={[0, 6.0, -0.7]}>
             <CuboidCollider args={[2.7, 0.2, 1.2]} />
-            <mesh material={alcoveRoofMat}>
+            <mesh name={`portal-alcove-roof-${id}`} material={alcoveRoofMat}>
               <boxGeometry args={[5.4, 0.4, 2.4]} />
             </mesh>
           </RigidBody>
@@ -561,7 +586,7 @@ export default function Portal({
           <boxGeometry args={[0.04, 4.2, 0.82]} />
           <meshBasicMaterial
             ref={leftTrimRef}
-            color={portalState === "ONLINE" ? themeColor : "#1e293b"}
+            color={portalState === "ONLINE" ? themeColor : "#2e3c4f"}
             toneMapped={false}
           />
         </mesh>
@@ -578,7 +603,7 @@ export default function Portal({
           <boxGeometry args={[0.04, 4.2, 0.82]} />
           <meshBasicMaterial
             ref={rightTrimRef}
-            color={portalState === "ONLINE" ? themeColor : "#1e293b"}
+            color={portalState === "ONLINE" ? themeColor : "#2e3c4f"}
             toneMapped={false}
           />
         </mesh>
@@ -595,7 +620,7 @@ export default function Portal({
           <boxGeometry args={[3.0, 0.04, 0.82]} />
           <meshBasicMaterial
             ref={topTrimRef}
-            color={portalState === "ONLINE" ? themeColor : "#1e293b"}
+            color={portalState === "ONLINE" ? themeColor : "#2e3c4f"}
             toneMapped={false}
           />
         </mesh>
@@ -606,7 +631,7 @@ export default function Portal({
          ========================================================================= */}
       <mesh position={[0, 5.5, 0]}>
         <boxGeometry args={[3.6, 0.7, 0.16]} />
-        <meshStandardMaterial color="#1a2333" metalness={0.8} />
+        <meshStandardMaterial color="#2e3c4f" metalness={0.8} />
       </mesh>
       <mesh position={[0, 5.5, 0.09]}>
         <planeGeometry args={[3.5, 0.65]} />
@@ -662,7 +687,7 @@ export default function Portal({
         <>
           {/* Fixed Opening Surface Mesh (ShaderMaterial driven by uBoot 0 -> 1) */}
           {swirlMat && (
-            <mesh position={[0, 2.1, 0]} material={swirlMat}>
+            <mesh name={`portal-swirl-${id}`} position={[0, 2.1, 0]} material={swirlMat}>
               <planeGeometry args={[3.0, 4.2]} />
             </mesh>
           )}
@@ -690,7 +715,7 @@ export default function Portal({
           {/* Solid Blocker Behind Opening: Prevents walking through or behind portal */}
           <RigidBody type="fixed" colliders={false} position={[0, 2.1, -0.2]}>
             <CuboidCollider args={[1.5, 2.1, 0.2]} />
-            <mesh material={alcoveWallMat}>
+            <mesh name={`portal-blocker-wall-${id}`} material={alcoveWallMat}>
               <boxGeometry args={[3.0, 4.2, 0.2]} />
             </mesh>
           </RigidBody>

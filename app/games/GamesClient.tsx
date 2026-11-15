@@ -42,7 +42,7 @@ export default function GamesClient({ games, overlayUrls }: GamesClientProps) {
           <button
             key={status.id}
             onClick={() => setSelectedStatus(status.id)}
-            className={`px-4 py-2 font-mono text-xs md:text-sm uppercase tracking-wider border-2 transition-all ${
+            className={`px-4 py-2 font-mono text-[14px] uppercase tracking-wider border-2 transition-all ${
               selectedStatus === status.id 
                 ? "bg-[var(--accent-cyan)] border-[var(--accent-cyan)] text-black font-bold shadow-[4px_4px_0_rgba(0,0,0,0.5)] translate-y-[-2px]" 
                 : "bg-[var(--bg-secondary)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--text-secondary)]"

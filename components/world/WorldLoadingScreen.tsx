@@ -81,7 +81,7 @@ export default function WorldLoadingScreen({ manualFinished }: WorldLoadingScree
               BUILDING 3D WORLD
             </h2>
 
-            <p className="text-xs text-[var(--world-ui-muted,#aab6cb)] font-mono tracking-widest uppercase mb-6">
+            <p className="text-[14px] text-[var(--world-ui-muted,#aab6cb)] font-mono tracking-widest uppercase mb-6">
               Compiling Shaders &amp; Initializing Physics
             </p>
 
@@ -96,7 +96,7 @@ export default function WorldLoadingScreen({ manualFinished }: WorldLoadingScree
             </div>
 
             {/* Readout */}
-            <div className="w-full flex items-center justify-between text-xs text-[var(--world-ui-muted,#aab6cb)] font-mono mb-8 px-1">
+            <div className="w-full flex items-center justify-between text-[14px] text-[var(--world-ui-muted,#aab6cb)] font-mono mb-8 px-1">
               <span className="truncate max-w-[240px]">
                 {displayProgress >= 100 ? "Ready!" : (item ? item.slice(0, 30) : "Compiling shaders...")}
               </span>
@@ -112,24 +112,24 @@ export default function WorldLoadingScreen({ manualFinished }: WorldLoadingScree
                   <button
                     type="button"
                     onClick={() => setForceComplete(true)}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[var(--world-ui-accent,#22d3ee)] text-[var(--world-ui-bg,#0b1220)] text-xs font-mono font-bold tracking-wider uppercase transition-all shadow-pixel hover:brightness-110 active:scale-95 cursor-pointer"
+                    className="inline-flex items-center min-h-[44px] gap-2 px-5 py-2.5 rounded-xl bg-[var(--world-ui-accent,#22d3ee)] text-[var(--world-ui-bg,#0b1220)] text-[14px] font-mono font-bold tracking-wider uppercase transition-all shadow-pixel hover:brightness-110 active:scale-95 cursor-pointer"
                   >
-                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <Play className="w-4 h-4 fill-current" />
                     <span>Enter World</span>
                   </button>
                 )}
 
                 <Link
                   href="/classic"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-warning,#fbbf24)] border border-[var(--world-ui-border,#263349)] hover:border-[var(--world-ui-warning,#fbbf24)] text-xs font-mono font-bold tracking-wider uppercase transition-all shadow-pixel active:scale-95 cursor-pointer"
+                  className="inline-flex items-center min-h-[44px] gap-2 px-5 py-2.5 rounded-xl bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-warning,#fbbf24)] border border-[var(--world-ui-border,#263349)] hover:border-[var(--world-ui-warning,#fbbf24)] text-[14px] font-mono font-bold tracking-wider uppercase transition-all shadow-pixel active:scale-95 cursor-pointer"
                 >
-                  <Zap className="w-3.5 h-3.5 text-[var(--world-ui-warning,#fbbf24)]" />
+                  <Zap className="w-4 h-4 text-[var(--world-ui-warning,#fbbf24)]" />
                   <span>Skip to classic site</span>
-                  <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                  <ArrowRight className="w-4 h-4 ml-1" />
                 </Link>
               </div>
 
-              <span className="text-[11px] text-[var(--world-ui-muted,#aab6cb)]">
+              <span className="text-[14px] text-[var(--world-ui-muted,#aab6cb)]">
                 Prefer zero loading times? Classic mode is always available.
               </span>
             </div>

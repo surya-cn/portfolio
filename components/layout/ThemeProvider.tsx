@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { usePathname } from "next/navigation";
 
 type Theme = "dark" | "light";
 
@@ -13,46 +14,88 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [theme, setTheme] = useState<Theme>("dark");
 
+  const isGate = !pathname || pathname === "/";
+  const isWorld = pathname?.startsWith("/world");
+
+  // Synchronize route and user theme preference
   useEffect(() => {
-    const storedTheme = localStorage.getItem("theme") as Theme | null;
-    if (storedTheme) {
-      setTheme(storedTheme);
-      if (storedTheme === "light") {
-        document.documentElement.classList.add("light");
-      }
+    // Both landing page (/ or /#) and 3D world (/world) must always be dark at DOM root level
+    // (Note: /world 3D scene daylight lighting is rendered via Three.js / dayFactor / DynamicWorldLighting)
+    if (isGate || isWorld) {
+      setTheme("dark");
+      document.documentElement.classList.remove("light");
+      document.documentElement.classList.add("dark");
+      return;
     }
-  }, []);
+
+    // In classic mode, check explicit user preference (default: "dark")
+    try {
+      // Clear legacy poisoned "theme" if it was set to "light" by world without explicit classic preference
+      const legacyTheme = localStorage.getItem("theme");
+      if (legacyTheme === "light" && !localStorage.getItem("classic_theme")) {
+        localStorage.removeItem("theme");
+      }
+
+      const storedClassicTheme = (localStorage.getItem("classic_theme") || localStorage.getItem("theme")) as Theme | null;
+      const activeTheme = storedClassicTheme === "light" ? "light" : "dark";
+      setTheme(activeTheme);
+
+      if (activeTheme === "light") {
+        document.documentElement.classList.add("light");
+        document.documentElement.classList.remove("dark");
+      } else {
+        document.documentElement.classList.remove("light");
+        document.documentElement.classList.add("dark");
+      }
+    } catch {
+      // Ignore localStorage errors
+    }
+  }, [pathname, isGate, isWorld]);
 
   const handleSetTheme = useCallback((newTheme: Theme) => {
     setTheme(newTheme);
     try {
+      localStorage.setItem("classic_theme", newTheme);
       localStorage.setItem("theme", newTheme);
     } catch {
       // Ignore
     }
 
-    if (newTheme === "light") {
-      document.documentElement.classList.add("light");
-    } else {
-      document.documentElement.classList.remove("light");
+    // Only apply light class if not on landing page or in 3D world
+    if (newTheme === "light" && typeof window !== "undefined") {
+      const currentPath = window.location.pathname;
+      if (currentPath !== "/" && !currentPath.startsWith("/world")) {
+        document.documentElement.classList.add("light");
+        document.documentElement.classList.remove("dark");
+        return;
+      }
     }
+    document.documentElement.classList.remove("light");
+    document.documentElement.classList.add("dark");
   }, []);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => {
       const next = prev === "dark" ? "light" : "dark";
       try {
+        localStorage.setItem("classic_theme", next);
         localStorage.setItem("theme", next);
       } catch {
         // Ignore
       }
-      if (next === "light") {
-        document.documentElement.classList.add("light");
-      } else {
-        document.documentElement.classList.remove("light");
+      if (next === "light" && typeof window !== "undefined") {
+        const currentPath = window.location.pathname;
+        if (currentPath !== "/" && !currentPath.startsWith("/world")) {
+          document.documentElement.classList.add("light");
+          document.documentElement.classList.remove("dark");
+          return next;
+        }
       }
+      document.documentElement.classList.remove("light");
+      document.documentElement.classList.add("dark");
       return next;
     });
   }, []);

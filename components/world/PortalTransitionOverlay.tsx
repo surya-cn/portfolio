@@ -62,13 +62,13 @@ export default function PortalTransitionOverlay({
 
           {/* Destination Readout */}
           <div className="flex flex-col items-center text-center max-w-md space-y-2">
-            <span className="text-[11px] font-bold uppercase tracking-widest text-cyan-400">
+            <span className="text-[14px] font-bold uppercase tracking-widest text-cyan-400">
               ⚡ SPATIAL RELAY // TRANSLOCATION ACTIVE
             </span>
             <h2 className="text-2xl sm:text-3xl font-heading font-black tracking-wider uppercase text-white drop-shadow-[0_0_15px_rgba(255,255,255,0.4)]">
               {destinationName}
             </h2>
-            <p className="text-xs text-zinc-400 font-mono tracking-wide">
+            <p className="text-[14px] text-zinc-400 font-mono tracking-wide">
               {destinationSubtitle}
             </p>
           </div>
@@ -82,7 +82,7 @@ export default function PortalTransitionOverlay({
                 transition={{ ease: "easeOut", duration: 0.1 }}
               />
             </div>
-            <div className="w-full flex justify-between text-[10px] text-zinc-500 font-bold">
+            <div className="w-full flex justify-between text-[14px] text-zinc-400 font-bold font-mono">
               <span>INITIALIZING CHUNKS</span>
               <span className="text-cyan-300">{Math.round(progress)}%</span>
             </div>

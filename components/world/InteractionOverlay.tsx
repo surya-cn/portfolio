@@ -1,24 +1,25 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Shield, Gamepad2, ExternalLink } from "lucide-react";
+import { X, Shield, Gamepad2, ExternalLink, Terminal, ChevronLeft, ChevronRight, Dog, Target as TargetIcon, Sparkles, Waves, Compass, Mail, Send, CheckCircle2, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { InteractionTarget } from "./CharacterController";
 import MarioRunner from "@/components/games/MarioRunner";
 import SpaceInvadersDX from "@/components/games/SpaceInvadersDX";
 import BlockMatrix from "@/components/games/BlockMatrix";
 import { ARCADE_TITLES } from "@/components/games/arcadeConfig";
+import { useContent, Product, Project, Experience, CONTACT_FORM_CONFIG } from "@/lib/content";
 
 interface InteractionOverlayProps {
   target: InteractionTarget | null;
   isOpen: boolean;
-  onClose: () => void;
+  onClose: (reason?: "esc" | "gesture") => void;
   dayFactor?: number;
 }
 
 // =========================================================================
-// REAL PROJECT POD SUMMARY DETAILS (From lib/data.ts)
+// REAL PROJECT POD SUMMARY DETAILS DYNAMICALLY RESOLVED FROM lib/content
 // =========================================================================
 
 interface PodDetailDef {
@@ -30,48 +31,224 @@ interface PodDetailDef {
   linkHref: string;
 }
 
-const POD_DETAILS: Record<string, PodDetailDef> = {
-  "javelin-anticheat": {
-    organization: "Electronic Arts Games India Pvt. Ltd.",
-    role: "QA 2 – Anti-Cheat & AdTech Validation Tester",
-    summary:
-      "Deep technical security analysis on EA's proprietary 'Javelin' anti-cheat system. Executed kernel-level (Ring 0) disruption tests, verified driver integrity, VM detection behavior, and third-party overlay integrations (Discord, Steam, NVIDIA). Validated Steam Depot migration across 16 live AAA titles simultaneously.",
-    tags: ["Ring 0 / Kernel", "WinDbg", "Anti-Cheat", "ProcMon", "Steam Depots"],
-    linkText: "View EA Experience in Career Dossier",
-    linkHref: "/classic/about",
-  },
-  "playstation-compliance": {
-    organization: "Side (Formerly Pole to Win)",
-    role: "Senior Test Engineer",
-    summary:
-      "Directed PlayStation TRC platform compliance sweeps on physical DevKit hardware, filing 200+ certification blockers to secure platform launch approval. Managed age-rating certification checks across ESRB, PEGI, and CERO standards via PMATS, owning testing for major 3D platformers.",
-    tags: ["PlayStation DevKit", "TRC Compliance", "PMATS", "JIRA", "Cross-Platform"],
-    linkText: "View Platform Certification Details",
-    linkHref: "/classic/about",
-  },
-  "adtech-pipeline": {
-    organization: "Electronic Arts Games India Pvt. Ltd.",
-    role: "AdTech Network Telemetry Validator",
-    summary:
-      "Audited real-time mobile ad pipelines (iOS/Android) via Charles Proxy and ADB logcat. Verified GDPR, CCPA, and COPPA data privacy compliance, monitored telemetry beacons, and tracked network payloads across multiple live commercial ad SDKs.",
-    tags: ["Charles Proxy", "ADB Logcat", "GDPR / CCPA", "Wireshark", "ironSource"],
-    linkText: "View Security & AdTech Experience",
-    linkHref: "/classic/about",
-  },
-};
+function resolvePodDetails(
+  id: string,
+  content: { products: Product[]; projects: Project[]; experiences: Experience[] }
+): PodDetailDef | null {
+  const prod = content.products.find((p) => p.id === id);
+  if (prod) {
+    return {
+      organization: prod.type,
+      role: prod.name,
+      summary: prod.description,
+      tags: prod.tags || [],
+      linkText: "View Source on GitHub",
+      linkHref: prod.url || "/products",
+    };
+  }
+
+  const proj = content.projects.find((p) => p.id === id);
+  if (proj) {
+    return {
+      organization: proj.subtitle,
+      role: proj.name,
+      summary: proj.description.join(" "),
+      tags: proj.tags || [],
+      linkText: "View Project Dossier",
+      linkHref: "/about",
+    };
+  }
+
+  const exp = content.experiences.find((e) => e.id === id);
+  if (exp) {
+    return {
+      organization: exp.company,
+      role: exp.role,
+      summary: exp.bullets.join(" "),
+      tags: exp.tags || [],
+      linkText: "View Full Experience in Career Dossier",
+      linkHref: "/about",
+    };
+  }
+
+  return null;
+}
 
 // =========================================================================
-// MAIN INTERACTION OVERLAY MODAL (Locked Fixed Palette, CRT Window)
+// MAIN INTERACTION OVERLAY MODAL (Locked Fixed Palette, Compact Type Scale)
 // =========================================================================
+
+interface ContactFormData {
+  name: string;
+  email: string;
+  subject: string;
+  message: string;
+  [key: string]: string;
+}
 
 export default function InteractionOverlay({
   target,
   isOpen,
   onClose,
 }: InteractionOverlayProps) {
+  const content = useContent();
+  const [consolePage, setConsolePage] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // Contact Form State
+  const [contactData, setContactData] = useState<ContactFormData>({
+    name: "",
+    email: "",
+    subject: "",
+    message: "",
+    [CONTACT_FORM_CONFIG.honeypotFieldName]: "",
+  });
+  const [contactStatus, setContactStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [contactErrorMessage, setContactErrorMessage] = useState<string | null>(null);
+
+  // Diagnostic Logs Step 3 & Step 4
+  useEffect(() => {
+    if (isOpen && target?.type === "postbox") {
+      if (process.env.NEXT_PUBLIC_E2E || (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("debug"))) {
+        console.log("[POSTBOX INTERACTION] Step 3: overlay mounting -> Form displayed immediately (compact density, locked palette)");
+        console.log("[POSTBOX INTERACTION] Step 4: form ready for user input (cursor FREE, pointer lock exited)");
+      }
+    }
+  }, [isOpen, target]);
+
+  // Handle Contact Submit with Validation and Honeypot
+  const handleContactSubmit = useCallback(async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (contactStatus === "sending") return;
+
+    // Honeypot check: silent rejection
+    if (contactData[CONTACT_FORM_CONFIG.honeypotFieldName as keyof typeof contactData]) {
+      console.warn("[POSTBOX INTERACTION] Honeypot field triggered - dropping payload");
+      setContactStatus("sent");
+      return;
+    }
+
+    // Validation
+    const trimmedName = contactData.name.trim();
+    const trimmedEmail = contactData.email.trim();
+    const trimmedMessage = contactData.message.trim();
+
+    if (!trimmedName) {
+      setContactErrorMessage(CONTACT_FORM_CONFIG.errorMessages.nameRequired);
+      setContactStatus("error");
+      return;
+    }
+
+    if (!trimmedEmail) {
+      setContactErrorMessage(CONTACT_FORM_CONFIG.errorMessages.emailRequired);
+      setContactStatus("error");
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmedEmail)) {
+      setContactErrorMessage(CONTACT_FORM_CONFIG.errorMessages.emailInvalid);
+      setContactStatus("error");
+      return;
+    }
+
+    const domain = trimmedEmail.split("@")[1]?.toLowerCase() || "";
+    const fakeDomains = ["test.com", "example.com", "fake.com", "email.com", "domain.com"];
+    if (fakeDomains.includes(domain)) {
+      setContactErrorMessage(CONTACT_FORM_CONFIG.errorMessages.emailFakeDomain);
+      setContactStatus("error");
+      return;
+    }
+
+    if (!trimmedMessage) {
+      setContactErrorMessage(CONTACT_FORM_CONFIG.errorMessages.messageRequired);
+      setContactStatus("error");
+      return;
+    }
+
+    setContactStatus("sending");
+    setContactErrorMessage(null);
+
+    // Call onSendStart hooks and dispatch event
+    if (typeof window !== "undefined") {
+      if (process.env.NEXT_PUBLIC_E2E) {
+        (window as unknown as { __onContactSendStart?: () => void }).__onContactSendStart?.();
+      }
+      window.dispatchEvent(new CustomEvent("contact-send-status", { detail: { status: "sending" } }));
+    }
+
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          subject: contactData.subject.trim() || "Comms Tower Dispatch",
+          message: trimmedMessage,
+        }),
+      });
+
+      const result = await response.json().catch(() => null);
+
+      if (response.ok && (result?.success || (response.status >= 200 && response.status < 300))) {
+        // Never fake success: "sent" only after a 2xx
+        setContactStatus("sent");
+        if (typeof window !== "undefined") {
+          if (process.env.NEXT_PUBLIC_E2E) {
+            (window as unknown as { __onContactSendSuccess?: (data?: unknown) => void }).__onContactSendSuccess?.(result);
+          }
+          window.dispatchEvent(new CustomEvent("contact-send-status", { detail: { status: "sent" } }));
+        }
+      } else {
+        const errorMsg = result?.error || CONTACT_FORM_CONFIG.errorMessages.genericError;
+        setContactErrorMessage(errorMsg);
+        setContactStatus("error");
+        if (typeof window !== "undefined") {
+          if (process.env.NEXT_PUBLIC_E2E) {
+            (window as unknown as { __onContactSendError?: (err?: unknown) => void }).__onContactSendError?.(errorMsg);
+          }
+          window.dispatchEvent(new CustomEvent("contact-send-status", { detail: { status: "error" } }));
+        }
+      }
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : CONTACT_FORM_CONFIG.errorMessages.genericError;
+      setContactErrorMessage(errorMsg);
+      setContactStatus("error");
+      if (typeof window !== "undefined") {
+        if (process.env.NEXT_PUBLIC_E2E) {
+          (window as unknown as { __onContactSendError?: (err?: unknown) => void }).__onContactSendError?.(errorMsg);
+        }
+        window.dispatchEvent(new CustomEvent("contact-send-status", { detail: { status: "error" } }));
+      }
+    }
+  }, [contactStatus, contactData]);
+
+  // Expose state and controls for test automation and diagnostics (E2E only)
+  useEffect(() => {
+    if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
+      (window as unknown as { __contactPostboxState?: unknown }).__contactPostboxState = {
+        isOpen,
+        status: contactStatus,
+        data: contactData,
+        errorMessage: contactErrorMessage,
+      };
+      (window as unknown as { __setContactFormData?: (data: Partial<ContactFormData>) => void }).__setContactFormData = (data) => {
+        setContactData((prev) => ({ ...prev, ...(data as Record<string, string>) }));
+      };
+      (window as unknown as { __triggerContactSend?: () => void }).__triggerContactSend = () => {
+        handleContactSubmit();
+      };
+    }
+  }, [isOpen, contactStatus, contactData, contactErrorMessage, handleContactSubmit]);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
+      const activeEl = document.activeElement as HTMLElement | null;
+      const tag = activeEl?.tagName?.toLowerCase();
+      const isInput = tag === "input" || tag === "textarea" || activeEl?.isContentEditable;
+
       if (e.key === "Escape" || e.code === "Escape") {
         // If an inner easter egg modal is active, let it handle Escape
         if (typeof document !== "undefined" && document.querySelector('[data-easter-egg-modal="true"]')) {
@@ -79,17 +256,66 @@ export default function InteractionOverlay({
         }
         e.preventDefault();
         e.stopPropagation();
-        onClose();
+        onClose("esc");
+        return;
+      }
+
+      // If user is typing in search input, do not consume text keys
+      if (isInput) return;
+
+      // Close with E or Space key if not in an arcade game cabinet
+      if (target?.type !== "cabinet") {
+        if (e.code === "KeyE" || e.key === "e" || e.key === "E" || e.code === "Space") {
+          e.preventDefault();
+          e.stopPropagation();
+          onClose("gesture");
+          return;
+        }
+
+        if (e.code === "ArrowDown" || e.key === "ArrowDown") {
+          if (scrollRef.current) {
+            e.preventDefault();
+            scrollRef.current.scrollTop += 120;
+          }
+          return;
+        }
+
+        if (e.code === "ArrowUp" || e.key === "ArrowUp") {
+          if (scrollRef.current) {
+            e.preventDefault();
+            scrollRef.current.scrollTop -= 120;
+          }
+          return;
+        }
+
+        if (e.code === "PageDown" || e.key === "PageDown") {
+          if (scrollRef.current) {
+            e.preventDefault();
+            scrollRef.current.scrollTop += 350;
+          }
+          return;
+        }
+
+        if (e.code === "PageUp" || e.key === "PageUp") {
+          if (scrollRef.current) {
+            e.preventDefault();
+            scrollRef.current.scrollTop -= 350;
+          }
+          return;
+        }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, target, onClose]);
 
-  if (!target || target.type === "sign" || target.type === "kiosk") return null;
+  if (!target || target.type === "sign" || target.type === "kiosk" || target.type === "skill-wall" || target.type === "forge" || target.type === "skills-console") return null;
 
+  const isPostbox = target.type === "postbox";
   const isCabinet = target.type === "cabinet";
-  const podData = !isCabinet ? POD_DETAILS[target.id] : null;
+  const isConsole = target.type === "console";
+  const isInterest = target.type === "interest";
+  const podData = !isPostbox && !isCabinet && !isConsole && !isInterest ? resolvePodDetails(target.id, content) : null;
 
   const cabinetTitle =
     target.id === "mario-run"
@@ -107,6 +333,26 @@ export default function InteractionOverlay({
       ? "← / →: Move | Space: Fire | P: Pause"
       : "← / →: Move | ↑: Rotate | ↓: Soft Drop | Space: Hard Drop | P: Pause";
 
+  const allRepoItems = [...content.products, ...content.projects];
+  const repoPageSize = 8;
+  const totalRepoPages = Math.max(1, Math.ceil(allRepoItems.length / repoPageSize));
+  const currentRepoItems = allRepoItems.slice(
+    consolePage * repoPageSize,
+    (consolePage + 1) * repoPageSize
+  );
+
+  // Dedicated Full-Window Game Modal for Arcade Cabinets (Rule 1 & 2: GameWindow)
+  if (isCabinet) {
+    if (!isOpen) return null;
+    return (
+      <AnimatePresence>
+        {target.id === "mario-run" && <MarioRunner onClose={() => onClose("gesture")} />}
+        {target.id === "space-invaders" && <SpaceInvadersDX onClose={() => onClose("gesture")} />}
+        {target.id === "tetris-matrix" && <BlockMatrix onClose={() => onClose("gesture")} />}
+      </AnimatePresence>
+    );
+  }
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -114,91 +360,427 @@ export default function InteractionOverlay({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 select-none font-mono pointer-events-auto backdrop-blur-md bg-black/80"
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 select-none font-sans pointer-events-auto backdrop-blur-md bg-black/85"
         >
-          {/* Main Modal Card (Using locked palette: #0b1220 at 0.96 opacity, #263349 border) */}
+          {/* Main Modal Card: Compact panel cap max min(720px, 90vw) by 70vh */}
           <motion.div
-            initial={{ scale: 0.92, y: 15 }}
+            role="dialog"
+            data-panel="true"
+            aria-modal="true"
+            aria-label={target.name}
+            initial={{ scale: 0.95, y: 12 }}
             animate={{ scale: 1, y: 0 }}
-            exit={{ scale: 0.92, y: 15 }}
-            transition={{ duration: 0.22, ease: "easeOut" }}
+            exit={{ scale: 0.95, y: 12 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
             style={{
-              backgroundColor: "var(--world-ui-bg, rgba(11, 18, 32, 0.96))",
+              backgroundColor: "var(--world-ui-bg, rgba(12, 16, 28, 0.96))",
               borderColor: "var(--world-ui-border, #263349)",
-              color: "var(--world-ui-text, #f1f5f9)",
-              boxShadow: "0 0 60px rgba(0, 0, 0, 0.9), 0 0 25px rgba(34, 211, 238, 0.15)",
+              color: "var(--world-ui-text, #ffffff)",
+              boxShadow: "0 0 50px rgba(0, 0, 0, 0.95), 0 0 25px rgba(34, 211, 238, 0.15)",
             }}
-            className="relative w-full max-w-2xl rounded-2xl border-2 p-6 flex flex-col gap-5 overflow-hidden"
+            className="relative w-[min(720px,90vw)] max-h-[70vh] rounded-2xl border-2 p-4 sm:p-5 flex flex-col gap-2.5 sm:gap-3 overflow-hidden text-left"
           >
-            {/* Header */}
-            <div className="flex items-start justify-between gap-4 border-b pb-4 border-[var(--world-ui-border,#263349)]">
+            {/* Header: Panel title capped at 24px */}
+            <div className="flex items-center justify-between gap-3 border-b pb-2.5 border-[var(--world-ui-border,#263349)] shrink-0">
               <div className="flex items-center gap-3">
                 <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center border ${
-                    isCabinet
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center border shrink-0 ${
+                    isPostbox
+                      ? "bg-sky-950/80 border-sky-400 text-sky-400"
+                      : isCabinet
                       ? "bg-cyan-950/80 border-[var(--world-ui-accent,#22d3ee)] text-[var(--world-ui-accent,#22d3ee)]"
+                      : isConsole
+                      ? "bg-amber-950/80 border-amber-500 text-amber-400"
+                      : isInterest
+                      ? "bg-emerald-950/80 border-emerald-500 text-emerald-400"
                       : "bg-emerald-950/80 border-emerald-500 text-emerald-400"
                   }`}
                 >
-                  {isCabinet ? <Gamepad2 className="w-5 h-5" /> : <Shield className="w-5 h-5" />}
+                  {isPostbox ? (
+                    <Mail className="w-5 h-5" />
+                  ) : isCabinet ? (
+                    <Gamepad2 className="w-5 h-5" />
+                  ) : isConsole ? (
+                    <Terminal className="w-5 h-5" />
+                  ) : isInterest ? (
+                    target.icon === "Dog" ? (
+                      <Dog className="w-5 h-5" />
+                    ) : target.icon === "Target" ? (
+                      <TargetIcon className="w-5 h-5" />
+                    ) : target.icon === "Gamepad2" ? (
+                      <Gamepad2 className="w-5 h-5" />
+                    ) : target.icon === "Sparkles" ? (
+                      <Sparkles className="w-5 h-5" />
+                    ) : target.icon === "Waves" ? (
+                      <Waves className="w-5 h-5" />
+                    ) : target.icon === "Shield" ? (
+                      <Shield className="w-5 h-5" />
+                    ) : (
+                      <Compass className="w-5 h-5" />
+                    )
+                  ) : (
+                    <Shield className="w-5 h-5" />
+                  )}
                 </div>
                 <div className="flex flex-col">
-                  <span className="text-[10px] uppercase tracking-widest font-bold text-[var(--world-ui-accent,#22d3ee)]">
-                    {isCabinet ? "ARCADE SECTOR // RETRO TERMINAL" : "PROJECT POD // SECURITY DOSSIER"}
+                  <span className="text-[14px] uppercase tracking-wider font-bold text-[var(--world-ui-accent,#22d3ee)] font-sans leading-tight">
+                    {isPostbox
+                      ? CONTACT_FORM_CONFIG.title
+                      : isCabinet
+                      ? "ARCADE SECTOR // RETRO CABINET"
+                      : isConsole
+                      ? "DISTRICT CONSOLE // REPOSITORY CATALOG"
+                      : isInterest
+                      ? "GREEN VALLEY // PERSONAL INTEREST"
+                      : "PROJECT POD // SECURITY DOSSIER"}
                   </span>
-                  <h3 className="text-lg font-heading tracking-wide uppercase font-black text-[var(--world-ui-text,#f1f5f9)]">
-                    {isCabinet ? cabinetTitle : target.name}
+                  <h3 className="text-[20px] sm:text-[22px] max-w-full font-heading tracking-wide uppercase font-black text-[var(--world-ui-text,#ffffff)] leading-tight">
+                    {isPostbox
+                      ? CONTACT_FORM_CONFIG.subtitle
+                      : isCabinet
+                      ? cabinetTitle
+                      : target.name}
                   </h3>
                 </div>
               </div>
 
               <button
-                onClick={onClose}
+                onClick={() => onClose("gesture")}
                 aria-label="Close dialog"
-                className="p-1.5 rounded-lg border border-[var(--world-ui-border,#263349)] hover:bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-muted,#aab6cb)] hover:text-white transition-colors cursor-pointer"
+                className="p-1.5 rounded-xl border border-[var(--world-ui-border,#263349)] hover:bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-muted,#cbd5e1)] hover:text-white transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Body Content */}
-            <div className="flex flex-col gap-4 text-xs leading-relaxed">
-              {isCabinet ? (
+            {/* Body Content (Compact Mode: Body 15px, line-height 1.45, w-full, internal scroll) */}
+            <div
+              ref={scrollRef}
+              data-panel-scroll="true"
+              onWheel={(e) => e.stopPropagation()}
+              className="flex flex-col gap-3 text-[15px] leading-[1.45] w-full text-[var(--world-ui-text,#ffffff)] font-sans max-h-[calc(70vh-140px)] overflow-y-auto overscroll-contain pr-1"
+            >
+              {isPostbox ? (
+                <div className="flex flex-col gap-3">
+                  {contactStatus === "sent" ? (
+                    <div className="flex flex-col items-center justify-center py-6 px-4 text-center gap-3 bg-[var(--world-ui-surface,#131c2e)] rounded-xl border border-[var(--world-ui-border,#263349)]">
+                      <div className="w-12 h-12 rounded-full bg-emerald-950/80 border border-emerald-400 flex items-center justify-center text-emerald-400">
+                        <CheckCircle2 className="w-6 h-6" />
+                      </div>
+                      <h4 className="text-[20px] font-bold text-white uppercase tracking-wide">
+                        {CONTACT_FORM_CONFIG.sentTitle}
+                      </h4>
+                      <p className="text-[15px] text-slate-300 max-w-md">
+                        {CONTACT_FORM_CONFIG.sentMessage}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setContactStatus("idle");
+                          setContactData({
+                            name: "",
+                            email: "",
+                            subject: "",
+                            message: "",
+                            [CONTACT_FORM_CONFIG.honeypotFieldName]: "",
+                          });
+                        }}
+                        className="mt-2 text-[14px] font-bold text-sky-400 hover:text-sky-300 underline cursor-pointer"
+                      >
+                        Send another dispatch →
+                      </button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleContactSubmit} className="flex flex-col gap-3">
+                      {/* Honeypot field (hidden from real users) */}
+                      <div className="hidden" aria-hidden="true">
+                        <input
+                          type="text"
+                          tabIndex={-1}
+                          autoComplete="off"
+                          name={CONTACT_FORM_CONFIG.honeypotFieldName}
+                          value={contactData[CONTACT_FORM_CONFIG.honeypotFieldName as keyof typeof contactData] || ""}
+                          onChange={(e) =>
+                            setContactData((prev) => ({
+                              ...prev,
+                              [CONTACT_FORM_CONFIG.honeypotFieldName]: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+
+                      {/* Error Banner with Retry */}
+                      {contactStatus === "error" && contactErrorMessage && (
+                        <div
+                          role="alert"
+                          className="p-3 rounded-xl bg-red-950/80 border border-red-500/60 flex items-center justify-between gap-3 text-red-200 text-[14px]"
+                        >
+                          <div className="flex items-center gap-2">
+                            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+                            <span>{contactErrorMessage}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setContactStatus("idle")}
+                            className="text-[14px] font-bold text-red-300 hover:text-white underline cursor-pointer shrink-0"
+                          >
+                            Retry
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Grid for Name & Email */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="flex flex-col gap-1.5">
+                          <label
+                            htmlFor="postbox-contact-name"
+                            className="text-[14px] font-bold text-slate-300 flex items-center justify-between"
+                          >
+                            <span>{CONTACT_FORM_CONFIG.fields.name.label} *</span>
+                            <span className="text-slate-500 text-[14px] font-normal">
+                              {contactData.name.length}/{CONTACT_FORM_CONFIG.fields.name.maxLength}
+                            </span>
+                          </label>
+                          <input
+                            id="postbox-contact-name"
+                            type="text"
+                            required
+                            disabled={contactStatus === "sending"}
+                            maxLength={CONTACT_FORM_CONFIG.fields.name.maxLength}
+                            placeholder={CONTACT_FORM_CONFIG.fields.name.placeholder}
+                            value={contactData.name}
+                            onChange={(e) =>
+                              setContactData((prev) => ({ ...prev, name: e.target.value }))
+                            }
+                            className="w-full text-[15px] px-3 py-2 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-colors disabled:opacity-50"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-1.5">
+                          <label
+                            htmlFor="postbox-contact-email"
+                            className="text-[14px] font-bold text-slate-300 flex items-center justify-between"
+                          >
+                            <span>{CONTACT_FORM_CONFIG.fields.email.label} *</span>
+                            <span className="text-slate-500 text-[14px] font-normal">
+                              {contactData.email.length}/{CONTACT_FORM_CONFIG.fields.email.maxLength}
+                            </span>
+                          </label>
+                          <input
+                            id="postbox-contact-email"
+                            type="email"
+                            required
+                            disabled={contactStatus === "sending"}
+                            maxLength={CONTACT_FORM_CONFIG.fields.email.maxLength}
+                            placeholder={CONTACT_FORM_CONFIG.fields.email.placeholder}
+                            value={contactData.email}
+                            onChange={(e) =>
+                              setContactData((prev) => ({ ...prev, email: e.target.value }))
+                            }
+                            className="w-full text-[15px] px-3 py-2 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-colors disabled:opacity-50"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Subject */}
+                      <div className="flex flex-col gap-1.5">
+                        <label
+                          htmlFor="postbox-contact-subject"
+                          className="text-[14px] font-bold text-slate-300 flex items-center justify-between"
+                        >
+                          <span>{CONTACT_FORM_CONFIG.fields.subject.label}</span>
+                          <span className="text-slate-500 text-[14px] font-normal">
+                            {contactData.subject.length}/{CONTACT_FORM_CONFIG.fields.subject.maxLength}
+                          </span>
+                        </label>
+                        <input
+                          id="postbox-contact-subject"
+                          type="text"
+                          disabled={contactStatus === "sending"}
+                          maxLength={CONTACT_FORM_CONFIG.fields.subject.maxLength}
+                          placeholder={CONTACT_FORM_CONFIG.fields.subject.placeholder}
+                          value={contactData.subject}
+                          onChange={(e) =>
+                            setContactData((prev) => ({ ...prev, subject: e.target.value }))
+                          }
+                          className="w-full text-[15px] px-3 py-2 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-colors disabled:opacity-50"
+                        />
+                      </div>
+
+                      {/* Message Content */}
+                      <div className="flex flex-col gap-1.5">
+                        <label
+                          htmlFor="postbox-contact-message"
+                          className="text-[14px] font-bold text-slate-300 flex items-center justify-between"
+                        >
+                          <span>{CONTACT_FORM_CONFIG.fields.message.label} *</span>
+                          <span className="text-slate-500 text-[14px] font-normal">
+                            {contactData.message.length}/{CONTACT_FORM_CONFIG.fields.message.maxLength}
+                          </span>
+                        </label>
+                        <textarea
+                          id="postbox-contact-message"
+                          required
+                          rows={4}
+                          disabled={contactStatus === "sending"}
+                          maxLength={CONTACT_FORM_CONFIG.fields.message.maxLength}
+                          placeholder={CONTACT_FORM_CONFIG.fields.message.placeholder}
+                          value={contactData.message}
+                          onChange={(e) =>
+                            setContactData((prev) => ({ ...prev, message: e.target.value }))
+                          }
+                          className="w-full text-[15px] px-3 py-2 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-colors disabled:opacity-50 resize-y min-h-[96px]"
+                        />
+                      </div>
+
+                      {/* Submit Button & District Indicator */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--world-ui-border,#263349)]">
+                        <div className="flex items-center gap-2 text-[14px] text-slate-400 font-sans">
+                          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                          <span>COMMS TOWER BASE RELAY • PORT 443</span>
+                        </div>
+                        <button
+                          type="submit"
+                          disabled={contactStatus === "sending"}
+                          className="h-10 px-5 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.98] text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-lg shadow-sky-950/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          <Send className="w-4 h-4" />
+                          <span>
+                            {contactStatus === "sending"
+                              ? CONTACT_FORM_CONFIG.submittingText
+                              : CONTACT_FORM_CONFIG.submitButtonText}
+                          </span>
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </div>
+              ) : isCabinet ? (
                 <>
                   {target.id === "mario-run" && <MarioRunner />}
                   {target.id === "space-invaders" && <SpaceInvadersDX />}
                   {target.id === "tetris-matrix" && <BlockMatrix />}
 
-                  {/* Secondary Text Link to Classic Site (Never main action) */}
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-[11px] text-[var(--world-ui-muted,#aab6cb)]">
+                  {/* Controls & Classic Link */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--world-ui-border,#263349)] text-[14px]">
+                    <span className="text-[var(--world-ui-muted,#cbd5e1)] font-sans">
                       Controls: <span className="text-[var(--world-ui-accent,#22d3ee)] font-bold">{controlsHint}</span>
                     </span>
                     <Link
-                      href="/classic#game-terminal"
-                      className="text-[11px] text-[var(--world-ui-muted,#aab6cb)] hover:text-[var(--world-ui-accent,#22d3ee)] underline transition-colors"
+                      href="/classic#games"
+                      className="text-[var(--world-ui-accent,#22d3ee)] hover:underline font-bold transition-colors font-sans"
                     >
                       Open in classic site →
                     </Link>
                   </div>
                 </>
+              ) : isConsole ? (
+                /* Paginated Console Repository Browser */
+                <div className="flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-[14px]">
+                    <span className="text-[var(--world-ui-muted,#cbd5e1)] font-medium">
+                      Showing Page {consolePage + 1} of {totalRepoPages} ({allRepoItems.length} Total Repositories)
+                    </span>
+                    <div className="flex gap-1.5">
+                      <button
+                        onClick={() => setConsolePage((p) => Math.max(0, p - 1))}
+                        disabled={consolePage === 0}
+                        className="p-1 px-2.5 rounded-lg border border-[var(--world-ui-border,#263349)] disabled:opacity-30 hover:bg-[var(--world-ui-bg,#0b1220)] transition-colors cursor-pointer text-[14px]"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => setConsolePage((p) => Math.min(totalRepoPages - 1, p + 1))}
+                        disabled={consolePage >= totalRepoPages - 1}
+                        className="p-1 px-2.5 rounded-lg border border-[var(--world-ui-border,#263349)] disabled:opacity-30 hover:bg-[var(--world-ui-bg,#0b1220)] transition-colors cursor-pointer text-[14px]"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    {currentRepoItems.map((item) => {
+                      const isProduct = "type" in item;
+                      const subtitle = isProduct ? item.type : item.subtitle;
+                      const desc = isProduct ? item.description : item.description.join(" ");
+                      const url = isProduct ? item.url : undefined;
+                      return (
+                        <div
+                          key={item.id}
+                          className="p-3 rounded-xl border border-[var(--world-ui-border,#263349)] bg-[var(--world-ui-surface,#131c2e)] flex flex-col gap-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-[15px] text-[var(--world-ui-text,#ffffff)]">{item.name}</span>
+                            <span className="text-[14px] px-2 py-0.5 rounded bg-[var(--world-ui-bg,#0b1220)] text-[var(--world-ui-accent,#22d3ee)] border border-[var(--world-ui-border,#263349)] font-medium">
+                              {subtitle}
+                            </span>
+                          </div>
+                          <p className="text-[14px] sm:text-[15px] leading-[1.45] text-[var(--world-ui-muted,#cbd5e1)]">{desc}</p>
+                          {url && (
+                            <div className="pt-0.5">
+                              <a
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 text-[14px] text-[var(--world-ui-accent,#22d3ee)] hover:underline font-bold"
+                              >
+                                <span>Source Link</span>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-1.5 border-t border-[var(--world-ui-border,#263349)] flex items-center justify-between text-[14px]">
+                    <span className="text-[var(--world-ui-muted,#cbd5e1)]">
+                      Archive Matrix // Central Artifact Catalog
+                    </span>
+                    <Link
+                      href="/classic#products"
+                      className="text-[var(--world-ui-accent,#22d3ee)] hover:underline font-bold transition-colors"
+                    >
+                      View on classic site →
+                    </Link>
+                  </div>
+                </div>
+              ) : isInterest ? (
+                /* Compact Read-Only Personal Interest Panel */
+                <div className="flex flex-col gap-3">
+                  <div className="p-3.5 sm:p-4 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)]">
+                    <p className="text-[15px] leading-[1.6] text-[var(--world-ui-text,#ffffff)] font-sans">
+                      {target.description || "Scenic observation point nestled along the Green Valley trail network."}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--world-ui-bg,#0b1220)] border border-[var(--world-ui-border,#263349)] text-[14px]">
+                    <span className="text-[var(--world-ui-muted,#cbd5e1)] font-sans">
+                      DISTRICT: <span className="text-emerald-400 font-bold">GREEN VALLEY</span>
+                    </span>
+                    <span className="text-[var(--world-ui-muted,#cbd5e1)] font-sans">
+                      OUTLET: <span className="font-mono text-emerald-400 font-bold">{target.name}</span>
+                    </span>
+                  </div>
+                </div>
               ) : (
                 <>
                   {/* Real Project Pod Content */}
-                  <p className="text-[var(--world-ui-text,#f1f5f9)] text-xs leading-relaxed">
+                  <p className="text-[15px] leading-[1.45] max-w-[68ch] text-[var(--world-ui-text,#ffffff)]">
                     {podData?.summary || "Enterprise security validation and compliance architecture."}
                   </p>
 
-                  <div className="flex flex-col gap-2.5 p-3.5 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-[11px]">
+                  <div className="flex flex-col gap-2 p-3 sm:p-3.5 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-[14px] sm:text-[15px]">
                     <div className="flex justify-between items-center">
-                      <span className="text-[var(--world-ui-muted,#aab6cb)]">ORGANIZATION:</span>
-                      <span className="font-bold text-[var(--world-ui-text,#f1f5f9)]">
+                      <span className="text-[var(--world-ui-muted,#cbd5e1)] font-medium">ORGANIZATION:</span>
+                      <span className="font-bold text-[var(--world-ui-text,#ffffff)]">
                         {podData?.organization || "Electronic Arts"}
                       </span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-[var(--world-ui-muted,#aab6cb)]">ENGINEERING ROLE:</span>
+                      <span className="text-[var(--world-ui-muted,#cbd5e1)] font-medium">ENGINEERING ROLE:</span>
                       <span className="font-bold text-[var(--world-ui-accent,#22d3ee)]">
                         {podData?.role || "QA Engineer"}
                       </span>
@@ -207,7 +789,7 @@ export default function InteractionOverlay({
                       {podData?.tags.map((tag) => (
                         <span
                           key={tag}
-                          className="px-2 py-0.5 rounded text-[10px] bg-[var(--world-ui-bg,#0b1220)] border border-[var(--world-ui-border,#263349)] text-[var(--world-ui-muted,#aab6cb)] font-bold"
+                          className="px-2.5 py-0.5 rounded-md text-[14px] bg-[var(--world-ui-bg,#0b1220)] border border-[var(--world-ui-border,#263349)] text-[var(--world-ui-text,#ffffff)] font-medium font-sans"
                         >
                           {tag}
                         </span>
@@ -216,10 +798,10 @@ export default function InteractionOverlay({
                   </div>
 
                   {podData && (
-                    <div className="flex items-center justify-between pt-2">
+                    <div className="flex items-center justify-between pt-1">
                       <Link
                         href={podData.linkHref}
-                        className="inline-flex items-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold text-[var(--world-ui-bg,#0b1220)] bg-[var(--world-ui-accent,#22d3ee)] hover:brightness-110 transition-all active:scale-95 cursor-pointer shadow-md"
+                        className="inline-flex items-center gap-2 h-[38px] min-h-[38px] px-4 rounded-xl text-[14px] font-bold text-[var(--world-ui-bg,#0b1220)] bg-[var(--world-ui-accent,#22d3ee)] hover:brightness-110 transition-all active:scale-95 cursor-pointer shadow-md font-sans"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                         <span>{podData.linkText}</span>
@@ -230,11 +812,15 @@ export default function InteractionOverlay({
               )}
             </div>
 
-            {/* Footer Status & Escape Hint */}
-            <div className="flex items-center justify-between pt-3 border-t border-[var(--world-ui-border,#263349)] text-[10px] text-[var(--world-ui-muted,#aab6cb)]">
+            {/* Footer Status & Close Hint */}
+            <div className="flex items-center justify-between pt-2 border-t border-[var(--world-ui-border,#263349)] text-[14px] text-[var(--world-ui-muted,#cbd5e1)] shrink-0 font-sans">
               <span>ACTIVE SESSION // SURYA CN 3D</span>
-              <span className="px-2 py-0.5 rounded bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-text,#f1f5f9)] font-bold border border-[var(--world-ui-border,#263349)]">
-                [ ESC TO CLOSE ]
+              <span className="px-3 py-1 rounded-lg bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-text,#ffffff)] font-bold border border-[var(--world-ui-border,#263349)]">
+                {isPostbox
+                  ? "[ESC / GESTURE] CLOSE"
+                  : isCabinet
+                  ? "[ESC / E] CLOSE"
+                  : "[E] CLOSE • [↑/↓/WHEEL] SCROLL"}
               </span>
             </div>
           </motion.div>

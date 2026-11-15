@@ -48,7 +48,7 @@ export default function ContactForm({ onStatusChange }: ContactFormProps = {}) {
   };
 
   const inputClasses = "w-full bg-[var(--bg-primary)] border-2 border-[var(--border)] px-4 py-3 font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-yellow)] transition-colors cursor-text";
-  const labelClasses = "block font-heading text-xs text-[var(--text-secondary)] uppercase tracking-widest mb-2 flex items-center gap-2";
+  const labelClasses = "block font-heading text-[14px] text-[var(--text-secondary)] uppercase tracking-widest mb-2 flex items-center gap-2";
 
   return (
     <>
@@ -71,7 +71,7 @@ export default function ContactForm({ onStatusChange }: ContactFormProps = {}) {
                   setStatus("idle");
                   onStatusChange?.("idle");
                 }}
-                className="px-6 py-2 border-2 border-[var(--border)] hover:border-[var(--accent-yellow)] hover:text-[var(--accent-yellow)] transition-colors uppercase text-xs tracking-widest font-heading"
+                className="px-6 py-2 border-2 border-[var(--border)] hover:border-[var(--accent-yellow)] hover:text-[var(--accent-yellow)] transition-colors uppercase text-[14px] tracking-widest font-heading"
               >
                 Reset Connection
               </button>
@@ -115,7 +115,7 @@ export default function ContactForm({ onStatusChange }: ContactFormProps = {}) {
               </div>
 
               {status === "error" && (
-                <div className="text-[var(--accent-red)] font-mono text-xs animate-pulse">
+                <div className="text-[var(--accent-red)] font-mono text-[14px] animate-pulse">
                   Error: Payload rejected. Ensure your email is valid and reachable.
                 </div>
               )}

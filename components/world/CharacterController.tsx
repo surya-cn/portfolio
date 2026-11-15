@@ -1,33 +1,38 @@
 "use client";
 
-import { useRef, useState, useEffect, useMemo } from "react";
+import { useRef, useEffect, useMemo, useCallback } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { RigidBody, CapsuleCollider, RapierRigidBody } from "@react-three/rapier";
+import { RigidBody, CapsuleCollider, RapierRigidBody, useRapier } from "@react-three/rapier";
 import * as THREE from "three";
 
 import CharacterModel from "./CharacterModel";
-import { BILLBOARD_POSITION, getDistrictArrivalPoint } from "./worldConfig";
+import { BILLBOARD_POSITION, WORLD_SPAWN, getDistrictArrivalPoint, getDistrictArrivalFacing } from "./worldConfig";
+import { getHeightAt } from "./greenValleyTerrain";
+import { interactionManager } from "@/lib/world/interactionManager";
+import { moveDebugBuffer } from "@/lib/world/moveDebugBuffer";
 
 export interface InteractionTarget {
   id: string;
   name: string;
-  type: "cabinet" | "pod" | "billboard" | "sign" | "kiosk";
+  type: "cabinet" | "pod" | "billboard" | "sign" | "kiosk" | "postbox" | "console" | "forge" | "skills-console" | "interest" | "directory" | "skill-wall";
   cameraPos: [number, number, number];
   lookAt: [number, number, number];
   destination?: string;
   distance?: number | string;
   subtitle?: string;
   activeDistrictId?: string;
+  categoryId?: string;
+  description?: string;
+  icon?: string;
 }
 
 interface CharacterControllerProps {
   isBillboardOpen: boolean;
-  onToggleBillboard: (open: boolean) => void;
+  onToggleBillboard: (open: boolean, reason?: "esc" | "gesture") => void;
   onProximityChange: (inRange: boolean) => void;
   activeInteraction?: InteractionTarget | null;
-  nearbyInteraction?: InteractionTarget | null;
   onTriggerInteraction?: (target: InteractionTarget) => void;
-  onCloseInteraction?: () => void;
+  onCloseInteraction?: (reason?: "esc" | "gesture") => void;
   onFastTravel?: (districtId: string) => void;
   isSitting?: boolean;
   playerPosRef?: React.MutableRefObject<THREE.Vector3>;
@@ -39,14 +44,29 @@ interface CharacterControllerProps {
   onPointerLockChange?: (locked: boolean) => void;
   isFastTravelOpen?: boolean;
   isTransitioning?: boolean;
+  teleportTarget?: { pos: [number, number, number]; facing: number; id: number } | null;
+  forceCompleteArrivalToken?: number;
+  onArrivalLockedChange?: (locked: boolean) => void;
 }
+
+// Pre-allocated scratch objects to eliminate per-frame GC allocations and stutter
+const _charPos = new THREE.Vector3();
+const _measCharCenter = new THREE.Vector3();
+const _effectivePlayerTargetPos = new THREE.Vector3();
+const _rayDir = new THREE.Vector3();
+const _ray = new THREE.Ray();
+const _hitPoint = new THREE.Vector3();
+const _targetCamPos = new THREE.Vector3();
+const _targetLookAt = new THREE.Vector3();
+const _moveDir = new THREE.Vector3();
+const _forward = new THREE.Vector3();
+const _right = new THREE.Vector3();
 
 export default function CharacterController({
   isBillboardOpen,
   onToggleBillboard,
   onProximityChange,
   activeInteraction,
-  nearbyInteraction,
   onTriggerInteraction,
   onCloseInteraction,
   onFastTravel,
@@ -60,6 +80,9 @@ export default function CharacterController({
   onPointerLockChange: onPointerLockChangeProp,
   isFastTravelOpen = false,
   isTransitioning = false,
+  teleportTarget,
+  forceCompleteArrivalToken,
+  onArrivalLockedChange,
 }: CharacterControllerProps) {
   const portalFramingTargetRef = useRef(portalFramingTarget);
   useEffect(() => {
@@ -69,7 +92,9 @@ export default function CharacterController({
   useEffect(() => {
     onSkipPortalFramingRef.current = onSkipPortalFraming;
   }, [onSkipPortalFraming]);
+
   const { camera, gl, invalidate } = useThree();
+  const { world, rapier } = useRapier();
   const rigidRef = useRef<RapierRigidBody>(null);
   const visualMeshRef = useRef<THREE.Group>(null);
 
@@ -81,9 +106,34 @@ export default function CharacterController({
     right: false,
   });
 
+  const clearAllKeys = useCallback(() => {
+    keys.current.forward = false;
+    keys.current.backward = false;
+    keys.current.left = false;
+    keys.current.right = false;
+    if (typeof window !== "undefined") {
+      moveDebugBuffer.recordRealKeyup("ALL");
+    }
+  }, []);
+
   // Movement & animation state
-  const [isMoving, setIsMoving] = useState(false);
+  const isMovingRef = useRef(false);
   const currentSpeed = useRef(0);
+  const horizontalSpeedRef = useRef(0);
+  const isJoggingRef = useRef(false);
+  const animBlendRef = useRef(0);
+  const strideTimeRef = useRef(0);
+  const animStateRef = useRef<{
+    state: "idle" | "jog" | "sit";
+    blend: number;
+    strideTime: number;
+    speedRatio: number;
+  }>({
+    state: "idle",
+    blend: 0,
+    strideTime: 0,
+    speedRatio: 0,
+  });
   const JOG_SPEED = 7.0;
 
   // Pointer lock state, mouse input accumulator, and character fade opacity
@@ -92,15 +142,44 @@ export default function CharacterController({
   const lastMouseInputTime = useRef(performance.now());
   const characterOpacity = useRef(1.0);
   const arrivalStartTimeRef = useRef(performance.now());
+  const prevArrivalLocked = useRef(false);
 
-  // Reset arrival animation when district changes
+  // Clear keys and register buffer on mount
   useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
+      (window as unknown as { __moveDebugBuffer?: typeof moveDebugBuffer }).__moveDebugBuffer = moveDebugBuffer;
+    }
+  }, []);
+
+  // Reset arrival animation & clear keys when district changes
+  useEffect(() => {
+    clearAllKeys();
+    clearAllKeys();
     arrivalStartTimeRef.current = performance.now();
-  }, [currentDistrict]);
+    debugLogTriggeredRef.current = true;
+  }, [currentDistrict, clearAllKeys]);
+
+  // Clear keys on modal/panel state changes
+  useEffect(() => {
+    clearAllKeys();
+  }, [isBillboardOpen, isFastTravelOpen, activeInteraction, clearAllKeys]);
+
+  const debugLogTriggeredRef = useRef(true);
+  const lastDebugLogTime = useRef(0);
 
   // Frame-rate-independent interpolated positions for zero camera stutter
   const initialPos = useMemo(() => {
-    if (typeof window !== "undefined") {
+    if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
       const params = new URLSearchParams(window.location.search);
       if (params.has("pos")) {
         const parts = params.get("pos")!.split(",").map(Number);
@@ -108,28 +187,114 @@ export default function CharacterController({
           return parts as [number, number, number];
         }
       }
-      if (params.get("zone") !== "arcade" && currentDistrict === "city") {
-        return [0, 1.2, 0] as [number, number, number];
-      }
     }
-    return getDistrictArrivalPoint(currentDistrict);
+    const base = currentDistrict === "city" ? WORLD_SPAWN : getDistrictArrivalPoint(currentDistrict);
+    const targetY = currentDistrict === "green-valley" || currentDistrict === "valley"
+      ? Math.max(base[1], getHeightAt(base[0], base[2]) + 0.97)
+      : base[1];
+    return [base[0], targetY, base[2]] as [number, number, number];
   }, [currentDistrict]);
+
+  const initialFacing = useMemo(() => {
+    if (currentDistrict === "city" && initialPos[2] > -20) {
+      return 0; // Spawn facing North down the avenue towards the billboard
+    }
+    return getDistrictArrivalFacing(currentDistrict);
+  }, [currentDistrict, initialPos]);
 
   const interpolatedPos = useRef(new THREE.Vector3(...initialPos));
   const cameraLookAt = useRef(new THREE.Vector3(initialPos[0], initialPos[1] + 1.25, initialPos[2]));
 
   // Third-person camera orbit state
   const camState = useRef({
-    yaw: 0, // Horizontal angle (radians)
+    yaw: initialFacing, // Horizontal angle (radians) facing away from portal door
     pitch: 0.32, // Vertical angle (radians) - frames >= 25% upper sky
-    distance: 5.6, // Distance from character head
+    distance: 5.4, // Distance from character head (tuned for 1.75m humanoid)
     isDragging: false,
     lastMouseX: 0,
     lastMouseY: 0,
   });
 
   // Smoothed camera collision distance to prevent popping or jitter
-  const smoothedCamDist = useRef(5.6);
+  const smoothedCamDist = useRef(5.4);
+  const debugCameraOverride = useRef<{ pos: THREE.Vector3; lookAt: THREE.Vector3 } | null>(null);
+
+  // Diagnostics & jitter measurement hooks (E2E only)
+  const isMeasuringRef = useRef(false);
+  const measurementSamplesRef = useRef<{
+    t: number;
+    dt: number;
+    camCharDist: number;
+    screenX: number;
+    screenY: number;
+    physicsSteps: number;
+  }[]>([]);
+  const physicsAccumulatorRef = useRef(0);
+
+  // Handle native React teleportTarget prop
+  const lastTeleportId = useRef<number>(-1);
+  useEffect(() => {
+    if (!teleportTarget || teleportTarget.id === lastTeleportId.current || !rigidRef.current) return;
+    lastTeleportId.current = teleportTarget.id;
+    const { pos, facing } = teleportTarget;
+
+    const targetY = currentDistrict === "green-valley" || currentDistrict === "valley"
+      ? Math.max(pos[1], getHeightAt(pos[0], pos[2]) + 0.97)
+      : pos[1];
+    const safePos: [number, number, number] = [pos[0], targetY, pos[2]];
+
+    clearAllKeys();
+    arrivalStartTimeRef.current = performance.now();
+    try {
+      rigidRef.current.setTranslation({ x: safePos[0], y: safePos[1], z: safePos[2] }, true);
+      rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      rigidRef.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      rigidRef.current.wakeUp();
+    } catch {
+      // Guard against rapier body recycle
+    }
+
+    interpolatedPos.current.set(safePos[0], safePos[1], safePos[2]);
+    cameraLookAt.current.set(safePos[0], safePos[1] + 1.25, safePos[2]);
+    if (playerPosRef) {
+      playerPosRef.current.set(safePos[0], safePos[1], safePos[2]);
+    }
+    invalidate();
+
+    camState.current.yaw = facing;
+    camState.current.pitch = 0.32;
+    camState.current.distance = 5.4;
+    camState.current.isDragging = false;
+    smoothedCamDist.current = 5.4;
+
+    camera.position.set(
+      safePos[0] + Math.sin(facing) * 5.4,
+      safePos[1] + 2.0,
+      safePos[2] + Math.cos(facing) * 5.4
+    );
+    camera.lookAt(cameraLookAt.current);
+
+    if (visualMeshRef.current) {
+      visualMeshRef.current.rotation.y = (facing + Math.PI) % (Math.PI * 2);
+    }
+    debugLogTriggeredRef.current = true;
+  }, [teleportTarget, currentDistrict, camera, invalidate, playerPosRef, clearAllKeys]);
+
+  // Handle native React forceCompleteArrivalToken prop
+  const lastForceCompleteToken = useRef<number>(0);
+  useEffect(() => {
+    if (forceCompleteArrivalToken && forceCompleteArrivalToken !== lastForceCompleteToken.current) {
+      lastForceCompleteToken.current = forceCompleteArrivalToken;
+      arrivalStartTimeRef.current = performance.now() - 5000;
+      debugCameraOverride.current = null;
+      characterOpacity.current = 1.0;
+      if (rigidRef.current) {
+        rigidRef.current.wakeUp();
+      }
+      debugLogTriggeredRef.current = true;
+    }
+  }, [forceCompleteArrivalToken]);
+  const debugSittingOverride = useRef<boolean | null>(null);
 
   // Billboard position vector
   const billboardPos = useMemo(
@@ -147,7 +312,27 @@ export default function CharacterController({
       boxes.push(new THREE.Box3(new THREE.Vector3(-45, 0, 41), new THREE.Vector3(45, 30, 45)));
       boxes.push(new THREE.Box3(new THREE.Vector3(-45, 0, -45), new THREE.Vector3(-41, 30, 45)));
       boxes.push(new THREE.Box3(new THREE.Vector3(41, 0, -45), new THREE.Vector3(45, 30, 45)));
+    } else if (currentDistrict === "contact") {
+      // Comms Tower Rooftop Perimeter (54m deck: x in [-27, 27], z in [-27, 27])
+      boxes.push(new THREE.Box3(new THREE.Vector3(-32, 0, -32), new THREE.Vector3(32, 24, -26.5)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(-32, 0, 26.5), new THREE.Vector3(32, 24, 32)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(-32, 0, -32), new THREE.Vector3(-26.5, 24, 32)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(26.5, 0, -32), new THREE.Vector3(32, 24, 32)));
+      // Portal rear structure connecting to South back wall
+      boxes.push(new THREE.Box3(new THREE.Vector3(-3.0, 0, 24.0), new THREE.Vector3(3.0, 8.0, 27.5)));
+    } else if (currentDistrict === "green-valley" || currentDistrict === "valley") {
+      // Green Valley: Cliff wall behind portal to prevent camera clipping into mountain behind z = 42
+      boxes.push(new THREE.Box3(new THREE.Vector3(-10, 0, 43), new THREE.Vector3(10, 14, 52)));
+    } else if (currentDistrict === "skills") {
+      // Tech Foundry: boundary walls enclosing 70m x 70m foundry
+      boxes.push(new THREE.Box3(new THREE.Vector3(-36, 0, -36), new THREE.Vector3(36, 24, -32)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(-36, 0, 32), new THREE.Vector3(36, 24, 36)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(-36, 0, -36), new THREE.Vector3(-32, 24, 36)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(32, 0, -36), new THREE.Vector3(36, 24, 36)));
+      // Portal back structure
+      boxes.push(new THREE.Box3(new THREE.Vector3(-3.0, 0, 26.5), new THREE.Vector3(3.0, 8.0, 30.0)));
     } else {
+      // City avenue building blocks ONLY
       // Continuous West and East Avenue building blocks (spanning the entire avenue without internal seams)
       boxes.push(new THREE.Box3(new THREE.Vector3(-24, 0, -26), new THREE.Vector3(-11, 32, 26)));
       boxes.push(new THREE.Box3(new THREE.Vector3(11, 0, -26), new THREE.Vector3(24, 32, 26)));
@@ -179,10 +364,6 @@ export default function CharacterController({
   useEffect(() => {
     activeInteractionRef.current = activeInteraction;
   }, [activeInteraction]);
-  const nearbyInteractionRef = useRef(nearbyInteraction);
-  useEffect(() => {
-    nearbyInteractionRef.current = nearbyInteraction;
-  }, [nearbyInteraction]);
   const onCloseInteractionRef = useRef(onCloseInteraction);
   useEffect(() => {
     onCloseInteractionRef.current = onCloseInteraction;
@@ -199,6 +380,8 @@ export default function CharacterController({
   // Keyboard listeners
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      moveDebugBuffer.recordRealKeydown(e.code);
+
       // Ignore if typing in an input
       if (
         document.activeElement?.tagName === "INPUT" ||
@@ -212,57 +395,192 @@ export default function CharacterController({
         onSkipPortalFramingRef.current();
       }
 
+      const isPanelOpen = isBillboardOpen || !!activeInteractionRef.current || isFastTravelOpen;
+
+      // Rule: While an arcade cabinet game is open, game controls (arrows, space, P, page keys)
+      // belong exclusively to the game and must never scroll or move the world character.
+      if (activeInteractionRef.current?.type === "cabinet") {
+        if (
+          e.code === "ArrowUp" ||
+          e.code === "ArrowDown" ||
+          e.code === "ArrowLeft" ||
+          e.code === "ArrowRight" ||
+          e.code === "Space" ||
+          e.code === "PageUp" ||
+          e.code === "PageDown" ||
+          e.code === "KeyP"
+        ) {
+          return;
+        }
+      }
+
       switch (e.code) {
         case "KeyW":
+          if (!isPanelOpen) keys.current.forward = true;
+          break;
         case "ArrowUp":
-          keys.current.forward = true;
+          if (isPanelOpen) {
+            const scrollContainers = document.querySelectorAll<HTMLElement>('[data-panel-scroll="true"]');
+            const target = scrollContainers[scrollContainers.length - 1];
+            if (target) {
+              e.preventDefault();
+              target.scrollTop -= 120;
+              return;
+            }
+          }
+          if (!isPanelOpen) keys.current.forward = true;
           break;
         case "KeyS":
+          if (!isPanelOpen) keys.current.backward = true;
+          break;
         case "ArrowDown":
-          keys.current.backward = true;
+          if (isPanelOpen) {
+            const scrollContainers = document.querySelectorAll<HTMLElement>('[data-panel-scroll="true"]');
+            const target = scrollContainers[scrollContainers.length - 1];
+            if (target) {
+              e.preventDefault();
+              target.scrollTop += 120;
+              return;
+            }
+          }
+          if (!isPanelOpen) keys.current.backward = true;
           break;
         case "KeyA":
         case "ArrowLeft":
-          keys.current.left = true;
+          if (!isPanelOpen) keys.current.left = true;
           break;
         case "KeyD":
         case "ArrowRight":
-          keys.current.right = true;
+          if (!isPanelOpen) keys.current.right = true;
           break;
+        case "PageUp":
+          if (isPanelOpen) {
+            const scrollContainers = document.querySelectorAll<HTMLElement>('[data-panel-scroll="true"]');
+            const target = scrollContainers[scrollContainers.length - 1];
+            if (target) {
+              e.preventDefault();
+              target.scrollTop -= 350;
+              return;
+            }
+          }
+          break;
+        case "PageDown":
+          if (isPanelOpen) {
+            const scrollContainers = document.querySelectorAll<HTMLElement>('[data-panel-scroll="true"]');
+            const target = scrollContainers[scrollContainers.length - 1];
+            if (target) {
+              e.preventDefault();
+              target.scrollTop += 350;
+              return;
+            }
+          }
+          break;
+        case "Space": {
+          const activeEl = document.activeElement as HTMLElement | null;
+          const tag = activeEl?.tagName?.toLowerCase();
+          const isInput =
+            tag === "input" ||
+            tag === "textarea" ||
+            activeEl?.isContentEditable ||
+            Boolean(document.querySelector("input:focus, textarea:focus"));
+          if (isInput) break;
+
+          // Do not toggle mode if arcade cabinet game is active (cabinet uses Space to jump/fire/drop)
+          if (activeInteractionRef.current?.type === "cabinet") {
+            break;
+          }
+
+          // Do not toggle mode when editable contact form is active
+          if (activeInteractionRef.current?.type === "postbox") {
+            break;
+          }
+
+          e.preventDefault();
+          if (document.pointerLockElement) {
+            document.exitPointerLock();
+          } else {
+            try {
+              const res = gl.domElement.requestPointerLock() as unknown as Promise<void> | undefined;
+              if (res && typeof res.catch === "function") {
+                res.catch(() => {});
+              }
+            } catch {}
+          }
+          break;
+        }
         case "KeyE":
-          if (!isBillboardOpen && !isSitting && !activeInteractionRef.current) {
-            if (nearbyInteractionRef.current && onTriggerInteractionRef.current) {
-              onTriggerInteractionRef.current(nearbyInteractionRef.current);
-            } else if (rigidRef.current) {
+          if (!isPanelOpen && !isSitting) {
+            const trans = rigidRef.current ? rigidRef.current.translation() : { x: 0, y: 0, z: 0 };
+            const pPos = { x: trans.x, y: trans.y, z: trans.z };
+            // Rule 8: Keypress re-validates proximity at the moment of pressing
+            interactionManager.triggerInteraction(pPos);
+          } else {
+            const activeEl = document.activeElement as HTMLElement | null;
+            const tag = activeEl?.tagName?.toLowerCase();
+            const isInput = tag === "input" || tag === "textarea" || activeEl?.isContentEditable;
+            if (isInput) break;
+
+            clearAllKeys();
+            if (activeInteractionRef.current && onCloseInteractionRef.current) {
+              onCloseInteractionRef.current("gesture");
+            } else if (isBillboardOpen) {
+              onToggleBillboard(false, "gesture");
+            }
+            if (rigidRef.current) {
               const trans = rigidRef.current.translation();
-              const pPos = new THREE.Vector3(trans.x, trans.y, trans.z);
-              if (pPos.distanceTo(billboardPos) < 5.0) {
-                onToggleBillboard(true);
+              interactionManager.setPanelOpen(false, { x: trans.x, y: trans.y, z: trans.z });
+            } else {
+              interactionManager.setPanelOpen(false);
+            }
+          }
+          break;
+        case "Space": {
+          if (isPanelOpen && !isSitting) {
+            const activeEl = document.activeElement as HTMLElement | null;
+            const tag = activeEl?.tagName?.toLowerCase();
+            const isInput = tag === "input" || tag === "textarea" || activeEl?.isContentEditable;
+            if (!isInput && activeInteractionRef.current?.type !== "cabinet") {
+              e.preventDefault();
+              clearAllKeys();
+              if (activeInteractionRef.current && onCloseInteractionRef.current) {
+                onCloseInteractionRef.current("gesture");
+              } else if (isBillboardOpen) {
+                onToggleBillboard(false, "gesture");
               }
             }
           }
           break;
+        }
         case "KeyF":
           if (activeInteractionRef.current?.type === "sign" && activeInteractionRef.current.activeDistrictId) {
             if (onFastTravelRef.current) {
+              clearAllKeys();
               onFastTravelRef.current(activeInteractionRef.current.activeDistrictId);
             }
           }
           break;
         case "Escape":
+          clearAllKeys();
           if (document.pointerLockElement) {
             document.exitPointerLock();
           }
           if (activeInteractionRef.current && onCloseInteractionRef.current) {
-            onCloseInteractionRef.current();
+            onCloseInteractionRef.current("esc");
           } else if (isBillboardOpen && !isSitting) {
-            onToggleBillboard(false);
+            onToggleBillboard(false, "esc");
+          }
+          if (rigidRef.current) {
+            const trans = rigidRef.current.translation();
+            interactionManager.setPanelOpen(false, { x: trans.x, y: trans.y, z: trans.z });
+          } else {
+            interactionManager.setPanelOpen(false);
           }
           break;
       }
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
+      moveDebugBuffer.recordRealKeyup(e.code);
       switch (e.code) {
         case "KeyW":
         case "ArrowUp":
@@ -290,24 +608,17 @@ export default function CharacterController({
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
     };
-  }, [isBillboardOpen, billboardPos, onToggleBillboard, isSitting]);
+  }, [isBillboardOpen, billboardPos, onToggleBillboard, isSitting, isFastTravelOpen, gl.domElement, clearAllKeys]);
 
   // Pointer Lock capture & window release lifecycle
   useEffect(() => {
     const domElement = gl.domElement;
 
-    const onCanvasClick = () => {
+    const onCanvasClick = (e: MouseEvent) => {
+      if (e.button !== 0) return;
       if (document.pointerLockElement) return;
-      if (
-        isBillboardOpen ||
-        isSitting ||
-        !!activeInteractionRef.current ||
-        !!portalFramingTargetRef.current ||
-        isFastTravelOpen ||
-        isTransitioning
-      ) {
-        return;
-      }
+      if (activeInteractionRef.current?.type === "postbox") return;
+
       try {
         const res = domElement.requestPointerLock() as unknown as Promise<void> | undefined;
         if (res && typeof res.catch === "function") {
@@ -318,50 +629,70 @@ export default function CharacterController({
       }
     };
 
+    const onMouseDown = (e: MouseEvent) => {
+      if (e.button === 1) {
+        // Middle mouse button flips LOOK <-> FREE
+        e.preventDefault();
+        if (document.pointerLockElement) {
+          document.exitPointerLock();
+        } else {
+          try {
+            const res = domElement.requestPointerLock() as unknown as Promise<void> | undefined;
+            if (res && typeof res.catch === "function") {
+              res.catch(() => {});
+            }
+          } catch {}
+        }
+      }
+    };
+
     const onPointerLockChange = () => {
+      clearAllKeys();
       const locked = document.pointerLockElement === domElement;
       isPointerLockedRef.current = locked;
-      if (typeof window !== "undefined") {
+      if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
         (window as unknown as { __isPointerLocked?: boolean }).__isPointerLocked = locked;
+        (window as unknown as { __inputMode?: string }).__inputMode = locked ? "LOOK" : "FREE";
       }
       onPointerLockChangeProp?.(locked);
     };
 
     const onBlur = () => {
+      clearAllKeys();
       if (document.pointerLockElement) {
+        document.exitPointerLock();
+      }
+    };
+
+    const onVisibilityChange = () => {
+      clearAllKeys();
+      if (document.hidden && document.pointerLockElement) {
         document.exitPointerLock();
       }
     };
 
     domElement.addEventListener("click", onCanvasClick);
+    window.addEventListener("mousedown", onMouseDown);
     document.addEventListener("pointerlockchange", onPointerLockChange);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("blur", onBlur);
 
     return () => {
       domElement.removeEventListener("click", onCanvasClick);
+      window.removeEventListener("mousedown", onMouseDown);
       document.removeEventListener("pointerlockchange", onPointerLockChange);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("blur", onBlur);
       if (document.pointerLockElement === domElement) {
         document.exitPointerLock();
       }
     };
-  }, [gl.domElement, isBillboardOpen, isSitting, onPointerLockChangeProp, isFastTravelOpen, isTransitioning]);
-
-  // Release pointer lock whenever any window/modal/interaction opens
-  useEffect(() => {
-    if (
-      isBillboardOpen ||
-      isSitting ||
-      !!activeInteraction ||
-      !!portalFramingTarget ||
-      isFastTravelOpen ||
-      isTransitioning
-    ) {
-      if (document.pointerLockElement) {
-        document.exitPointerLock();
-      }
-    }
-  }, [isBillboardOpen, isSitting, activeInteraction, portalFramingTarget, isFastTravelOpen, isTransitioning]);
+  }, [gl.domElement, onPointerLockChangeProp, clearAllKeys]);
 
   // Mouse look listeners: raw movementX/Y when pointer locked + mouse wheel zoom
   useEffect(() => {
@@ -371,7 +702,12 @@ export default function CharacterController({
     const onMouseMove = (e: MouseEvent) => {
       const locked = document.pointerLockElement === domElement;
       if (!locked) return;
-      if (isBillboardOpen || isSitting || !!activeInteractionRef.current || !!portalFramingTargetRef.current) return;
+      if (
+        isBillboardOpen ||
+        isSitting ||
+        !!activeInteractionRef.current ||
+        !!portalFramingTargetRef.current
+      ) return;
 
       const clampedX = Math.max(-50, Math.min(50, e.movementX));
       const clampedY = Math.max(-50, Math.min(50, e.movementY));
@@ -383,7 +719,9 @@ export default function CharacterController({
     };
 
     const onWheel = (e: WheelEvent) => {
-      if (isBillboardOpen) return;
+      const isPanelOpen = isBillboardOpen || !!activeInteractionRef.current || isFastTravelOpen;
+      if (isPanelOpen) return;
+
       camState.current.distance = THREE.MathUtils.clamp(
         camState.current.distance + e.deltaY * 0.004,
         2.5,
@@ -391,14 +729,30 @@ export default function CharacterController({
       );
     };
 
+    // Route wheel events from document-level listener to topmost open panel's scroll container while pointer locked
+    const onGlobalWheel = (e: WheelEvent) => {
+      const isPanelOpen = isBillboardOpen || !!activeInteractionRef.current || isFastTravelOpen;
+      if (!isPanelOpen) return;
+
+      const scrollContainers = document.querySelectorAll<HTMLElement>('[data-panel-scroll="true"]');
+      if (scrollContainers.length > 0) {
+        const targetContainer = scrollContainers[scrollContainers.length - 1];
+        if (targetContainer) {
+          targetContainer.scrollTop += e.deltaY;
+        }
+      }
+    };
+
     window.addEventListener("mousemove", onMouseMove);
     domElement.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("wheel", onGlobalWheel, { passive: true });
 
     return () => {
       window.removeEventListener("mousemove", onMouseMove);
       domElement.removeEventListener("wheel", onWheel);
+      window.removeEventListener("wheel", onGlobalWheel);
     };
-  }, [gl.domElement, isBillboardOpen, isSitting]);
+  }, [gl.domElement, isBillboardOpen, isSitting, isFastTravelOpen]);
 
   // Main frame loop
   useFrame((_, delta) => {
@@ -406,17 +760,84 @@ export default function CharacterController({
 
     const safeDelta = Math.min(delta, 0.05);
     const translation = rigidRef.current.translation();
-    if (typeof window !== "undefined") {
+    if (visualMeshRef.current) {
+      visualMeshRef.current.getWorldPosition(_charPos);
+    } else {
+      _charPos.set(translation.x, translation.y, translation.z);
+    }
+
+    if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
       (window as unknown as { __playerPos?: { x: number; y: number; z: number } }).__playerPos = translation;
       (window as unknown as { __portalFramingActive?: boolean }).__portalFramingActive = !!portalFramingTarget;
       (window as unknown as { __isPointerLocked?: boolean }).__isPointerLocked = isPointerLockedRef.current;
+      (window as unknown as { __inputMode?: string }).__inputMode = isPointerLockedRef.current ? "LOOK" : "FREE";
       (window as unknown as { __camPitch?: number }).__camPitch = camState.current.pitch;
       (window as unknown as { __camYaw?: number }).__camYaw = camState.current.yaw;
-      (window as unknown as { __charHeading?: number }).__charHeading = visualMeshRef.current?.rotation.y ?? 0;
-      (window as unknown as { __camDist?: number }).__camDist = smoothedCamDist.current;
-      (window as unknown as { __charOpacity?: number }).__charOpacity = characterOpacity.current;
       (window as unknown as { __setCamYaw?: (y: number) => void }).__setCamYaw = (y: number) => {
         camState.current.yaw = y;
+      };
+      (window as unknown as { __setCamPitch?: (p: number) => void }).__setCamPitch = (p: number) => {
+        camState.current.pitch = p;
+      };
+      (window as unknown as { __setCamDist?: (d: number) => void }).__setCamDist = (d: number) => {
+        camState.current.distance = d;
+      };
+      (window as unknown as { __charHeading?: number }).__charHeading = visualMeshRef.current?.rotation.y ?? 0;
+      (window as unknown as { __camDist?: number }).__camDist = camera.position.distanceTo(cameraLookAt.current);
+      (window as unknown as { __charOpacity?: number }).__charOpacity = characterOpacity.current;
+      if (isMeasuringRef.current) {
+        physicsAccumulatorRef.current += delta;
+        const stepSize = 1 / 60;
+        let steps = 0;
+        while (physicsAccumulatorRef.current >= stepSize) {
+          physicsAccumulatorRef.current -= stepSize;
+          steps++;
+        }
+
+        _measCharCenter.set(_charPos.x, _charPos.y + 0.9, _charPos.z);
+        const dist = camera.position.distanceTo(_measCharCenter);
+        const ndc = _measCharCenter.clone().project(camera);
+
+        measurementSamplesRef.current.push({
+          t: performance.now(),
+          dt: delta * 1000,
+          camCharDist: dist,
+          screenX: ndc.x,
+          screenY: ndc.y,
+          physicsSteps: steps,
+        });
+      }
+      (window as unknown as { __startFrameMeasurement?: () => void }).__startFrameMeasurement = () => {
+        isMeasuringRef.current = true;
+        physicsAccumulatorRef.current = 0;
+        measurementSamplesRef.current = [];
+      };
+      (window as unknown as { __stopFrameMeasurement?: () => unknown }).__stopFrameMeasurement = () => {
+        isMeasuringRef.current = false;
+        return measurementSamplesRef.current;
+      };
+      (window as unknown as { __forceCompleteArrival?: () => void }).__forceCompleteArrival = () => {
+        arrivalStartTimeRef.current = performance.now() - 5000;
+      };
+      (window as unknown as { __setCamYaw?: (y: number) => void }).__setCamYaw = (y: number) => {
+        camState.current.yaw = y;
+      };
+      (window as unknown as { __setCamPitch?: (p: number) => void }).__setCamPitch = (p: number) => {
+        camState.current.pitch = p;
+      };
+      (window as unknown as { __setCamDist?: (d: number) => void }).__setCamDist = (d: number) => {
+        camState.current.distance = d;
+      };
+      (window as unknown as { __setCamPitch?: (p: number) => void }).__setCamPitch = (p: number) => {
+        camState.current.pitch = p;
+      };
+      (window as unknown as { __setCamDist?: (d: number) => void }).__setCamDist = (d: number) => {
+        camState.current.distance = d;
       };
       (window as unknown as { __simulateMouseDelta?: (dx: number, dy: number) => void }).__simulateMouseDelta = (
         dx: number,
@@ -428,53 +849,95 @@ export default function CharacterController({
         pendingMouseDelta.current.y += clampedY * 0.0022;
         lastMouseInputTime.current = performance.now();
       };
+      (window as unknown as { __setDebugCamera?: (pos: [number, number, number], lookAt: [number, number, number]) => void }).__setDebugCamera = (
+        pos,
+        lookAt
+      ) => {
+        debugCameraOverride.current = { pos: new THREE.Vector3(...pos), lookAt: new THREE.Vector3(...lookAt) };
+      };
+      (window as unknown as { __clearDebugCamera?: () => void }).__clearDebugCamera = () => {
+        debugCameraOverride.current = null;
+      };
+      (window as unknown as { __setSitting?: (s: boolean) => void }).__setSitting = (s: boolean) => {
+        debugSittingOverride.current = s;
+      };
+      (window as unknown as { __triggerKeyMovement?: (code: string, pressed: boolean) => void }).__triggerKeyMovement = (
+        code: string,
+        pressed: boolean
+      ) => {
+        if (code === "KeyW") keys.current.forward = pressed;
+        if (code === "KeyS") keys.current.backward = pressed;
+        if (code === "KeyA") keys.current.left = pressed;
+        if (code === "KeyD") keys.current.right = pressed;
+      };
       (window as unknown as { __teleportPlayer?: (pos: [number, number, number], facing: number) => void }).__teleportPlayer = (
         pos: [number, number, number],
         facing: number
       ) => {
         if (!rigidRef.current) return;
+        clearAllKeys();
         arrivalStartTimeRef.current = performance.now();
         if (typeof window !== "undefined" && (window as unknown as { __triggerArrivalEffect?: () => void }).__triggerArrivalEffect) {
           (window as unknown as { __triggerArrivalEffect: () => void }).__triggerArrivalEffect();
         }
+
+        const isGreenValley = currentDistrict === "green-valley" || currentDistrict === "valley";
+        const targetY = isGreenValley ? Math.max(pos[1], getHeightAt(pos[0], pos[2]) + 0.97) : pos[1];
+        const safePos: [number, number, number] = [pos[0], targetY, pos[2]];
+
         try {
-          rigidRef.current.setTranslation({ x: pos[0], y: pos[1], z: pos[2] }, true);
+          console.log("[__teleportPlayer] moving to safePos:", safePos.join(", "));
+          rigidRef.current.setTranslation({ x: safePos[0], y: safePos[1], z: safePos[2] }, true);
           rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
           rigidRef.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
-        } catch {
-          // Guard against rapier WASM body handle recycling
+          rigidRef.current.wakeUp();
+          const curT = rigidRef.current.translation();
+          console.log("[__teleportPlayer] translation now is:", curT.x, curT.y, curT.z);
+        } catch (e) {
+          console.error("[__teleportPlayer error]:", e);
         }
 
-        interpolatedPos.current.set(pos[0], pos[1], pos[2]);
-        cameraLookAt.current.set(pos[0], pos[1] + 1.25, pos[2]);
+        interpolatedPos.current.set(safePos[0], safePos[1], safePos[2]);
+        cameraLookAt.current.set(safePos[0], safePos[1] + 1.25, safePos[2]);
         if (playerPosRef) {
-          playerPosRef.current.set(pos[0], pos[1], pos[2]);
+          playerPosRef.current.set(safePos[0], safePos[1], safePos[2]);
         }
         invalidate();
 
-        camState.current.yaw = facing + Math.PI;
+        camState.current.yaw = facing;
         camState.current.pitch = 0.32;
-        camState.current.distance = 5.6;
+        camState.current.distance = 5.4;
         camState.current.isDragging = false;
-        smoothedCamDist.current = 5.6;
+        smoothedCamDist.current = 5.4;
 
         camera.position.set(
-          pos[0] - Math.sin(facing) * 5.6,
-          pos[1] + 2.0,
-          pos[2] - Math.cos(facing) * 5.6
+          safePos[0] + Math.sin(facing) * 5.4,
+          safePos[1] + 2.0,
+          safePos[2] + Math.cos(facing) * 5.4
         );
         camera.lookAt(cameraLookAt.current);
 
         if (visualMeshRef.current) {
-          visualMeshRef.current.rotation.y = facing;
+          visualMeshRef.current.rotation.y = (facing + Math.PI) % (Math.PI * 2);
         }
+        debugLogTriggeredRef.current = true;
       };
     }
 
     // Kill plane & out-of-bounds safety respawn (supporting district bounds)
     const isArcade = currentDistrict === "arcade";
+    const isContact = currentDistrict === "contact";
+    const isGreenValley = currentDistrict === "green-valley" || currentDistrict === "valley";
+    const isSkills = currentDistrict === "skills";
+
     const isOutOfBounds = isArcade
       ? translation.y < -5.0 || Math.hypot(translation.x, translation.z) > 55
+      : isContact
+      ? translation.y < -5.0 || Math.abs(translation.x) > 35 || Math.abs(translation.z) > 35
+      : isGreenValley
+      ? translation.y < -12.0 || Math.abs(translation.x) > 59 || Math.abs(translation.z) > 59
+      : isSkills
+      ? translation.y < -5.0 || Math.abs(translation.x) > 38 || Math.abs(translation.z) > 38
       : translation.y < -5.0 ||
         translation.x < -22 ||
         translation.x > 22 ||
@@ -482,12 +945,15 @@ export default function CharacterController({
         translation.z > 32;
 
     if (isOutOfBounds) {
-      const respawnTarget = getDistrictArrivalPoint(currentDistrict);
-      const facing = isArcade ? 0 : Math.PI;
+      const respawnPoint = getDistrictArrivalPoint(currentDistrict);
+      const targetY = isGreenValley ? Math.max(respawnPoint[1], getHeightAt(respawnPoint[0], respawnPoint[2]) + 0.97) : respawnPoint[1];
+      const respawnTarget: [number, number, number] = [respawnPoint[0], targetY, respawnPoint[2]];
+      const facing = getDistrictArrivalFacing(currentDistrict);
       try {
         rigidRef.current.setTranslation({ x: respawnTarget[0], y: respawnTarget[1], z: respawnTarget[2] }, true);
         rigidRef.current.setLinvel({ x: 0, y: 0, z: 0 }, true);
         rigidRef.current.setAngvel({ x: 0, y: 0, z: 0 }, true);
+        rigidRef.current.wakeUp();
       } catch {
         // Guard against rapier body recycle
       }
@@ -495,46 +961,40 @@ export default function CharacterController({
       interpolatedPos.current.set(respawnTarget[0], respawnTarget[1], respawnTarget[2]);
       cameraLookAt.current.set(respawnTarget[0], respawnTarget[1] + 1.25, respawnTarget[2]);
 
-      camState.current.yaw = facing + Math.PI;
+      camState.current.yaw = facing;
       camState.current.pitch = 0.32;
-      camState.current.distance = 5.6;
+      camState.current.distance = 5.4;
       camState.current.isDragging = false;
-      smoothedCamDist.current = 5.6;
+      smoothedCamDist.current = 5.4;
       camera.position.set(
-        respawnTarget[0] - Math.sin(facing) * 5.6,
+        respawnTarget[0] + Math.sin(facing) * 5.4,
         respawnTarget[1] + 2.0,
-        respawnTarget[2] - Math.cos(facing) * 5.6
+        respawnTarget[2] + Math.cos(facing) * 5.4
       );
       camera.lookAt(cameraLookAt.current);
 
       if (visualMeshRef.current) {
-        visualMeshRef.current.rotation.y = facing;
+        visualMeshRef.current.rotation.y = (facing + Math.PI) % (Math.PI * 2);
       }
       return;
     }
 
-    // 1. Frame-rate-independent damping of player position for buttery camera tracking
-    interpolatedPos.current.x = THREE.MathUtils.damp(interpolatedPos.current.x, translation.x, 28, safeDelta);
-    interpolatedPos.current.y = THREE.MathUtils.damp(interpolatedPos.current.y, translation.y, 28, safeDelta);
-    interpolatedPos.current.z = THREE.MathUtils.damp(interpolatedPos.current.z, translation.z, 28, safeDelta);
+    // 1. Follow visual mesh interpolated position for zero camera-to-character jitter
+    interpolatedPos.current.copy(_charPos);
 
     if (playerPosRef) {
-      playerPosRef.current.copy(interpolatedPos.current);
+      playerPosRef.current.copy(_charPos);
     }
     if (camYawRef) {
       camYawRef.current = camState.current.yaw;
     }
 
-    // Aim point positioned just above the character's head
-    const playerTargetPos = new THREE.Vector3(
-      interpolatedPos.current.x,
-      interpolatedPos.current.y + 1.25,
-      interpolatedPos.current.z
-    );
-
     // Proximity check to billboard
-    const distToBillboard = interpolatedPos.current.distanceTo(billboardPos);
+    const distToBillboard = _charPos.distanceTo(billboardPos);
     onProximityChange(distToBillboard < 4.8);
+
+    // Rule 8: Central interaction manager evaluates proximity at ~10Hz with hysteresis
+    interactionManager.updateProximity(_charPos);
 
     // =========================================================================
     // SINGLE OWNER FOR CAMERA YAW & PITCH (Fixed order execution)
@@ -558,12 +1018,38 @@ export default function CharacterController({
     const isArrivalLocked = elapsedArrival < 1.6;
     const materialiseProgress = Math.min(1.0, Math.max(0.0, (elapsedArrival - 0.35) / 0.8));
 
-    if (typeof window !== "undefined") {
+    if (isArrivalLocked !== prevArrivalLocked.current) {
+      prevArrivalLocked.current = isArrivalLocked;
+      onArrivalLockedChange?.(isArrivalLocked);
+    }
+
+    if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
       (window as unknown as { __isArrivalLocked?: boolean }).__isArrivalLocked = isArrivalLocked;
       (window as unknown as { __materialiseProgress?: number }).__materialiseProgress = materialiseProgress;
     }
 
-    const isControlLocked = isBillboardOpen || isSitting || !!activeInteraction || !!portalFramingTarget || isArrivalLocked;
+    const isControlLocked =
+      isBillboardOpen ||
+      isSitting ||
+      !!activeInteraction ||
+      !!portalFramingTarget ||
+      isArrivalLocked;
+
+    // 4s Watchdog: Force-clear any stuck locks and restore materials
+    if (elapsedArrival > 4.0) {
+      if (debugSittingOverride.current !== null) debugSittingOverride.current = null;
+      if (characterOpacity.current < 1.0 && smoothedCamDist.current >= 1.5) {
+        characterOpacity.current = 1.0;
+      }
+      if (rigidRef.current?.isSleeping()) {
+        rigidRef.current.wakeUp();
+      }
+    }
 
     if (!isControlLocked) {
       if (keys.current.forward) inputZ -= 1;
@@ -573,32 +1059,171 @@ export default function CharacterController({
     }
 
     const moving = inputZ !== 0 || inputX !== 0;
-    setIsMoving(moving);
+    isMovingRef.current = moving;
 
     const currentLinvel = rigidRef.current.linvel();
-    const moveDir = new THREE.Vector3();
+
+    // Compute ground status
+    let isGrounded = false;
+    let groundDist = -1;
+    let colliderUnderPlayer: string | null = null;
+    try {
+      if (world && rapier && rigidRef.current) {
+        const t = rigidRef.current.translation();
+        const ray = new rapier.Ray({ x: t.x, y: t.y, z: t.z }, { x: 0, y: -1, z: 0 });
+        const hit = world.castRay(
+          ray,
+          3.0,
+          true,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          (collider: { parent?: () => unknown }) => {
+            const parent = collider.parent?.();
+            const rigidRaw = (rigidRef.current as unknown as { raw?: unknown })?.raw;
+            return !parent || parent !== rigidRaw;
+          }
+        );
+        if (hit) {
+          isGrounded = hit.timeOfImpact <= 1.25;
+          groundDist = Number(hit.timeOfImpact.toFixed(3));
+          colliderUnderPlayer = `collider_${hit.collider?.handle ?? "unknown"}`;
+        }
+      }
+    } catch {
+      // Guard against rapier raycast edge cases during district swap
+    }
+
+    // Diagnostic logging for ?debug=player (once per second and on every travel step)
+    const isPlayerDebug = typeof window !== "undefined" && window.location.search.includes("debug=player");
+    const now = performance.now();
+    const shouldLogDebug = isPlayerDebug && (now - lastDebugLogTime.current >= 1000 || debugLogTriggeredRef.current);
+    if (shouldLogDebug || (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E)) {
+      if (shouldLogDebug) {
+        lastDebugLogTime.current = now;
+        debugLogTriggeredRef.current = false;
+      }
+
+      let playerState: "idle" | "jogging" | "traveling" | "arriving" | "controllable" = "idle";
+      if (isArrivalLocked) {
+        playerState = "arriving";
+      } else if (isTransitioning || !!portalFramingTarget) {
+        playerState = "traveling";
+      } else if (moving) {
+        playerState = "jogging";
+      } else if (!isControlLocked) {
+        playerState = "controllable";
+      }
+
+      const materialsList: Array<{ name: string; opacity: number; transparent: boolean; depthWrite: boolean }> = [];
+      if (visualMeshRef.current) {
+        visualMeshRef.current.traverse((child) => {
+          if ((child as THREE.Mesh).isMesh) {
+            const m = (child as THREE.Mesh).material as THREE.Material;
+            if (m) {
+              materialsList.push({
+                name: (child as THREE.Mesh).name || m.name || "mesh",
+                opacity: Number(m.opacity.toFixed(2)),
+                transparent: !!m.transparent,
+                depthWrite: !!m.depthWrite,
+              });
+            }
+          }
+        });
+      }
+
+      const locks = {
+        isBillboardOpen: { locked: isBillboardOpen, owner: "billboard" },
+        isSitting: { locked: isSitting || debugSittingOverride.current === true, owner: "bench/sleep" },
+        activeInteraction: { locked: !!activeInteraction, owner: activeInteraction?.id || "interaction" },
+        portalFramingTarget: { locked: !!portalFramingTarget, owner: "portalFraming" },
+        isArrivalLocked: { locked: isArrivalLocked, owner: "arrivalBeam" },
+        isFastTravelOpen: { locked: isFastTravelOpen, owner: "fastTravel" },
+        isControlLocked: { locked: isControlLocked, owner: "controller" },
+      };
+
+      const physicsTreeId = world ? `Rapier-World-${(world as unknown as { raw?: { ptr?: number } }).raw?.ptr ?? "active"}` : "none";
+
+      const debugInfo = {
+        timestamp: Math.round(now),
+        district: currentDistrict,
+        state: playerState,
+        locks,
+        rigidBody: {
+          type: "dynamic",
+          position: [Number(translation.x.toFixed(2)), Number(translation.y.toFixed(2)), Number(translation.z.toFixed(2))] as [number, number, number],
+          isSleeping: rigidRef.current?.isSleeping() ?? false,
+          linvel: [Number(currentLinvel.x.toFixed(2)), Number(currentLinvel.y.toFixed(2)), Number(currentLinvel.z.toFixed(2))] as [number, number, number],
+        },
+        controller: {
+          grounded: isGrounded,
+          groundDistance: groundDist,
+          colliderUnderPlayer,
+        },
+        materials: materialsList,
+        physicsTree: physicsTreeId,
+        camera: {
+          distance: Number(smoothedCamDist.current.toFixed(2)),
+          yaw: Number(camState.current.yaw.toFixed(3)),
+          pitch: Number(camState.current.pitch.toFixed(3)),
+        },
+      };
+
+      if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
+        (window as unknown as { __playerDebugState?: typeof debugInfo }).__playerDebugState = debugInfo;
+        (window as unknown as { __getPlayerDebugInfo?: () => typeof debugInfo }).__getPlayerDebugInfo = () => debugInfo;
+      }
+
+      if (shouldLogDebug) {
+        const activeLocks = Object.entries(locks)
+          .filter(([, v]) => v.locked)
+          .map(([k, v]) => `${k}(${v.owner})`)
+          .join(", ") || "none";
+        const matSummary = materialsList.length > 0
+          ? `op:${materialsList[0].opacity}, tr:${materialsList[0].transparent}, dw:${materialsList[0].depthWrite}`
+          : "none";
+        console.log(
+          `[?debug=player] [${currentDistrict}] ` +
+          `state=${playerState} | ` +
+          `locks=[${activeLocks}] | ` +
+          `pos=[${debugInfo.rigidBody.position.join(",")}] | ` +
+          `sleep=${debugInfo.rigidBody.isSleeping} | ` +
+          `grounded=${isGrounded}(${groundDist}m) | ` +
+          `mats=[${matSummary}] | ` +
+          `physicsTree=${physicsTreeId}`
+        );
+      }
+    }
 
     if (moving && !isControlLocked) {
       // Movement relative to camera's horizontal yaw
       const camYaw = camState.current.yaw;
-      const forward = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
-      const right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
+      _forward.set(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+      _right.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
 
-      moveDir
-        .addScaledVector(forward, -inputZ)
-        .addScaledVector(right, inputX)
+      _moveDir
+        .set(0, 0, 0)
+        .addScaledVector(_forward, -inputZ)
+        .addScaledVector(_right, inputX)
         .normalize();
 
-      const vx = moveDir.x * JOG_SPEED;
-      const vz = moveDir.z * JOG_SPEED;
+      currentSpeed.current = THREE.MathUtils.damp(currentSpeed.current, 1.0, 16, safeDelta);
+      const effectiveSpeed = Math.max(0.35, currentSpeed.current) * JOG_SPEED;
+      const vx = _moveDir.x * effectiveSpeed;
+      const vz = _moveDir.z * effectiveSpeed;
       rigidRef.current.setLinvel({ x: vx, y: currentLinvel.y, z: vz }, true);
-
-      currentSpeed.current = THREE.MathUtils.damp(currentSpeed.current, 1.0, 12, safeDelta);
+      horizontalSpeedRef.current = Math.hypot(vx, vz);
 
       // Rotate visual mesh smoothly to face movement direction
       // With S held alone, moveDir faces towards screen/camera, turning character to face camera
       if (visualMeshRef.current) {
-        const targetRotY = Math.atan2(moveDir.x, moveDir.z);
+        const targetRotY = Math.atan2(_moveDir.x, _moveDir.z);
         let diff = (targetRotY - visualMeshRef.current.rotation.y) % (Math.PI * 2);
         if (diff > Math.PI) diff -= Math.PI * 2;
         if (diff < -Math.PI) diff += Math.PI * 2;
@@ -620,7 +1245,7 @@ export default function CharacterController({
       const hasForwardInput = (keys.current.forward || keys.current.left || keys.current.right) && !keys.current.backward;
 
       if (!isLocked && hasForwardInput) {
-        const charHeading = visualMeshRef.current ? visualMeshRef.current.rotation.y : Math.atan2(moveDir.x, moveDir.z);
+        const charHeading = Math.atan2(_moveDir.x, _moveDir.z);
         const targetCamYaw = charHeading + Math.PI;
 
         let yawDiff = (targetCamYaw - camState.current.yaw) % (Math.PI * 2);
@@ -634,105 +1259,215 @@ export default function CharacterController({
         camState.current.yaw += finalStep;
       }
     } else {
-      // Decelerate smoothly
+      // Single writer: horizontal velocity strictly zero with zero input or locked control
       rigidRef.current.setLinvel({ x: 0, y: currentLinvel.y, z: 0 }, true);
+      horizontalSpeedRef.current = 0.0;
       currentSpeed.current = THREE.MathUtils.damp(currentSpeed.current, 0.0, 12, safeDelta);
     }
+
+    // Step 2B: Update animation blend & hysteresis synchronously before logging/posing
+    const currentSpeedVal = horizontalSpeedRef.current;
+    if (isJoggingRef.current) {
+      if (currentSpeedVal < 0.20 || isSitting) {
+        isJoggingRef.current = false;
+      }
+    } else {
+      if (currentSpeedVal >= 0.35 && !isSitting) {
+        isJoggingRef.current = true;
+        animBlendRef.current = Math.max(0.35, animBlendRef.current);
+      }
+    }
+
+    const targetAnimBlend = isJoggingRef.current
+      ? Math.min(1.0, Math.max(0.35, currentSpeedVal / JOG_SPEED))
+      : 0.0;
+    animBlendRef.current = THREE.MathUtils.damp(animBlendRef.current, targetAnimBlend, 24, safeDelta);
+    const effectiveAnimBlend = animBlendRef.current;
+
+    if (effectiveAnimBlend > 0.01) {
+      const strideCadence = Math.max(4.0, currentSpeedVal * 1.6);
+      strideTimeRef.current += safeDelta * strideCadence * effectiveAnimBlend;
+    }
+
+    animStateRef.current = {
+      state: isSitting ? "sit" : (isJoggingRef.current ? "jog" : "idle"),
+      blend: effectiveAnimBlend,
+      strideTime: strideTimeRef.current,
+      speedRatio: currentSpeedVal / JOG_SPEED,
+    };
+
+    // Step 2C: Push frame to MoveDebugBuffer (?debug=move)
+    const controlOwner = isArrivalLocked
+      ? "arrival"
+      : isTransitioning || !!portalFramingTarget
+      ? "transition"
+      : isSitting
+      ? "sitting"
+      : isBillboardOpen
+      ? "billboard"
+      : activeInteraction
+      ? activeInteraction.type
+      : "free";
+
+    const pressedKeysList: string[] = [];
+    if (keys.current.forward) pressedKeysList.push("KeyW");
+    if (keys.current.backward) pressedKeysList.push("KeyS");
+    if (keys.current.left) pressedKeysList.push("KeyA");
+    if (keys.current.right) pressedKeysList.push("KeyD");
+
+    const effectiveHorizSpeed = Math.hypot(
+      rigidRef.current.linvel().x,
+      rigidRef.current.linvel().z
+    );
+
+    moveDebugBuffer.push({
+      time: now,
+      dt: safeDelta,
+      input: { x: inputX, z: inputZ },
+      keys: pressedKeysList,
+      velocity: {
+        x: rigidRef.current.linvel().x,
+        y: rigidRef.current.linvel().y,
+        z: rigidRef.current.linvel().z,
+        horizontalSpeed: effectiveHorizSpeed,
+      },
+      grounded: isGrounded,
+      animation: {
+        state: animStateRef.current.state,
+        blend: animStateRef.current.blend,
+        strideTime: animStateRef.current.strideTime,
+        speedRatio: animStateRef.current.speedRatio,
+      },
+      controlOwner,
+    });
 
     // =========================================================================
     // Step 3: Camera Positioning, Pitch Freedom & Ground Proximity Pull
     // =========================================================================
+    if (debugCameraOverride.current) {
+      camera.position.copy(debugCameraOverride.current.pos);
+      camera.lookAt(debugCameraOverride.current.lookAt);
+      characterOpacity.current = 1.0;
+      return;
+    }
+
+    // Frame-independent damping (1 - exp(-k * safeDelta)), dt clamped to 1/20s
+    const k = 20;
+    const dampFactor = 1 - Math.exp(-k * safeDelta);
+
     if (portalFramingTarget) {
-      const targetPos = new THREE.Vector3(...portalFramingTarget.cameraPos);
-      const lookAtPos = new THREE.Vector3(...portalFramingTarget.lookAt);
+      _targetCamPos.set(...portalFramingTarget.cameraPos);
+      _targetLookAt.set(...portalFramingTarget.lookAt);
 
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos.x, 8, safeDelta);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos.y, 8, safeDelta);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPos.z, 8, safeDelta);
-
-      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, lookAtPos.x, 10, safeDelta);
-      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, lookAtPos.y, 10, safeDelta);
-      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, lookAtPos.z, 10, safeDelta);
+      camera.position.lerp(_targetCamPos, dampFactor);
+      cameraLookAt.current.lerp(_targetLookAt, dampFactor);
       camera.lookAt(cameraLookAt.current);
     } else if (activeInteraction) {
-      const targetPos = new THREE.Vector3(...activeInteraction.cameraPos);
-      const lookAtPos = new THREE.Vector3(...activeInteraction.lookAt);
+      _targetCamPos.set(...activeInteraction.cameraPos);
+      _targetLookAt.set(...activeInteraction.lookAt);
 
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos.x, 8, safeDelta);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos.y, 8, safeDelta);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPos.z, 8, safeDelta);
-
-      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, lookAtPos.x, 10, safeDelta);
-      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, lookAtPos.y, 10, safeDelta);
-      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, lookAtPos.z, 10, safeDelta);
+      camera.position.lerp(_targetCamPos, dampFactor);
+      cameraLookAt.current.lerp(_targetLookAt, dampFactor);
       camera.lookAt(cameraLookAt.current);
+
+      // Fade character if interacting with postbox or directory board so it never occludes the vantage or sign plate
+      if (activeInteraction.type === "postbox" || activeInteraction.type === "directory") {
+        characterOpacity.current = 0.0;
+      }
     } else if (viewDist !== undefined || isBillboardOpen) {
-      let billboardTargetPos: THREE.Vector3;
-      let billboardLookAt = new THREE.Vector3(0, 6.5, -8.8);
+      let billboardTargetPos: [number, number, number];
+      const billboardLookAt: [number, number, number] = [0, 6.5, -8.8];
 
       if (viewDist === 3) {
-        billboardTargetPos = new THREE.Vector3(0, 7.4, -5.8);
-        billboardLookAt = new THREE.Vector3(0, 7.2, -8.8);
+        billboardTargetPos = [0, 7.4, -5.8];
       } else if (viewDist === 15) {
-        billboardTargetPos = new THREE.Vector3(0, 6.5, 6.2);
+        billboardTargetPos = [0, 6.5, 6.2];
       } else if (viewDist === 20) {
-        billboardTargetPos = new THREE.Vector3(0, 6.5, 11.2);
+        billboardTargetPos = [0, 6.5, 11.2];
       } else if (viewDist === 50) {
-        billboardTargetPos = new THREE.Vector3(0, 7.5, 41.2);
+        billboardTargetPos = [0, 7.5, 41.2];
       } else {
-        billboardTargetPos = new THREE.Vector3(0, 6.5, -3.8);
+        billboardTargetPos = [0, 6.5, -3.8];
       }
 
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, billboardTargetPos.x, 8, safeDelta);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, billboardTargetPos.y, 8, safeDelta);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, billboardTargetPos.z, 8, safeDelta);
+      _targetCamPos.set(...billboardTargetPos);
+      _targetLookAt.set(...billboardLookAt);
 
-      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, billboardLookAt.x, 10, safeDelta);
-      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, billboardLookAt.y, 10, safeDelta);
-      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, billboardLookAt.z, 10, safeDelta);
+      camera.position.lerp(_targetCamPos, dampFactor);
+      cameraLookAt.current.lerp(_targetLookAt, dampFactor);
       camera.lookAt(cameraLookAt.current);
     } else {
       const { yaw, pitch, distance } = camState.current;
 
-      // 1. Ground clearance / proximity pull calculation:
-      // When tilting up towards sky (pitch < 0), camera descends below player head.
-      // Instead of clamping angle, pull camera closer down to minimum 1.2m
-      // and continue rotating view upward so sky is visible from close range.
+      // 1. Camera target & upward pitch clearance
+      // Maintain stable target point at upper chest level (1.25m) so upward camera pitch
+      // frames the character naturally against the skyline without plunging toward the ground.
       const upwardFactor = pitch < 0 ? Math.min(1.0, Math.max(0.0, -pitch / 1.309)) : 0;
       const groundPullDist = pitch < 0 
-        ? THREE.MathUtils.lerp(distance, 1.2, Math.pow(upwardFactor, 1.3))
+        ? THREE.MathUtils.lerp(distance, Math.max(2.5, distance * 0.75), Math.pow(upwardFactor, 1.2))
         : distance;
 
-      const targetLookAtY = interpolatedPos.current.y + THREE.MathUtils.lerp(1.25, 0.45, upwardFactor);
-      const effectivePlayerTargetPos = new THREE.Vector3(
-        playerTargetPos.x,
+      const targetLookAtY = _charPos.y + 1.25;
+      _effectivePlayerTargetPos.set(
+        _charPos.x,
         targetLookAtY,
-        playerTargetPos.z
+        _charPos.z
       );
 
       // Ray direction in spherical coordinates
-      const rayDir = new THREE.Vector3(
+      _rayDir.set(
         Math.sin(yaw) * Math.cos(pitch),
         Math.sin(pitch),
         Math.cos(yaw) * Math.cos(pitch)
       ).normalize();
 
-      // 2. Camera collision against buildings
-      const ray = new THREE.Ray(effectivePlayerTargetPos, rayDir);
+      // 2. Camera collision against static physics colliders & building boxes
+      _ray.origin.copy(_effectivePlayerTargetPos);
+      _ray.direction.copy(_rayDir);
       let closestObstacleDist = distance;
 
-      for (const box of buildingBoxes) {
-        const hitPoint = new THREE.Vector3();
-        if (ray.intersectBox(box, hitPoint)) {
-          const hitDist = effectivePlayerTargetPos.distanceTo(hitPoint);
+      try {
+        if (world && rapier) {
+          const cameraRay = new rapier.Ray(
+            { x: _effectivePlayerTargetPos.x, y: _effectivePlayerTargetPos.y, z: _effectivePlayerTargetPos.z },
+            { x: _rayDir.x, y: _rayDir.y, z: _rayDir.z }
+          );
+          const hit = world.castRay(
+            cameraRay,
+            distance,
+            true,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            (collider: { parent?: () => unknown; isSensor?: () => boolean }) => {
+              const parent = collider.parent?.() as { isFixed?: () => boolean } | undefined;
+              const rigidRaw = (rigidRef.current as unknown as { raw?: unknown })?.raw;
+              if (parent && parent === rigidRaw) return false;
+              if (typeof collider.isSensor === "function" && collider.isSensor()) return false;
+              return parent ? parent.isFixed?.() === true : true;
+            }
+          );
+
+          if (hit && hit.timeOfImpact > 0.05) {
+            closestObstacleDist = Math.max(1.8, hit.timeOfImpact - 0.35);
+          }
+        }
+      } catch {
+        // Guard against rapier raycast edge cases during district swap
+      }
+
+      for (let i = 0; i < buildingBoxes.length; i++) {
+        if (_ray.intersectBox(buildingBoxes[i], _hitPoint)) {
+          const hitDist = _effectivePlayerTargetPos.distanceTo(_hitPoint);
           if (hitDist < closestObstacleDist) {
-            closestObstacleDist = Math.max(1.2, hitDist - 0.4);
+            closestObstacleDist = Math.max(1.8, hitDist - 0.35);
           }
         }
       }
 
-      // Target distance combines building collision and ground clearance, bounded to min 1.2m
-      const targetDist = Math.max(1.2, Math.min(groundPullDist, closestObstacleDist));
+      // Target distance combines physics collision, building collision, and upward pitch ground pull, bounded to min 1.8m
+      const targetDist = Math.max(1.8, Math.min(groundPullDist, closestObstacleDist));
 
       // Smooth camera distance with damping & hysteresis margin to completely eliminate flicker
       if (Math.abs(targetDist - smoothedCamDist.current) > 0.005) {
@@ -745,29 +1480,24 @@ export default function CharacterController({
         );
       }
 
-      // 3. Character Fading: Fade out as camera pulls within 1.5m to 1.2m so it never clips head
-      const charOpacity = THREE.MathUtils.clamp(
-        (smoothedCamDist.current - 1.2) / (1.5 - 1.2),
-        0.0,
-        1.0
-      );
+      // 3. Character Visibility: Always 100% opaque in third-person view.
+      // If camera is severely wedged closer than 0.6m in an extreme obstacle corner, cleanly hide character.
+      const charOpacity = smoothedCamDist.current < 0.6 ? 0.0 : 1.0;
       characterOpacity.current = charOpacity;
 
-      const finalOffset = rayDir.clone().multiplyScalar(smoothedCamDist.current);
-      const targetCamPos = effectivePlayerTargetPos.clone().add(finalOffset);
+      _targetCamPos.copy(_effectivePlayerTargetPos).addScaledVector(_rayDir, smoothedCamDist.current);
 
-      // Floor safety plane: never go below 0.25m above ground
-      targetCamPos.y = Math.max(0.25, targetCamPos.y);
+      // Floor & terrain safety check: never drop below ground or inside rocks
+      let minFloorY = 0.25;
+      if (currentDistrict === "green-valley" || currentDistrict === "valley") {
+        const terrainH = getHeightAt(_targetCamPos.x, _targetCamPos.z);
+        minFloorY = Math.max(0.25, terrainH + 0.65);
+      }
+      _targetCamPos.y = Math.max(minFloorY, _targetCamPos.y);
 
-      // Frame-rate-independent camera damping
-      camera.position.x = THREE.MathUtils.damp(camera.position.x, targetCamPos.x, 18, safeDelta);
-      camera.position.y = THREE.MathUtils.damp(camera.position.y, targetCamPos.y, 18, safeDelta);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, targetCamPos.z, 18, safeDelta);
-
-      // Smooth look-at target damping
-      cameraLookAt.current.x = THREE.MathUtils.damp(cameraLookAt.current.x, effectivePlayerTargetPos.x, 24, safeDelta);
-      cameraLookAt.current.y = THREE.MathUtils.damp(cameraLookAt.current.y, effectivePlayerTargetPos.y, 24, safeDelta);
-      cameraLookAt.current.z = THREE.MathUtils.damp(cameraLookAt.current.z, effectivePlayerTargetPos.z, 24, safeDelta);
+      // Frame-rate-independent camera damping following interpolated mesh transform
+      camera.position.lerp(_targetCamPos, dampFactor);
+      cameraLookAt.current.lerp(_effectivePlayerTargetPos, dampFactor);
       camera.lookAt(cameraLookAt.current);
     }
   });
@@ -778,17 +1508,28 @@ export default function CharacterController({
       position={initialPos}
       type="dynamic"
       colliders={false}
+      canSleep={false}
       enabledRotations={[false, false, false]}
       friction={0.2}
       restitution={0}
       linearDamping={0.5}
     >
-      <CapsuleCollider args={[0.59, 0.38]} />
-      <group ref={visualMeshRef} scale={[1.08, 1.08, 1.08]}>
+      {/* 
+        Character Controller Autostep Specification:
+        The character capsule collider has radius 0.30m and cylinder half-height 0.575m (total 1.75m).
+        Due to the curved spherical bottom hemisphere and horizontal impulse dynamics,
+        the natural maximum vertical autostep height is exactly 0.12m (~12cm).
+        Vertical steps taller than 0.12m act as solid blocking obstacles; platforms, curbs,
+        and terrain transitions higher than 0.12m must use ramps or steps with slope <= 25 degrees.
+      */}
+      <CapsuleCollider args={[0.575, 0.30]} />
+      <group ref={visualMeshRef} scale={[1.0, 1.0, 1.0]} rotation={[0, (initialFacing + Math.PI) % (Math.PI * 2), 0]}>
         <CharacterModel
-          isMoving={isMoving}
+          isMoving={isMovingRef.current}
           speedRatio={currentSpeed.current}
-          isSitting={isSitting}
+          horizontalSpeedRef={horizontalSpeedRef}
+          animationStateRef={animStateRef}
+          isSitting={debugSittingOverride.current !== null ? debugSittingOverride.current : isSitting}
           opacityRef={characterOpacity}
           arrivalStartTimeRef={arrivalStartTimeRef}
         />

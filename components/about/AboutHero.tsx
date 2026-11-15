@@ -63,7 +63,7 @@ export default function AboutHero() {
         transition={{ duration: 1, delay: 1.2 }}
         className="mt-16 flex flex-col items-center gap-2 text-[var(--text-secondary)]"
       >
-        <span className="text-xs font-mono tracking-widest uppercase opacity-70">Scroll to Decrypt</span>
+        <span className="text-[14px] font-mono tracking-widest uppercase opacity-70">Scroll to Decrypt</span>
         <motion.div
           animate={{ y: [0, 8, 0] }}
           transition={{ repeat: Infinity, duration: 1.5, ease: "easeInOut" }}

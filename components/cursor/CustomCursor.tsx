@@ -2,21 +2,34 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { motion, useMotionValue } from "framer-motion";
 
 export default function CustomCursor() {
+  const pathname = usePathname();
+  const isClassic = Boolean(pathname?.startsWith("/classic"));
+
   const [isMounted, setIsMounted] = useState(false);
   const [isCoarse, setIsCoarse] = useState(false);
   const [shouldReduceMotion, setShouldReduceMotion] = useState(false);
   const [isPointer, setIsPointer] = useState(false);
   const [isClicked, setIsClicked] = useState(false);
   const [isPointerLocked, setIsPointerLocked] = useState(false);
+  const [isOverPanel, setIsOverPanel] = useState(false);
 
   // Use motion values to completely bypass React state re-renders for mouse position
   const cursorX = useMotionValue(-100);
   const cursorY = useMotionValue(-100);
 
   useEffect(() => {
+    // Rule 4: Sword cursor is strictly scoped to /classic only.
+    // In /world and the gate (/), use the native default OS cursor.
+    if (!isClassic) {
+      document.documentElement.classList.remove("cursor-sword");
+      document.body.style.cursor = "auto";
+      return;
+    }
+
     const coarseMedia = window.matchMedia("(pointer: coarse)");
     const motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -29,10 +42,13 @@ export default function CustomCursor() {
     setIsMounted(true);
 
     if (coarseMedia.matches) {
+      document.documentElement.classList.remove("cursor-sword");
+      document.body.style.cursor = "auto";
       return; // Touch device: preserve native touch behavior, do not render or hide cursor
     }
 
-    // Hide native cursor for fine pointer devices
+    // Enable sword cursor mode on classic site for fine pointer devices
+    document.documentElement.classList.add("cursor-sword");
     document.body.style.cursor = "none";
 
     const moveCursor = (e: MouseEvent) => {
@@ -47,6 +63,13 @@ export default function CustomCursor() {
     const handleMouseOver = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target) return;
+
+      const isPanel = Boolean(
+        target.closest(
+          '[role="dialog"], [data-panel="true"], [data-easter-egg-modal="true"], .world-panel'
+        )
+      );
+      setIsOverPanel(isPanel);
 
       const isClickable = Boolean(
         target.closest(
@@ -78,12 +101,13 @@ export default function CustomCursor() {
       document.removeEventListener("pointerlockchange", handlePointerLockChange);
       coarseMedia.removeEventListener?.("change", updateMedia);
       motionMedia.removeEventListener?.("change", updateMedia);
+      document.documentElement.classList.remove("cursor-sword");
       document.body.style.cursor = "auto";
     };
-  }, [cursorX, cursorY]);
+  }, [cursorX, cursorY, isClassic]);
 
-  // Unmount completely on touch / coarse pointer devices or while pointer locked in 3D scene
-  if (!isMounted || isCoarse || isPointerLocked) return null;
+  // If not on classic site, touch / coarse pointer, pointer locked, or over modal panels, unmount
+  if (!isClassic || !isMounted || isCoarse || isPointerLocked || isOverPanel) return null;
 
   // Pixel Sword from public asset (hotspot at top-left tip)
   const PixelSword = (

@@ -7,6 +7,7 @@ import { useTheme } from "@/components/layout/ThemeProvider";
 import DOMPurify from "isomorphic-dompurify";
 import { useRetroAudio } from "@/hooks/useRetroAudio";
 import BreakOverlay from "@/components/ui/BreakOverlay";
+import { SKILL_CATEGORIES, PRODUCTS } from "@/lib/content";
 
 interface Log {
   text: string | React.ReactNode;
@@ -25,7 +26,7 @@ export default function CommandPalette() {
             <span className="text-[var(--accent-yellow)] [text-shadow:2px_2px_0_var(--accent-purple)]">LGXD </span>
             <span className="text-[var(--accent-purple)] [text-shadow:2px_2px_0_var(--accent-yellow)]">Terminal</span>
           </div>
-          <div className="text-xs text-green-500/60 font-mono tracking-widest uppercase mt-2">
+          <div className="text-[14px] text-green-500/70 font-mono tracking-widest uppercase mt-2">
             The Lazy Genius XD Interactive Shell
           </div>
         </div>
@@ -169,7 +170,7 @@ export default function CommandPalette() {
 
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-  }, []);
+  }, [ensureCtxRunning]);
 
   useEffect(() => {
     if (isOpen && !isBooting && inputRef.current) {
@@ -317,13 +318,7 @@ export default function CommandPalette() {
       pushLog("-> Type 'cd games' to enter the collection.", "raw");
     },
     skills: () => {
-      const skillsList = [
-        "JIRA", "TestRail", "Confluence", "Git", "PlayStation DevKit", "Xbox Manager",
-        "Ring 0 / Kernel", "WinDbg", "CheatEngine", "ProcMon", "VMWare",
-        "Charles Proxy", "ADB", "Wireshark", "ironSource", "GORT",
-        "TRC", "PMATS", "GDPR", "CCPA", "COPPA",
-        "Python", "C", "C#"
-      ];
+      const skillsList = SKILL_CATEGORIES.flatMap((c) => c.skills);
       let i = 0;
       const id = setInterval(() => {
         if (i >= skillsList.length) {
@@ -336,17 +331,16 @@ export default function CommandPalette() {
       intervalsRef.current.push(id);
     },
     projects: () => {
-      const projs = [
-        { name: "ReflexNet", url: "https://github.com/surya-cn/ReflexNet" },
-        { name: "PPM", url: "https://github.com/surya-cn/PPM" },
-        { name: "Autofi", url: "https://github.com/surya-cn/autofi" },
-        { name: "Golmal", url: "https://github.com/surya-cn/golmal" },
-        { name: "OpenFck", url: "https://github.com/surya-cn/OpenFck" },
-        { name: "PerfAudit", url: "https://github.com/surya-cn/PerfAudit" }
-      ];
-      pushLog("My Side Projects:", "info");
-      projs.forEach(p => {
-        pushLog(<div className="ml-4">- <a href={p.url} target="_blank" className="underline text-blue-400 hover:text-blue-300">{p.name}</a></div>, "raw");
+      pushLog("My Side & Featured Projects:", "info");
+      PRODUCTS.forEach((p) => {
+        if (p.url) {
+          pushLog(
+            <div className="ml-4">
+              - <a href={p.url} target="_blank" rel="noopener noreferrer" className="underline text-blue-400 hover:text-blue-300">{p.name}</a>: {p.description}
+            </div>,
+            "raw"
+          );
+        }
       });
     },
     resume: () => {
@@ -360,7 +354,7 @@ export default function CommandPalette() {
           pushLog("[####################] 100%", "success");
           clearInterval(id);
           setTimeout(() => {
-             pushLog("Status: 200 OK - Download initiated", "success");
+             pushLog("Status: 200 OK - Download initiated (if local resume is present). For direct contact: suryankapali9@gmail.com", "success");
              const link = document.createElement('a');
              link.href = '/resume.pdf';
              link.download = 'Surya_CN_Resume.pdf';
@@ -711,10 +705,10 @@ export default function CommandPalette() {
                   <>
                     {showHint && (
                       <div className="absolute top-2 right-2 z-50 bg-[var(--bg-primary)] border-2 border-[var(--border)] px-2 py-1 flex items-center gap-2 shadow-pixel">
-                        <span className="font-mono text-[var(--text-primary)] text-[10px] tracking-widest">
+                        <span className="font-mono text-[var(--text-primary)] text-[14px] tracking-widest">
                           ↑↑↓↓←→←→
                         </span>
-                        <button onClick={() => setShowHint(false)} className="text-green-500/50 hover:text-green-400 font-mono text-[10px]">
+                        <button onClick={() => setShowHint(false)} className="text-green-500/50 hover:text-green-400 font-mono text-[14px]">
                           X
                         </button>
                       </div>

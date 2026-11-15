@@ -12,6 +12,7 @@ import GlobalBackground from "@/components/layout/GlobalBackground";
 import AquariumOverlay from "@/components/ui/AquariumOverlay";
 import MemeStamps from "@/components/ui/MemeStamps";
 import ModeSwitcher from "@/components/ui/ModeSwitcher";
+import DebugUiReport from "@/components/world/DebugUiReport";
 
 const pressStart = Press_Start_2P({ 
   weight: "400",
@@ -115,6 +116,7 @@ export default function RootLayout({
             <FloatingBadge />
             <AquariumOverlay />
             <MemeStamps />
+            {process.env.NEXT_PUBLIC_E2E && <DebugUiReport />}
             
             {children}
           </LenisProvider>

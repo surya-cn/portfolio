@@ -1,9 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, forwardRef } from "react";
 import { RigidBody, CylinderCollider, CuboidCollider } from "@react-three/rapier";
 import * as THREE from "three";
-import { RoadMilestoneDef } from "./worldConfig";
+import {
+  RoadMilestoneDef,
+  CITY_WAYFINDING_CONFIG,
+  getCityWayfindingPosition,
+} from "./worldConfig";
+import { DISTRICTS } from "@/lib/content";
 
 // =========================================================================
 // TEXTURE GENERATION & CACHING (Module singletons for 0 GPU memory leaks)
@@ -299,14 +304,23 @@ function createSpawnWayfindingTexture(distanceText: string = "56 M"): THREE.Text
   ctx.font = "bold 18px monospace";
   ctx.fillText("SECTOR TRANSIT GATEWAYS", 30, 215);
 
+  const activeDistricts = Object.values(DISTRICTS)
+    .filter((d) => d.id !== "city" && d.badge !== "COMING SOON")
+    .map((d) => d.name.toUpperCase());
+  const dormantDistricts = Object.values(DISTRICTS)
+    .filter((d) => d.id !== "city" && d.badge === "COMING SOON")
+    .map((d) => d.name.toUpperCase());
+
   ctx.fillStyle = "#67e8f9";
   ctx.font = "16px monospace";
-  ctx.fillText("• ARCADE DISTRICT (ACTIVE)", 30, 245);
-  ctx.fillText("• FOUNDRY & VALLEY (EXPANSION)", 30, 272);
+  const activeLine = `• ACTIVE: ${activeDistricts.join(", ")}`;
+  const dormantLine = `• COMING SOON: ${dormantDistricts.join(", ")}`;
+  ctx.fillText(activeLine.length > 36 ? activeLine.slice(0, 35) + "…" : activeLine, 30, 245);
+  ctx.fillText(dormantLine.length > 36 ? dormantLine.slice(0, 35) + "…" : dormantLine, 30, 272);
 
-  // Proximity prompt reminder
-  ctx.fillStyle = "#475569";
-  ctx.font = "bold 14px monospace";
+  // Proximity prompt reminder (Type scale minimum >= 14px)
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "bold 15px monospace";
   ctx.textAlign = "right";
   ctx.fillText("[E] READ SIGN", 480, 298);
 
@@ -323,19 +337,25 @@ function getSpawnWayfindingTexture(distanceText: string = "56 M"): THREE.Texture
   return CACHED_SPAWN_WAYFINDING_TEX;
 }
 
-export function SpawnWayfindingSign({
-  position = [4.5, 0.2, -1.5],
-  rotationY = 0,
-  distanceText = "56 M",
-}: {
-  position?: [number, number, number];
-  rotationY?: number;
-  distanceText?: string;
-}) {
+export const SpawnWayfindingSign = forwardRef<
+  THREE.Group,
+  {
+    position?: [number, number, number];
+    rotationY?: number;
+    distanceText?: string;
+  }
+>(function SpawnWayfindingSign(
+  { position, rotationY, distanceText = "56 M" },
+  ref
+) {
+  const actualPos = position || getCityWayfindingPosition();
+  const actualRotY = rotationY !== undefined ? rotationY : CITY_WAYFINDING_CONFIG.facing;
   const texture = useMemo(() => getSpawnWayfindingTexture(distanceText), [distanceText]);
 
   return (
-    <group position={position} rotation={[0, rotationY, 0]}>
+    <group ref={ref} position={actualPos} rotation={[0, actualRotY, 0]}>
+      {/* Explicit child anchor node at front reading face */}
+      <group name="interaction-anchor" position={[0, 1.2, 0.4]} />
       {/* Dual Steel Mounting Posts - Mounted strictly behind the sign plate at z = -0.08 */}
       <RigidBody type="fixed" colliders={false} position={[0, 1.9, -0.08]}>
         <CuboidCollider args={[0.9, 1.9, 0.15]} />
@@ -367,16 +387,16 @@ export function SpawnWayfindingSign({
       {/* Main Sign Plate (Mounted in front of posts at z = 0, y = 3.2m, facing +Z): ZERO pole overlap! */}
       <mesh position={[0, 3.2, 0]}>
         <boxGeometry args={[1.9, 1.15, 0.05]} />
-        <meshStandardMaterial color="#1e293b" metalness={0.8} roughness={0.3} />
+        <meshStandardMaterial color="#3b4759" metalness={0.7} roughness={0.3} />
       </mesh>
-      {/* Front Face Plane */}
+      {/* Front Face Plane (Double-sided to guarantee zero backface culling) */}
       <mesh position={[0, 3.2, 0.028]}>
         <planeGeometry args={[1.86, 1.11]} />
-        <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
+        <meshBasicMaterial map={texture} toneMapped={false} fog={false} side={THREE.DoubleSide} />
       </mesh>
     </group>
   );
-}
+});
 
 // =========================================================================
 // 1. SPAWN DIRECTIONAL SIGNPOST (Zero pole overlap; side mounting arms)

@@ -257,7 +257,7 @@ export default function MemeStamps() {
                     backgroundImage: "repeating-linear-gradient(45deg, rgba(255,255,255,0.1) 0px, rgba(255,255,255,0.1) 2px, transparent 2px, transparent 6px)"
                   }}
                 >
-                  <div className="absolute top-0.5 right-1 text-xs font-bold text-[#1e293b] bg-white/80 px-1 rounded-sm tracking-wider">
+                  <div className="absolute top-0.5 right-1 text-[14px] font-bold text-[#1e293b] bg-white/80 px-1 rounded-sm tracking-wider">
                     {template.country}
                   </div>
                   

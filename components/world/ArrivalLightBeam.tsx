@@ -60,8 +60,8 @@ export default function ArrivalLightBeam({
   const particlesRef = useRef<THREE.Points>(null);
   const startTimeRef = useRef<number>(performance.now());
 
-  // Set window beam center for automated alignment verification and provide trigger hook
-  if (typeof window !== "undefined") {
+  // Set window beam center for automated alignment verification and provide trigger hook (E2E only)
+  if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
     (window as unknown as { __arrivalBeamCenter?: [number, number] }).__arrivalBeamCenter = [
       position[0],
       position[2],
@@ -196,6 +196,9 @@ export default function ArrivalLightBeam({
           side={THREE.DoubleSide}
           depthWrite={false}
           toneMapped={false}
+          polygonOffset={true}
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
         />
       </mesh>
 

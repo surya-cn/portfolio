@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import { Trophy, Pause, Play } from "lucide-react";
 import { useKonami } from "./useKonami";
 import ReflexNetModal from "./ReflexNetModal";
+import GameWindow from "./GameWindow";
 import { ARCADE_STORAGE_KEYS } from "./arcadeConfig";
 
 // =========================================================================
@@ -115,7 +116,7 @@ function rotateMatrix(mat: number[][]): number[][] {
   return res;
 }
 
-export default function BlockMatrix() {
+export default function BlockMatrix({ onClose }: { onClose?: () => void } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const [score, setScore] = useState(0);
@@ -622,46 +623,54 @@ export default function BlockMatrix() {
   }, [checkCollision, isKonamiOpen, saveHighScore]);
 
   return (
-    <div className="flex flex-col gap-3 font-mono select-none">
-      {/* CRT Bezel Display */}
-      <div
-        className="relative w-full rounded-xl overflow-hidden border-2 border-[var(--world-ui-border)] shadow-[inset_0_0_25px_rgba(0,0,0,0.95)] flex justify-center bg-[#070c16]"
-        onClick={() => {
-          if (isGameOver) restartGame();
-        }}
+    <>
+      <GameWindow
+        title="Block Matrix"
+        subtitle="Falling Polyominoes Puzzle"
+        aspectRatio={400 / 360}
+        onClose={onClose || (() => {})}
+        headerRight={
+          <div className="flex items-center gap-2">
+            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-[var(--world-ui-warning,#fbbf24)] text-[14px] font-bold font-mono">
+              <Trophy className="w-3.5 h-3.5" />
+              <span>BEST: {highScore.toLocaleString()}</span>
+            </div>
+            <div className="hidden md:flex items-center px-2 py-1 rounded bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-amber-400 text-[14px] font-bold font-mono">
+              LINES: {lines}
+            </div>
+            <div className="hidden md:flex items-center px-2 py-1 rounded bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-emerald-400 text-[14px] font-bold font-mono">
+              LVL {level}
+            </div>
+          </div>
+        }
+        controlsHint="[←/→] Move • [↑] Rotate • [↓] Drop • [SPACE] Hard Drop • [P] Pause"
+        footerCenter={
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setIsPaused((prev) => !prev)}
+              className="flex items-center gap-1.5 min-h-[30px] px-2.5 py-0.5 rounded border border-[var(--world-ui-border,#263349)] hover:bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-accent,#22d3ee)] cursor-pointer text-[14px] font-bold font-mono transition-colors"
+            >
+              {isPaused ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
+              <span>{isPaused ? "RESUME" : "PAUSE [P]"}</span>
+            </button>
+            <div className="text-[var(--world-ui-muted,#cbd5e1)] text-[14px] font-mono hidden sm:inline-block">
+              {isGameOver ? "MATRIX OVERFLOW" : `SCORE: ${score.toLocaleString()}`}
+            </div>
+          </div>
+        }
       >
         <canvas
           ref={canvasRef}
           width={400}
           height={360}
-          className="max-w-full h-auto block select-none bg-[#070c16]"
+          onClick={() => {
+            if (isGameOver) restartGame();
+          }}
+          className="w-full h-full block select-none bg-[#070c16] cursor-pointer"
+          style={{ imageRendering: "pixelated" }}
         />
-
-        {/* Subtle Scanline Overlay */}
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(18,16,16,0)_50%,rgba(0,0,0,0.25)_50%)] bg-[length:100%_4px] opacity-30" />
-      </div>
-
-      {/* High Score & Status Bar */}
-      <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[var(--world-ui-surface)] border border-[var(--world-ui-border)] text-xs">
-        <div className="flex items-center gap-2 text-[var(--world-ui-warning)] font-bold">
-          <Trophy className="w-4 h-4" />
-          <span>BEST SCORE: {highScore.toLocaleString()}</span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setIsPaused((prev) => !prev)}
-            className="flex items-center gap-1.5 px-2 py-0.5 rounded border border-[var(--world-ui-border)] hover:bg-[var(--world-ui-bg)] text-[var(--world-ui-accent)] cursor-pointer text-[11px]"
-          >
-            {isPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
-            <span>{isPaused ? "RESUME" : "PAUSE [P]"}</span>
-          </button>
-
-          <div className="text-[var(--world-ui-muted)] hidden sm:block">
-            {isGameOver ? "GAME OVER" : isPaused ? "PAUSED" : `SCORE: ${score.toLocaleString()} | LVL: ${level} | LINES: ${lines}`}
-          </div>
-        </div>
-      </div>
+      </GameWindow>
 
       {/* ReflexNet Easter Egg Modal */}
       <ReflexNetModal
@@ -671,6 +680,6 @@ export default function BlockMatrix() {
           setIsPaused(false);
         }}
       />
-    </div>
+    </>
   );
 }
