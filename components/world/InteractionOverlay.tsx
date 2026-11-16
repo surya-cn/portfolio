@@ -113,11 +113,15 @@ export default function InteractionOverlay({
   const subjectInputRef = useRef<HTMLInputElement>(null);
   const messageInputRef = useRef<HTMLTextAreaElement>(null);
 
-  // Success auto-close timer (exactly 2.0s), then trigger cinematic
+  // Success auto-close timer (exactly 1.0s), then trigger cinematic
   useEffect(() => {
     let timer: NodeJS.Timeout | null = null;
+    let didTrigger = false;
+
     if (contactStatus === "sent") {
-      timer = setTimeout(() => {
+      const trigger = () => {
+        if (didTrigger) return;
+        didTrigger = true;
         onClose("gesture");
         setContactStatus("idle");
         setContactData({
@@ -135,11 +139,17 @@ export default function InteractionOverlay({
           currentCamPos,
           currentLookAt,
         });
-      }, 2000);
+      };
+
+      timer = setTimeout(trigger, 1000);
+
+      return () => {
+        if (timer) clearTimeout(timer);
+        if (!didTrigger) {
+          trigger();
+        }
+      };
     }
-    return () => {
-      if (timer) clearTimeout(timer);
-    };
   }, [contactStatus, onClose]);
 
   // Reset form status when modal closes so re-interacting is always ready for a new dispatch
@@ -336,8 +346,8 @@ export default function InteractionOverlay({
       const isInput = tag === "input" || tag === "textarea" || activeEl?.isContentEditable;
 
       if (e.key === "Escape" || e.code === "Escape") {
-        // Esc closes only when not sending
-        if (target?.type === "postbox" && contactStatus === "sending") {
+        // Esc closes only when not sending or sent
+        if (target?.type === "postbox" && (contactStatus === "sending" || contactStatus === "sent")) {
           e.preventDefault();
           return;
         }
@@ -356,6 +366,9 @@ export default function InteractionOverlay({
 
       // Close with E or Space key if not in an arcade game cabinet
       if (target?.type !== "cabinet") {
+        if (target?.type === "postbox" && (contactStatus === "sending" || contactStatus === "sent")) {
+          return;
+        }
         if (e.code === "KeyE" || e.key === "e" || e.key === "E" || e.code === "Space") {
           e.preventDefault();
           e.stopPropagation();
@@ -398,7 +411,7 @@ export default function InteractionOverlay({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, target, onClose]);
+  }, [isOpen, target, onClose, contactStatus]);
 
   if (
     !target ||
@@ -560,10 +573,10 @@ export default function InteractionOverlay({
 
               <button
                 onClick={() => {
-                  if (isPostbox && contactStatus === "sending") return;
+                  if (isPostbox && (contactStatus === "sending" || contactStatus === "sent")) return;
                   onClose("gesture");
                 }}
-                disabled={isPostbox && contactStatus === "sending"}
+                disabled={isPostbox && (contactStatus === "sending" || contactStatus === "sent")}
                 aria-label="Close dialog"
                 className="p-1.5 rounded-xl border border-[var(--world-ui-border,#263349)] hover:bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-muted,#cbd5e1)] hover:text-white transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
               >
@@ -776,11 +789,11 @@ export default function InteractionOverlay({
                       type="button"
                       data-testid="postbox-close-btn"
                       onClick={() => {
-                        if (contactStatus !== "sending") {
+                        if (contactStatus !== "sending" && contactStatus !== "sent") {
                           onClose("gesture");
                         }
                       }}
-                      disabled={contactStatus === "sending"}
+                      disabled={contactStatus === "sending" || contactStatus === "sent"}
                       className="h-9 px-3.5 rounded-xl border border-[var(--world-ui-border,#263349)] bg-[var(--world-ui-surface,#131c2e)] hover:bg-slate-800 text-[var(--world-ui-text,#ffffff)] text-[14px] font-bold transition-all disabled:opacity-40 cursor-pointer"
                     >
                       Close (Esc)
