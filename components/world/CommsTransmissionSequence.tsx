@@ -5,7 +5,6 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import {
   commsTransmissionStore,
-  useCommsTransmission,
 } from "@/lib/world/commsTransmissionStore";
 import {
   COMMS_CINEMATIC_SPECS,
@@ -74,7 +73,6 @@ export default function CommsTransmissionSequence({
   onModulateTowerLighting,
 }: CommsTransmissionSequenceProps) {
   const { camera } = useThree();
-  const { isActive, energy, beamHeight, beamOpacity, flashIntensity } = useCommsTransmission();
 
   // Root group positioned at Tower Anchor
   const rootRef = useRef<THREE.Group>(null);
@@ -126,8 +124,21 @@ export default function CommsTransmissionSequence({
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+
+    // Populate UVs for ribbons (U: 0 at left edge, 1 at right edge; V: 0 to 1 along length)
+    let uvIdx = 0;
+    for (let a = 0; a < numArcs; a++) {
+      for (let s = 0; s < segs; s++) {
+        const v = s / (segs - 1);
+        uvs[uvIdx++] = 0;
+        uvs[uvIdx++] = v;
+        uvs[uvIdx++] = 1;
+        uvs[uvIdx++] = v;
+      }
+    }
     geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
     geo.setIndex(new THREE.BufferAttribute(indices, 1));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 20, 0), 100);
     return geo;
   }, []);
 
@@ -141,6 +152,7 @@ export default function CommsTransmissionSequence({
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
+        toneMapped: false,
       }),
     [arcTex, palette.arcColor]
   );
@@ -167,6 +179,7 @@ export default function CommsTransmissionSequence({
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
+        toneMapped: false,
       }),
     [palette.coreColor]
   );
@@ -179,7 +192,8 @@ export default function CommsTransmissionSequence({
         opacity: 0,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
-        side: THREE.BackSide,
+        side: THREE.DoubleSide,
+        toneMapped: false,
       }),
     [palette.glowColor]
   );
@@ -197,6 +211,7 @@ export default function CommsTransmissionSequence({
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
+        toneMapped: false,
       }),
     [palette.ringColor]
   );
@@ -223,12 +238,13 @@ export default function CommsTransmissionSequence({
     () =>
       new THREE.PointsMaterial({
         color: palette.particleColor,
-        size: 0.45,
+        size: 0.8,
         map: glowTex,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
+        toneMapped: false,
       }),
     [palette.particleColor, glowTex]
   );
@@ -244,6 +260,7 @@ export default function CommsTransmissionSequence({
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
+        toneMapped: false,
       }),
     [palette.flashColor, glowTex]
   );
@@ -300,8 +317,9 @@ export default function CommsTransmissionSequence({
   useFrame((_, delta) => {
     // 1. Advance timeline store state
     commsTransmissionStore.update(delta);
+    const comms = commsTransmissionStore.getState();
 
-    if (!isActive) {
+    if (!comms.isActive) {
       if (rootRef.current && rootRef.current.visible) {
         rootRef.current.visible = false;
       }
@@ -316,15 +334,15 @@ export default function CommsTransmissionSequence({
 
     // 2. Modulate existing tower lighting and band emissives with energy
     if (onModulateTowerLighting) {
-      const lightBoost = energy * 4.5 * palette.intensityMultiplier + flashIntensity * 8.0;
+      const lightBoost = comms.energy * 4.5 * palette.intensityMultiplier + comms.flashIntensity * 8.0;
       onModulateTowerLighting(lightBoost, palette.glowColor);
     }
 
     // -----------------------------------------------------------------------
     // A. UPDATE ELECTRIC ARCS (24Hz CPU polyline jitter)
     // -----------------------------------------------------------------------
-    if (arcMeshRef.current && energy > 0.01) {
-      arcMat.opacity = Math.min(1.0, energy * 1.35 * palette.intensityMultiplier);
+    if (arcMeshRef.current && comms.energy > 0.01) {
+      arcMat.opacity = Math.min(1.0, comms.energy * 1.35 * palette.intensityMultiplier);
       const now = performance.now();
       const updateInterval = 1000 / COMMS_CINEMATIC_SPECS.ARC_UPDATE_FPS;
 
@@ -339,11 +357,11 @@ export default function CommsTransmissionSequence({
         const posArray = posAttr.array as Float32Array;
         const numArcs = COMMS_CINEMATIC_SPECS.ARC_RIBBON_COUNT;
         const segs = COMMS_CINEMATIC_SPECS.ARC_SEGMENTS;
-        const activeCount = Math.min(numArcs, Math.floor(energy * numArcs * 1.2) + 2);
+        const activeCount = Math.min(numArcs, Math.floor(comms.energy * numArcs * 1.2) + 2);
 
         const ringsY = COMMS_CINEMATIC_SPECS.TOWER_RINGS_Y;
         const tipY = COMMS_CINEMATIC_SPECS.TOWER_TIP_Y;
-        const ribbonWidth = 0.12 * Math.max(0.5, energy);
+        const ribbonWidth = 0.28 * Math.max(0.6, comms.energy);
 
         for (let a = 0; a < numArcs; a++) {
           const vBase = a * segs * 2 * 3;
@@ -368,7 +386,7 @@ export default function CommsTransmissionSequence({
           const endX = Math.cos(angle + (Math.random() - 0.5) * 0.8) * endRadius;
           const endZ = Math.sin(angle + (Math.random() - 0.5) * 0.8) * endRadius;
 
-          const jitterScale = 0.35 * energy;
+          const jitterScale = 0.95 * comms.energy;
 
           for (let s = 0; s < segs; s++) {
             const frac = s / (segs - 1);
@@ -404,19 +422,19 @@ export default function CommsTransmissionSequence({
     // B. UPDATE TRANSMISSION BEAM (Core & Glow)
     // -----------------------------------------------------------------------
     const tipY = COMMS_CINEMATIC_SPECS.TOWER_BEACON_Y;
-    if (beamHeight > 0.1 && beamOpacity > 0.01) {
-      const halfH = beamHeight / 2;
+    if (comms.beamHeight > 0.1 && comms.beamOpacity > 0.01) {
+      const halfH = comms.beamHeight / 2;
       const centerY = tipY + halfH;
 
       if (beamCoreRef.current) {
         beamCoreRef.current.position.set(0, centerY, 0);
-        beamCoreRef.current.scale.set(1, beamHeight, 1);
-        beamCoreMat.opacity = beamOpacity * palette.intensityMultiplier;
+        beamCoreRef.current.scale.set(1, comms.beamHeight, 1);
+        beamCoreMat.opacity = comms.beamOpacity * palette.intensityMultiplier;
       }
       if (beamGlowRef.current) {
         beamGlowRef.current.position.set(0, centerY, 0);
-        beamGlowRef.current.scale.set(1, beamHeight, 1);
-        beamGlowMat.opacity = beamOpacity * 0.65 * palette.intensityMultiplier;
+        beamGlowRef.current.scale.set(1, comms.beamHeight, 1);
+        beamGlowMat.opacity = comms.beamOpacity * 0.65 * palette.intensityMultiplier;
       }
     } else {
       beamCoreMat.opacity = 0;
@@ -427,12 +445,12 @@ export default function CommsTransmissionSequence({
     // C. UPDATE DISCHARGE FLASH BILLBOARD
     // -----------------------------------------------------------------------
     if (flashMeshRef.current) {
-      if (flashIntensity > 0.01) {
+      if (comms.flashIntensity > 0.01) {
         flashMeshRef.current.position.set(0, tipY + 1.2, 0);
-        const flashScale = (1.5 + flashIntensity * 3.5) * palette.intensityMultiplier;
+        const flashScale = (1.5 + comms.flashIntensity * 3.5) * palette.intensityMultiplier;
         flashMeshRef.current.scale.set(flashScale, flashScale, flashScale);
         flashMeshRef.current.lookAt(camera.position);
-        flashMat.opacity = flashIntensity;
+        flashMat.opacity = comms.flashIntensity;
         flashMeshRef.current.visible = true;
       } else {
         flashMeshRef.current.visible = false;
@@ -443,14 +461,14 @@ export default function CommsTransmissionSequence({
     // -----------------------------------------------------------------------
     // D. UPDATE INSTANCED TRAVELLING RINGS
     // -----------------------------------------------------------------------
-    if (ringsMeshRef.current && beamHeight > 5.0) {
+    if (ringsMeshRef.current && comms.beamHeight > 5.0) {
       const ringCount = COMMS_CINEMATIC_SPECS.RING_COUNT;
-      ringMat.opacity = beamOpacity * 0.75 * palette.intensityMultiplier;
+      ringMat.opacity = comms.beamOpacity * 0.75 * palette.intensityMultiplier;
       const speed = 28.0; // units/sec upward
 
       for (let i = 0; i < ringCount; i++) {
         const ringProgress = (t * speed + (i / ringCount) * COMMS_CINEMATIC_SPECS.BEAM_HEIGHT) % COMMS_CINEMATIC_SPECS.BEAM_HEIGHT;
-        if (ringProgress <= beamHeight) {
+        if (ringProgress <= comms.beamHeight) {
           const ry = tipY + ringProgress;
           const rScale = 1.0 + (ringProgress / COMMS_CINEMATIC_SPECS.BEAM_HEIGHT) * 2.8;
 
@@ -471,15 +489,15 @@ export default function CommsTransmissionSequence({
     // -----------------------------------------------------------------------
     // E. UPDATE RISING ENERGY PARTICLES
     // -----------------------------------------------------------------------
-    if (particlesRef.current && beamHeight > 5.0) {
-      particleMat.opacity = beamOpacity * 0.9 * palette.intensityMultiplier;
+    if (particlesRef.current && comms.beamHeight > 5.0) {
+      particleMat.opacity = comms.beamOpacity * 0.9 * palette.intensityMultiplier;
       const posAttr = particleGeo.attributes.position as THREE.BufferAttribute;
       const posArray = posAttr.array as Float32Array;
       const pSpeed = 22.0;
 
       for (let i = 0; i < particleCount; i++) {
         let py = posArray[i * 3 + 1] + delta * pSpeed;
-        if (py > beamHeight) {
+        if (py > comms.beamHeight) {
           py = 0;
           const theta = Math.random() * Math.PI * 2;
           const r = Math.random() * 2.0;
@@ -498,16 +516,16 @@ export default function CommsTransmissionSequence({
   return (
     <group ref={rootRef} position={towerAnchor} visible={false}>
       {/* 1. Electric Arcs Ribbons (1 Draw Call) */}
-      <mesh ref={arcMeshRef} geometry={arcGeo} material={arcMat} />
+      <mesh ref={arcMeshRef} geometry={arcGeo} material={arcMat} renderOrder={100} frustumCulled={false} />
 
       {/* 2. Beam Core Cylinder (1 Draw Call) */}
-      <mesh ref={beamCoreRef} geometry={beamCoreGeo} material={beamCoreMat} />
+      <mesh ref={beamCoreRef} geometry={beamCoreGeo} material={beamCoreMat} renderOrder={98} frustumCulled={false} />
 
       {/* 3. Beam Outer Glow Cylinder (1 Draw Call) */}
-      <mesh ref={beamGlowRef} geometry={beamGlowGeo} material={beamGlowMat} />
+      <mesh ref={beamGlowRef} geometry={beamGlowGeo} material={beamGlowMat} renderOrder={97} frustumCulled={false} />
 
       {/* 4. Discharge Flash Billboard (Draw Call) */}
-      <mesh ref={flashMeshRef} visible={false}>
+      <mesh ref={flashMeshRef} visible={false} renderOrder={101} frustumCulled={false}>
         <planeGeometry args={[1, 1]} />
         <primitive object={flashMat} attach="material" />
       </mesh>
@@ -516,10 +534,12 @@ export default function CommsTransmissionSequence({
       <instancedMesh
         ref={ringsMeshRef}
         args={[ringGeo, ringMat, COMMS_CINEMATIC_SPECS.RING_COUNT]}
+        renderOrder={99}
+        frustumCulled={false}
       />
 
-      {/* 6. Rising Particles (1 Draw Call - Points) */}
-      <points ref={particlesRef} geometry={particleGeo} material={particleMat} />
+      {/* 6. Rising Energy Particles (1 Draw Call - Points) */}
+      <points ref={particlesRef} args={[particleGeo, particleMat]} renderOrder={99} frustumCulled={false} />
     </group>
   );
 }

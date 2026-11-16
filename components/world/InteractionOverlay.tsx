@@ -119,6 +119,15 @@ export default function InteractionOverlay({
     if (contactStatus === "sent") {
       timer = setTimeout(() => {
         onClose("gesture");
+        setContactStatus("idle");
+        setContactData({
+          name: "",
+          email: "",
+          subject: "",
+          message: "",
+          [CONTACT_FORM_CONFIG.honeypotFieldName]: "",
+        });
+        setContactErrorMessage(null);
         const win = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : null;
         const currentCamPos = win?.__camPos as [number, number, number] | undefined;
         const currentLookAt = win?.__camLookAt as [number, number, number] | undefined;
@@ -132,6 +141,21 @@ export default function InteractionOverlay({
       if (timer) clearTimeout(timer);
     };
   }, [contactStatus, onClose]);
+
+  // Reset form status when modal closes so re-interacting is always ready for a new dispatch
+  useEffect(() => {
+    if (!isOpen) {
+      setContactStatus("idle");
+      setContactData({
+        name: "",
+        email: "",
+        subject: "",
+        message: "",
+        [CONTACT_FORM_CONFIG.honeypotFieldName]: "",
+      });
+      setContactErrorMessage(null);
+    }
+  }, [isOpen]);
 
   // Diagnostic Logs Step 3 & Step 4
   useEffect(() => {
@@ -511,7 +535,7 @@ export default function InteractionOverlay({
                   )}
                 </div>
                 {isPostbox ? (
-                  <h3 className="text-[18px] sm:text-[20px] max-w-full font-heading tracking-wide uppercase font-black text-[var(--world-ui-text,#ffffff)] leading-tight truncate">
+                  <h3 className="text-[12px] sm:text-[14px] font-heading tracking-wider uppercase font-bold text-[var(--world-ui-text,#ffffff)] leading-none whitespace-nowrap">
                     {CONTACT_FORM_CONFIG.title}
                   </h3>
                 ) : (

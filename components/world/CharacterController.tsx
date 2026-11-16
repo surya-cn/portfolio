@@ -847,12 +847,7 @@ export default function CharacterController({
       _charPos.set(translation.x, translation.y, translation.z);
     }
 
-    if (
-      typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
-    ) {
+    if (typeof window !== "undefined") {
       (window as unknown as { __camPos?: [number, number, number] }).__camPos = [
         camera.position.x,
         camera.position.y,
@@ -863,6 +858,14 @@ export default function CharacterController({
         cameraLookAt.current.y,
         cameraLookAt.current.z,
       ];
+    }
+
+    if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
       (window as unknown as { __playerPos?: { x: number; y: number; z: number } }).__playerPos = translation;
       (window as unknown as { __portalFramingActive?: boolean }).__portalFramingActive = !!portalFramingTarget;
       (window as unknown as { __isPointerLocked?: boolean }).__isPointerLocked = isPointerLockedRef.current;
