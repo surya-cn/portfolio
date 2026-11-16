@@ -453,41 +453,41 @@ const ArcadeCabinetMesh = forwardRef<THREE.Group, { cab: ArcadeCabinetDef }>(
       {/* Left side panel */}
       <mesh position={[-0.365, 0.90, 0]} receiveShadow>
         <boxGeometry args={[0.02, 1.80, 0.80]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.5} />
+        <meshStandardMaterial color="#2d3b4e" roughness={0.45} metalness={0.25} />
       </mesh>
       {/* Right side panel */}
       <mesh position={[0.365, 0.90, 0]} receiveShadow>
         <boxGeometry args={[0.02, 1.80, 0.80]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.4} metalness={0.5} />
+        <meshStandardMaterial color="#2d3b4e" roughness={0.45} metalness={0.25} />
       </mesh>
 
       {/* 2. Main Chassis Internal Frame (Back, Roof, Base) */}
       {/* Back panel */}
       <mesh position={[0, 0.90, -0.39]}>
         <boxGeometry args={[0.71, 1.78, 0.02]} />
-        <meshStandardMaterial color="#232d3f" roughness={0.5} />
+        <meshStandardMaterial color="#334155" roughness={0.5} metalness={0.2} />
       </mesh>
       {/* Top roof plane */}
       <mesh position={[0, 1.79, -0.02]}>
         <boxGeometry args={[0.71, 0.02, 0.76]} />
-        <meshStandardMaterial color="#232d3f" roughness={0.5} />
+        <meshStandardMaterial color="#334155" roughness={0.5} metalness={0.2} />
       </mesh>
       {/* Bottom base plinth */}
       <mesh position={[0, 0.04, 0]}>
         <boxGeometry args={[0.71, 0.04, 0.78]} />
-        <meshStandardMaterial color="#232d3f" roughness={0.5} />
+        <meshStandardMaterial color="#2c394b" roughness={0.5} metalness={0.2} />
       </mesh>
 
       {/* 3. Clean Flat Kick Plate (Lower front: y = 0.04 to 0.58) - ZERO buttons, ZERO face */}
       <mesh position={[0, 0.31, 0.38]} receiveShadow>
         <boxGeometry args={[0.71, 0.54, 0.04]} />
-        <meshStandardMaterial color="#18202f" roughness={0.7} metalness={0.3} />
+        <meshStandardMaterial color="#273344" roughness={0.6} metalness={0.2} />
       </mesh>
 
       {/* 4. Realistic Coin Door (Mounted below control deck: y = 0.58 to 0.82) */}
       <mesh position={[0, 0.70, 0.385]}>
         <boxGeometry args={[0.34, 0.22, 0.02]} />
-        <meshStandardMaterial color="#273244" roughness={0.4} metalness={0.8} />
+        <meshStandardMaterial color="#3d4c60" roughness={0.4} metalness={0.35} />
       </mesh>
       {/* Two vertical metal coin slots */}
       <mesh position={[-0.07, 0.74, 0.398]}>
@@ -825,27 +825,23 @@ function getCyberMaterials() {
       CACHED_CYBER_FACADE_TEX = createCyberFacadeTexture();
     }
     const facade = new THREE.MeshStandardMaterial({
-      color: "#6c7e96",
+      color: "#37485e",
       map: CACHED_CYBER_FACADE_TEX,
       roughness: 0.5,
-      metalness: 0.25,
+      metalness: 0.15,
       emissiveMap: CACHED_CYBER_FACADE_TEX,
-      emissive: new THREE.Color("#38bdf8"),
-      emissiveIntensity: 0.25,
+      emissive: new THREE.Color("#0284c7"),
+      emissiveIntensity: 0.35,
     });
     const trim = new THREE.MeshStandardMaterial({
-      color: "#74869e",
-      roughness: 0.6,
-      metalness: 0.3,
-      emissive: new THREE.Color("#25364a"),
-      emissiveIntensity: 0.22,
+      color: "#2c3b4f",
+      roughness: 0.5,
+      metalness: 0.2,
     });
     const ground = new THREE.MeshStandardMaterial({
-      color: "#74869e",
-      roughness: 0.9,
+      color: "#273445",
+      roughness: 0.85,
       metalness: 0.1,
-      emissive: new THREE.Color("#25364a"),
-      emissiveIntensity: 0.22,
     });
     CACHED_CYBER_MATERIALS = { facadeMat: facade, trimMat: trim, groundMat: ground };
   }
@@ -1099,23 +1095,23 @@ export default function ArcadeDistrict({
   // Shared finished materials for perimeter buildings
   const { facadeMat, trimMat, groundMat } = useMemo(() => getCyberMaterials(), []);
 
-  // Shared plaza paving material with dayFactor interpolation and emissive floor
+  // Shared plaza paving material with dayFactor interpolation
   const plazaMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#8899af",
-        roughness: 0.35,
-        metalness: 0.35,
-        emissive: new THREE.Color("#2a3c52"),
-        emissiveIntensity: 0.26,
+        color: "#334155",
+        roughness: 0.45,
+        metalness: 0.2,
+        emissive: new THREE.Color("#0f1b2b"),
+        emissiveIntensity: 0.25,
       }),
     []
   );
 
   useEffect(() => {
-    plazaMaterial.color.lerpColors(new THREE.Color("#7c8fa6"), new THREE.Color("#a2b5ce"), dayFactor);
-    groundMat.color.lerpColors(new THREE.Color("#708298"), new THREE.Color("#889bb2"), dayFactor);
-    facadeMat.color.lerpColors(new THREE.Color("#74869e"), new THREE.Color("#96a6bb"), dayFactor);
+    plazaMaterial.color.lerpColors(new THREE.Color("#334255"), new THREE.Color("#4a5c73"), dayFactor);
+    groundMat.color.lerpColors(new THREE.Color("#253243"), new THREE.Color("#38485d"), dayFactor);
+    facadeMat.color.lerpColors(new THREE.Color("#37485e"), new THREE.Color("#4e6179"), dayFactor);
   }, [dayFactor, plazaMaterial, groundMat, facadeMat]);
 
   // Continuous invisible perimeter collision walls around the 80m plaza

@@ -104,14 +104,12 @@ export function PerfReporter({ isDebugPerf }: { isDebugPerf: boolean }) {
 
   useEffect(() => {
     (window as unknown as { __threeScene?: THREE.Scene }).__threeScene = scene;
-    if (process.env.NEXT_PUBLIC_E2E) {
-      (window as unknown as { __getRenderInfo?: () => unknown }).__getRenderInfo = () => ({
-        calls: frameCalls.current,
-        triangles: frameTris.current,
-        textures: gl.info.memory.textures,
-        geometries: gl.info.memory.geometries,
-      });
-    }
+    (window as unknown as { __getRenderInfo?: () => unknown }).__getRenderInfo = () => ({
+      calls: frameCalls.current,
+      triangles: frameTris.current,
+      textures: gl.info.memory.textures,
+      geometries: gl.info.memory.geometries,
+    });
   }, [gl, scene]);
 
   useFrame((state) => {

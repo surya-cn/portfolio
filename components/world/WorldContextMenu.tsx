@@ -103,7 +103,7 @@ export default function WorldContextMenu({
               <span>Switch to Classic</span>
             </Link>
 
-            {/* 2. Sleep (label changes to Sleep to Night or Sleep to Day) */}
+            {/* 2. Switch Day / Night */}
             <button
               onClick={() => {
                 setMenuPos(null);
@@ -112,7 +112,7 @@ export default function WorldContextMenu({
               className="w-full flex items-center min-h-[44px] gap-2.5 px-3.5 py-2 rounded-lg transition-colors font-medium text-[var(--world-ui-text,#f1f5f9)] hover:bg-[var(--world-ui-surface,#131c2e)] cursor-pointer"
             >
               <BedDouble className="w-4 h-4 text-[var(--world-ui-accent,#22d3ee)]" />
-              <span>{isNight ? "Sleep to Day" : "Sleep to Night"}</span>
+              <span>{isNight ? "Switch to Day" : "Switch to Night"}</span>
             </button>
           </div>
         </motion.div>

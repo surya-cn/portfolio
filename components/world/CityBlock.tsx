@@ -134,16 +134,27 @@ function drawRoundRect(
   }
 }
 
-// Helper: Generates a believable, muted architectural window texture
-function createMutedWindowTexture(variantSeed: number) {
+// Helper: Generates believable architectural window diffuse and emission textures
+function createMutedWindowTextures(variantSeed: number) {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return new THREE.Texture();
 
-  ctx.fillStyle = "#4b5a6f";
+  const emissiveCanvas = document.createElement("canvas");
+  emissiveCanvas.width = 128;
+  emissiveCanvas.height = 256;
+  const eCtx = emissiveCanvas.getContext("2d");
+
+  if (!ctx || !eCtx) return { map: new THREE.Texture(), emissiveMap: new THREE.Texture() };
+
+  // Diffuse: Medium architectural stone tone (will be tinted by material.color with dayFactor)
+  ctx.fillStyle = "#8898ac";
   ctx.fillRect(0, 0, 128, 256);
+
+  // Emissive: Pure black background (walls emit ZERO light at night!)
+  eCtx.fillStyle = "#000000";
+  eCtx.fillRect(0, 0, 128, 256);
 
   // Muted city window palette: warm white, soft yellow, pale blue/white, and unlit
   const palette = ["#fefce8", "#fef08a", "#e0f2fe", "#fde047", "#cbd5e1"];
@@ -156,22 +167,34 @@ function createMutedWindowTexture(variantSeed: number) {
       if (frac > 0.35) {
         // Lit window from muted palette
         const colIdx = Math.floor(frac * palette.length) % palette.length;
-        ctx.fillStyle = palette[colIdx];
+        const col = palette[colIdx];
+        ctx.fillStyle = col;
+        eCtx.fillStyle = col; // ONLY lit windows emit light!
       } else {
         // Unlit office/apartment window
-        ctx.fillStyle = "#384658";
+        ctx.fillStyle = "#334155";
+        eCtx.fillStyle = "#000000"; // Unlit window has zero emission
       }
       ctx.fillRect(x, y, 16, 17);
+      eCtx.fillRect(x, y, 16, 17);
     }
   }
 
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = 8;
-  texture.generateMipmaps = true;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  return texture;
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 8;
+  map.generateMipmaps = true;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+
+  const emissiveMap = new THREE.CanvasTexture(emissiveCanvas);
+  emissiveMap.wrapS = THREE.RepeatWrapping;
+  emissiveMap.wrapT = THREE.RepeatWrapping;
+  emissiveMap.anisotropy = 8;
+  emissiveMap.generateMipmaps = true;
+  emissiveMap.minFilter = THREE.LinearMipmapLinearFilter;
+
+  return { map, emissiveMap };
 }
 
 let CACHED_BUILDING_ASSETS: {
@@ -182,44 +205,44 @@ let CACHED_BUILDING_ASSETS: {
 
 function getSharedBuildingAssets() {
   if (!CACHED_BUILDING_ASSETS) {
-    const tex0 = createMutedWindowTexture(101);
-    const tex1 = createMutedWindowTexture(202);
-    const tex2 = createMutedWindowTexture(303);
+    const t0 = createMutedWindowTextures(101);
+    const t1 = createMutedWindowTextures(202);
+    const t2 = createMutedWindowTextures(303);
 
-    const baseColors = ["#728399", "#6b7c93", "#76879d"];
+    const baseColors = ["#334155", "#2a3647", "#384556"];
 
     const materials = [
       new THREE.MeshStandardMaterial({
         color: baseColors[0],
-        map: tex0,
-        roughness: 0.55,
+        map: t0.map,
+        roughness: 0.6,
         metalness: 0.15,
-        emissiveMap: tex0,
-        emissive: new THREE.Color("#fefce8"),
-        emissiveIntensity: 0.25,
+        emissiveMap: t0.emissiveMap,
+        emissive: new THREE.Color("#ffffff"),
+        emissiveIntensity: 0.35,
       }),
       new THREE.MeshStandardMaterial({
         color: baseColors[1],
-        map: tex1,
-        roughness: 0.55,
+        map: t1.map,
+        roughness: 0.6,
         metalness: 0.15,
-        emissiveMap: tex1,
-        emissive: new THREE.Color("#fefce8"),
-        emissiveIntensity: 0.25,
+        emissiveMap: t1.emissiveMap,
+        emissive: new THREE.Color("#ffffff"),
+        emissiveIntensity: 0.35,
       }),
       new THREE.MeshStandardMaterial({
         color: baseColors[2],
-        map: tex2,
-        roughness: 0.55,
+        map: t2.map,
+        roughness: 0.6,
         metalness: 0.15,
-        emissiveMap: tex2,
-        emissive: new THREE.Color("#fefce8"),
-        emissiveIntensity: 0.25,
+        emissiveMap: t2.emissiveMap,
+        emissive: new THREE.Color("#ffffff"),
+        emissiveIntensity: 0.35,
       }),
     ];
 
     const roofMaterial = new THREE.MeshStandardMaterial({
-      color: "#68798e",
+      color: "#1e293b",
       roughness: 0.8,
     });
 
@@ -257,7 +280,8 @@ function useSharedBuildingAssets(dayFactor: number) {
   const assets = useMemo(() => getSharedBuildingAssets(), []);
 
   useEffect(() => {
-    const intensity = (1 - dayFactor) * 0.42;
+    // Windows glow warmly at night, subtle glass tint in daytime
+    const intensity = THREE.MathUtils.lerp(0.85, 0.08, dayFactor);
     assets.materials.forEach((m) => {
       m.emissiveIntensity = intensity;
     });
@@ -1138,26 +1162,22 @@ export default function CityBlock({
   const lampGlowTexture = useMemo(() => getLampGlowTexture(), []);
   const warmWhiteGroundPoolTexture = useMemo(() => getWarmWhiteGroundPoolTexture(), []);
 
-  // Shared road, sidewalk and ground materials (albedo luminance >= 0.18, 0 pure black)
+  // Shared road, sidewalk and ground materials (authentic asphalt, concrete pavers, 0 pure black)
   const groundMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#68798e",
+        color: "#222935",
         roughness: 0.95,
-        metalness: 0.1,
-        emissive: new THREE.Color("#1c2634"),
-        emissiveIntensity: 0.14,
+        metalness: 0.05,
       }),
     []
   );
   const asphaltMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#6c7d92",
-        roughness: 0.85,
-        metalness: 0.05,
-        emissive: new THREE.Color("#1c2634"),
-        emissiveIntensity: 0.16,
+        color: "#232a36",
+        roughness: 0.88,
+        metalness: 0.04,
         polygonOffset: true,
         polygonOffsetFactor: 1,
         polygonOffsetUnits: 1,
@@ -1167,11 +1187,9 @@ export default function CityBlock({
   const sidewalkMaterial = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#7e8fa4",
-        roughness: 0.88,
+        color: "#3e4856",
+        roughness: 0.85,
         metalness: 0.04,
-        emissive: new THREE.Color("#202b3a"),
-        emissiveIntensity: 0.14,
         polygonOffset: true,
         polygonOffsetFactor: 1,
         polygonOffsetUnits: 1,
@@ -1216,9 +1234,9 @@ export default function CityBlock({
 
   // Interpolate asphalt and sidewalk brightness smoothly with dayFactor
   useEffect(() => {
-    asphaltMaterial.color.lerpColors(new THREE.Color("#6c7d92"), new THREE.Color("#8897aa"), dayFactor);
-    sidewalkMaterial.color.lerpColors(new THREE.Color("#7e8fa4"), new THREE.Color("#a8b8cb"), dayFactor);
-    groundMaterial.color.lerpColors(new THREE.Color("#68798e"), new THREE.Color("#8a9ab0"), dayFactor);
+    asphaltMaterial.color.lerpColors(new THREE.Color("#374558"), new THREE.Color("#4b5a6d"), dayFactor);
+    sidewalkMaterial.color.lerpColors(new THREE.Color("#54657a"), new THREE.Color("#8092a8"), dayFactor);
+    groundMaterial.color.lerpColors(new THREE.Color("#2f3d50"), new THREE.Color("#425268"), dayFactor);
   }, [dayFactor, asphaltMaterial, sidewalkMaterial, groundMaterial]);
 
   // Read-Sign proximity check in useFrame (within 3m and roughly in front)

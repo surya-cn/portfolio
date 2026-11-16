@@ -20,8 +20,8 @@ function createKioskMapTexture(currentDistrictId?: string) {
   const ctx = canvas.getContext("2d");
   if (!ctx) return new THREE.Texture();
 
-  // Dark slate cyber background (luminance >= 0.08)
-  ctx.fillStyle = "#111827";
+  // Dark slate cyber background (luminance >= 0.18)
+  ctx.fillStyle = "#1e293b";
   ctx.fillRect(0, 0, 512, 384);
 
   // Subtle grid lines
@@ -174,14 +174,14 @@ const TravelKiosk = forwardRef<THREE.Group, TravelKioskProps>(function TravelKio
         <CuboidCollider args={[1.4, 1.8, 0.9]} />
         <mesh position={[0, -0.8, 0]} receiveShadow>
           <boxGeometry args={[2.4, 1.8, 1.6]} />
-          <meshStandardMaterial color="#4d5e75" emissive="#1e2a3c" emissiveIntensity={0.15} metalness={0.7} roughness={0.35} />
+          <meshStandardMaterial color="#475569" emissive="#1a2738" emissiveIntensity={0.25} metalness={0.25} roughness={0.5} />
         </mesh>
       </RigidBody>
 
       {/* Angled Console Top Section (2x scale) */}
       <mesh position={[0, 2.10, 0]} rotation={[-Math.PI / 6, 0, 0]} receiveShadow>
         <boxGeometry args={[2.6, 1.90, 0.4]} />
-        <meshStandardMaterial color="#4d5e75" emissive="#1e2a3c" emissiveIntensity={0.15} metalness={0.8} roughness={0.35} />
+        <meshStandardMaterial color="#475569" emissive="#1a2738" emissiveIntensity={0.25} metalness={0.25} roughness={0.5} />
       </mesh>
 
       {/* Glowing Interactive Display Screen (2x scale) */}
@@ -199,7 +199,7 @@ const TravelKiosk = forwardRef<THREE.Group, TravelKioskProps>(function TravelKio
       {/* Top Nameplate Bar (2x scale) */}
       <mesh position={[0, 3.10, -0.2]} receiveShadow>
         <boxGeometry args={[2.6, 0.50, 0.24]} />
-        <meshStandardMaterial color="#475569" emissive="#1e2a3c" emissiveIntensity={0.15} metalness={0.8} roughness={0.3} />
+        <meshStandardMaterial color="#54657a" emissive="#1a2738" emissiveIntensity={0.25} metalness={0.25} roughness={0.4} />
       </mesh>
       <mesh position={[0, 3.10, -0.07]}>
         <planeGeometry args={[2.44, 0.40]} />

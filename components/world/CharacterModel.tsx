@@ -246,28 +246,34 @@ export default function CharacterModel({
   }, [glbState]);
 
   const handleGlbReady = useCallback(() => {
-    console.log("[CharacterModel] GLB Humanoid Rig validated and ready. Performing smooth crossfade swap...");
+    console.log("[CharacterModel] GLB Humanoid Rig validated and ready. Swapping rigs...");
     setGlbState("ready");
+    setIsSwapComplete(true);
+    swapFadeRef.current = 1.0;
+    if (rootRef.current) {
+      rootRef.current.visible = false;
+    }
   }, []);
 
   const handleGlbError = useCallback((err: Error) => {
     console.warn(`[CharacterModel] GLB rejected/failed: ${err.message}. Retaining procedural character rig.`);
     setGlbState("fallback");
+    setIsSwapComplete(false);
     swapFadeRef.current = 0;
+    if (rootRef.current) {
+      rootRef.current.visible = true;
+    }
   }, []);
 
   useFrame((_, delta) => {
     // 0. Update swap crossfade
     if (glbState === "ready") {
-      swapFadeRef.current = Math.min(1.0, swapFadeRef.current + delta * 2.8);
-      if (swapFadeRef.current >= 1.0 && !isSwapComplete) {
+      swapFadeRef.current = 1.0;
+      if (!isSwapComplete) {
         setIsSwapComplete(true);
-        if (rootRef.current) rootRef.current.visible = false;
-        for (const mat of Object.values(materials)) {
-          mat.transparent = false;
-          mat.opacity = 1.0;
-          mat.depthWrite = true;
-        }
+      }
+      if (rootRef.current) {
+        rootRef.current.visible = false;
       }
     } else {
       swapFadeRef.current = 0;
@@ -379,8 +385,9 @@ export default function CharacterModel({
     const proceduralEffectiveOpacity = baseEffectiveOpacity * (1.0 - swapFade);
 
     if (rootRef.current) {
-      if (proceduralEffectiveOpacity <= 0.02) {
+      if (glbState === "ready" || isSwapComplete || proceduralEffectiveOpacity <= 0.02) {
         rootRef.current.visible = false;
+        return;
       } else {
         rootRef.current.visible = true;
 

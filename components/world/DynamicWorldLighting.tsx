@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { commsTransmissionStore } from "@/lib/world/commsTransmissionStore";
 
 interface DynamicLightNode {
   pos: [number, number, number];
@@ -32,6 +33,7 @@ const ARCADE_LIGHT_NODES: DynamicLightNode[] = [
   { pos: [-12, 3.2, 0], color: "#00f0ff" },  // Arcade Cabinets
   { pos: [12, 3.2, 0], color: "#f000ff" },   // Project Pods
   { pos: [0, 5.0, 32], color: "#00f0ff" },   // Return Portal Swirl
+  { pos: [0, 4.0, 22], color: "#38bdf8" },   // Arrival Pad & Travel Kiosk
   { pos: [0, 3.5, -28], color: "#38bdf8" },  // Plaza North Edge
 ];
 
@@ -42,11 +44,11 @@ const CONTACT_LIGHT_NODES: DynamicLightNode[] = [
 ];
 
 const SKILLS_LIGHT_NODES: DynamicLightNode[] = [
-  { pos: [0, 5.5, 0], color: "#a855f7" },    // Central Hologram Orb
-  { pos: [0, 3.5, 25.5], color: "#10b981" }, // Return Portal arch accent
-  { pos: [0, 2.5, 2.8], color: "#38bdf8" },  // Central Repository Console
-  { pos: [-10, 3.0, 0], color: "#8b5cf6" },  // West forge stations
-  { pos: [10, 3.0, 0], color: "#00ffcc" },   // East forge stations
+  { pos: [0, 4.5, 5.0], color: "#38bdf8" },    // Center QA Campus Hub
+  { pos: [-12.0, 3.5, 5.0], color: "#10b981" }, // West Lab Stations (AdTech / Network)
+  { pos: [12.0, 3.5, 5.0], color: "#ec4899" },  // East Lab Stations (Tools / Environment)
+  { pos: [0, 3.5, 22.0], color: "#a855f7" },   // Arrival Pad & Kiosk
+  { pos: [0, 3.5, 26.0], color: "#10b981" },   // Return Transit Portal
 ];
 
 const VALLEY_LIGHT_NODES: DynamicLightNode[] = [
@@ -69,12 +71,28 @@ export default function DynamicWorldLighting({
   const light2Ref = useRef<THREE.PointLight>(null);
   const light3Ref = useRef<THREE.PointLight>(null);
 
-  // Lamps off in full daytime (dayFactor >= 0.75), fade on at dusk/night
-  const lightIntensity = Math.max(0, (0.75 - dayFactor) / 0.75) * 2.2;
+  // Lamps on at dusk/night, baseline fill always active
+  const lightIntensity = Math.max(0.6, (0.75 - dayFactor) / 0.75) * 3.5;
 
   useFrame(() => {
-    if (lightIntensity <= 0.01) {
+    const comms = commsTransmissionStore.getState();
+    const isCommsActive = comms.isActive && currentDistrict === "contact";
+
+    if (lightIntensity <= 0.01 && !isCommsActive) {
       if (light1Ref.current) light1Ref.current.intensity = 0;
+      if (light2Ref.current) light2Ref.current.intensity = 0;
+      if (light3Ref.current) light3Ref.current.intensity = 0;
+      return;
+    }
+
+    if (isCommsActive) {
+      // Modulate existing point light at [0, 12, -10] during transmission sequence (strict 3-light budget preserved)
+      if (light1Ref.current) {
+        light1Ref.current.position.set(0, 12, -10);
+        light1Ref.current.color.set(comms.flashIntensity > 0.1 ? "#ffffff" : "#38bdf8");
+        light1Ref.current.intensity = lightIntensity + comms.energy * 4.0 + comms.flashIntensity * 7.0;
+        light1Ref.current.distance = 45;
+      }
       if (light2Ref.current) light2Ref.current.intensity = 0;
       if (light3Ref.current) light3Ref.current.intensity = 0;
       return;
@@ -148,24 +166,24 @@ export default function DynamicWorldLighting({
         ref={light1Ref}
         color="#fff7ed"
         intensity={0}
-        distance={14}
-        decay={2}
+        distance={24}
+        decay={1.6}
         castShadow={false}
       />
       <pointLight
         ref={light2Ref}
         color="#fff7ed"
         intensity={0}
-        distance={14}
-        decay={2}
+        distance={24}
+        decay={1.6}
         castShadow={false}
       />
       <pointLight
         ref={light3Ref}
         color="#fff7ed"
         intensity={0}
-        distance={12}
-        decay={2}
+        distance={22}
+        decay={1.6}
         castShadow={false}
       />
     </>

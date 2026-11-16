@@ -1,10 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { SkillCategory } from "../types";
 import { ContentSnapshot, CANONICAL_SNAPSHOT, FIXTURE_MAP } from "./fixtures";
 
 // Active fixture key (default "canonical")
 let currentFixtureKey = "canonical";
+let customSkillsOverride: SkillCategory[] | null = null;
 const listeners = new Set<() => void>();
 
 export function getActiveFixtureName(): string {
@@ -14,26 +16,46 @@ export function getActiveFixtureName(): string {
 export function setActiveFixture(name: string) {
   if (FIXTURE_MAP[name]) {
     currentFixtureKey = name;
+    customSkillsOverride = null;
     listeners.forEach((cb) => cb());
   }
 }
 
+export function setCustomSkillsFixture(skills: SkillCategory[] | null) {
+  customSkillsOverride = skills;
+  listeners.forEach((cb) => cb());
+}
+
 export function getActiveContent(): ContentSnapshot {
-  if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
+  let base: ContentSnapshot = CANONICAL_SNAPSHOT;
+  if (typeof window !== "undefined") {
     const params = new URLSearchParams(window.location.search);
     const urlFixture = params.get("fixture");
     if (urlFixture && FIXTURE_MAP[urlFixture]) {
-      return FIXTURE_MAP[urlFixture];
+      base = FIXTURE_MAP[urlFixture];
+    } else if (FIXTURE_MAP[currentFixtureKey]) {
+      base = FIXTURE_MAP[currentFixtureKey];
     }
+  } else if (FIXTURE_MAP[currentFixtureKey]) {
+    base = FIXTURE_MAP[currentFixtureKey];
   }
-  return FIXTURE_MAP[currentFixtureKey] || CANONICAL_SNAPSHOT;
+
+  if (customSkillsOverride) {
+    return { ...base, skills: customSkillsOverride };
+  }
+  return base;
 }
 
-if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
+if (typeof window !== "undefined") {
   (window as unknown as { __setContentFixture?: (name: string) => void }).__setContentFixture = (
     name: string
   ) => {
     setActiveFixture(name);
+  };
+  (window as unknown as { __setCustomSkillsFixture?: (skills: SkillCategory[] | null) => void }).__setCustomSkillsFixture = (
+    skills: SkillCategory[] | null
+  ) => {
+    setCustomSkillsFixture(skills);
   };
 }
 

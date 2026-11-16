@@ -12,6 +12,8 @@ import { PortalState } from "./portalState";
 import { DISTRICT_REGISTRY } from "@/lib/world/districts";
 import { interactionManager } from "@/lib/world/interactionManager";
 import { districtStore } from "@/lib/world/districtStore";
+import CommsTransmissionSequence from "./CommsTransmissionSequence";
+import { commsTransmissionStore } from "@/lib/world/commsTransmissionStore";
 
 // =========================================================================
 // TEXTURE GENERATORS FOR POSTBOX & COMMS PROPS
@@ -147,11 +149,25 @@ function TransmissionSpire() {
 
   useFrame((state) => {
     if (beaconRef.current) {
-      const t = state.clock.getElapsedTime();
-      // Double flash strobe rhythm every 2 seconds
-      const cycle = t % 2.0;
-      const flash = (cycle > 0.0 && cycle < 0.12) || (cycle > 0.24 && cycle < 0.36) ? 1.0 : 0.08;
-      (beaconRef.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0.1, flash);
+      const commsState = commsTransmissionStore.getState();
+      if (commsState.isActive) {
+        const e = commsState.energy;
+        const flash = commsState.flashIntensity;
+        const mat = beaconRef.current.material as THREE.MeshBasicMaterial;
+        mat.color.set(flash > 0.1 ? "#ffffff" : "#38bdf8");
+        mat.opacity = Math.max(0.2, e + flash * 2.0);
+        const s = 1.0 + flash * 2.5 + e * 0.5;
+        beaconRef.current.scale.set(s, s, s);
+      } else {
+        const t = state.clock.getElapsedTime();
+        // Double flash strobe rhythm every 2 seconds
+        const cycle = t % 2.0;
+        const flash = (cycle > 0.0 && cycle < 0.12) || (cycle > 0.24 && cycle < 0.36) ? 1.0 : 0.08;
+        const mat = beaconRef.current.material as THREE.MeshBasicMaterial;
+        mat.color.set("#ec4899");
+        mat.opacity = Math.max(0.1, flash);
+        beaconRef.current.scale.set(1, 1, 1);
+      }
     }
   });
 
@@ -564,25 +580,21 @@ export default function CommsTowerDistrict({
   const facadeMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#687a92",
+        color: "#2a3648",
         map: facadeTex,
         roughness: 0.6,
         metalness: 0.3,
-        emissive: new THREE.Color("#1e2b3c"),
-        emissiveIntensity: 0.15,
       }),
     [facadeTex]
   );
 
-  // Deck pavers material with visibility floor
+  // Deck pavers material
   const deckMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#74869c",
-        roughness: 0.45,
-        metalness: 0.25,
-        emissive: new THREE.Color("#202c3e"),
-        emissiveIntensity: 0.18,
+        color: "#243042",
+        roughness: 0.55,
+        metalness: 0.2,
       }),
     []
   );
@@ -591,20 +603,18 @@ export default function CommsTowerDistrict({
   const bulkheadMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#6a7b91",
+        color: "#222c3c",
         roughness: 0.8,
         metalness: 0.2,
-        emissive: new THREE.Color("#1e2a3a"),
-        emissiveIntensity: 0.15,
       }),
     []
   );
 
-  // Adjust materials based on dayFactor (Luminance floor >= 0.18 at any time of day)
+  // Adjust materials based on dayFactor
   useEffect(() => {
-    deckMat.color.lerpColors(new THREE.Color("#74869c"), new THREE.Color("#98a8be"), dayFactor);
-    facadeMat.color.lerpColors(new THREE.Color("#687a92"), new THREE.Color("#8fa0b6"), dayFactor);
-    bulkheadMat.color.lerpColors(new THREE.Color("#6a7b91"), new THREE.Color("#8899ad"), dayFactor);
+    deckMat.color.lerpColors(new THREE.Color("#1c2534"), new THREE.Color("#37475d"), dayFactor);
+    facadeMat.color.lerpColors(new THREE.Color("#1e2838"), new THREE.Color("#3e4e64"), dayFactor);
+    bulkheadMat.color.lerpColors(new THREE.Color("#18202d"), new THREE.Color("#334154"), dayFactor);
   }, [dayFactor, deckMat, facadeMat, bulkheadMat]);
 
   // Register Comms Tower District interactables in central InteractionManager (WORLD_RULES.md Rule 8)
@@ -678,6 +688,7 @@ export default function CommsTowerDistrict({
       districtStore.logUnmount("contact");
       unsubs.forEach((u) => u());
       interactionManager.unregisterDistrict("contact");
+      commsTransmissionStore.completeCinematic();
     };
   }, [onInteractionTrigger]);
 
@@ -765,6 +776,7 @@ export default function CommsTowerDistrict({
           LANDMARK: TRANSMISSION TOWER SPIRE AT [0, 0, -10]
          ========================================================================= */}
       <TransmissionSpire />
+      <CommsTransmissionSequence dayFactor={dayFactor} />
 
       {/* =========================================================================
           STREET POSTBOX AT TOWER BASE ([0, 0, -4.0])

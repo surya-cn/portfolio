@@ -10,11 +10,13 @@ import { BILLBOARD_POSITION, WORLD_SPAWN, getDistrictArrivalPoint, getDistrictAr
 import { getHeightAt } from "./greenValleyTerrain";
 import { interactionManager } from "@/lib/world/interactionManager";
 import { moveDebugBuffer } from "@/lib/world/moveDebugBuffer";
+import { inputLockStore } from "@/lib/world/inputLockStore";
+import { commsTransmissionStore } from "@/lib/world/commsTransmissionStore";
 
 export interface InteractionTarget {
   id: string;
   name: string;
-  type: "cabinet" | "pod" | "billboard" | "sign" | "kiosk" | "postbox" | "console" | "forge" | "skills-console" | "interest" | "directory" | "skill-wall";
+  type: "cabinet" | "pod" | "billboard" | "sign" | "kiosk" | "postbox" | "console" | "forge" | "skills-console" | "interest" | "directory" | "skill-wall" | "station";
   cameraPos: [number, number, number];
   lookAt: [number, number, number];
   destination?: string;
@@ -47,6 +49,7 @@ interface CharacterControllerProps {
   teleportTarget?: { pos: [number, number, number]; facing: number; id: number } | null;
   forceCompleteArrivalToken?: number;
   onArrivalLockedChange?: (locked: boolean) => void;
+  onCancelSit?: () => void;
 }
 
 // Pre-allocated scratch objects to eliminate per-frame GC allocations and stutter
@@ -83,7 +86,12 @@ export default function CharacterController({
   teleportTarget,
   forceCompleteArrivalToken,
   onArrivalLockedChange,
+  onCancelSit,
 }: CharacterControllerProps) {
+  const onCancelSitRef = useRef(onCancelSit);
+  useEffect(() => {
+    onCancelSitRef.current = onCancelSit;
+  }, [onCancelSit]);
   const portalFramingTargetRef = useRef(portalFramingTarget);
   useEffect(() => {
     portalFramingTargetRef.current = portalFramingTarget;
@@ -138,7 +146,6 @@ export default function CharacterController({
 
   // Pointer lock state, mouse input accumulator, and character fade opacity
   const isPointerLockedRef = useRef(false);
-  const pendingMouseDelta = useRef({ x: 0, y: 0 });
   const lastMouseInputTime = useRef(performance.now());
   const characterOpacity = useRef(1.0);
   const arrivalStartTimeRef = useRef(performance.now());
@@ -214,6 +221,8 @@ export default function CharacterController({
     lastMouseX: 0,
     lastMouseY: 0,
   });
+  const targetYaw = useRef(initialFacing);
+  const targetPitch = useRef(0.32);
 
   // Smoothed camera collision distance to prevent popping or jitter
   const smoothedCamDist = useRef(5.4);
@@ -261,6 +270,8 @@ export default function CharacterController({
     }
     invalidate();
 
+    targetYaw.current = facing;
+    targetPitch.current = 0.32;
     camState.current.yaw = facing;
     camState.current.pitch = 0.32;
     camState.current.distance = 5.4;
@@ -324,13 +335,17 @@ export default function CharacterController({
       // Green Valley: Cliff wall behind portal to prevent camera clipping into mountain behind z = 42
       boxes.push(new THREE.Box3(new THREE.Vector3(-10, 0, 43), new THREE.Vector3(10, 14, 52)));
     } else if (currentDistrict === "skills") {
-      // Tech Foundry: boundary walls enclosing 70m x 70m foundry
-      boxes.push(new THREE.Box3(new THREE.Vector3(-36, 0, -36), new THREE.Vector3(36, 24, -32)));
-      boxes.push(new THREE.Box3(new THREE.Vector3(-36, 0, 32), new THREE.Vector3(36, 24, 36)));
-      boxes.push(new THREE.Box3(new THREE.Vector3(-36, 0, -36), new THREE.Vector3(-32, 24, 36)));
-      boxes.push(new THREE.Box3(new THREE.Vector3(32, 0, -36), new THREE.Vector3(36, 24, 36)));
+      // Tech Foundry QA Campus: continuous boundary walls enclosing 56m x 50m campus
+      // North Wall
+      boxes.push(new THREE.Box3(new THREE.Vector3(-32, 0, -26), new THREE.Vector3(32, 20, -19.5)));
+      // South Wall (at z = 29.0)
+      boxes.push(new THREE.Box3(new THREE.Vector3(-32, 0, 28.5), new THREE.Vector3(32, 20, 36)));
+      // West Wall (at x = -28.0)
+      boxes.push(new THREE.Box3(new THREE.Vector3(-36, 0, -26), new THREE.Vector3(-27.5, 20, 36)));
+      // East Wall (at x = 28.0)
+      boxes.push(new THREE.Box3(new THREE.Vector3(27.5, 0, -26), new THREE.Vector3(36, 20, 36)));
       // Portal back structure
-      boxes.push(new THREE.Box3(new THREE.Vector3(-3.0, 0, 26.5), new THREE.Vector3(3.0, 8.0, 30.0)));
+      boxes.push(new THREE.Box3(new THREE.Vector3(-3.0, 0, 25.5), new THREE.Vector3(3.0, 8.0, 28.5)));
     } else {
       // City avenue building blocks ONLY
       // Continuous West and East Avenue building blocks (spanning the entire avenue without internal seams)
@@ -390,6 +405,15 @@ export default function CharacterController({
         return;
       }
 
+      // Ignore if input is locked globally (e.g. comms cinematic sequence)
+      if (inputLockStore.isLocked()) {
+        keys.current.forward = false;
+        keys.current.backward = false;
+        keys.current.left = false;
+        keys.current.right = false;
+        return;
+      }
+
       // Any key skips the portal framing camera cut immediately, but not the boot
       if (portalFramingTargetRef.current && onSkipPortalFramingRef.current) {
         onSkipPortalFramingRef.current();
@@ -411,6 +435,24 @@ export default function CharacterController({
           e.code === "KeyP"
         ) {
           return;
+        }
+      }
+
+      // Any movement key or Esc immediately cancels sitting/sleep state and restores control
+      if (isSitting && onCancelSitRef.current) {
+        if (
+          e.code === "KeyW" ||
+          e.code === "KeyA" ||
+          e.code === "KeyS" ||
+          e.code === "KeyD" ||
+          e.code === "ArrowUp" ||
+          e.code === "ArrowDown" ||
+          e.code === "ArrowLeft" ||
+          e.code === "ArrowRight" ||
+          e.code === "Space" ||
+          e.code === "Escape"
+        ) {
+          onCancelSitRef.current();
         }
       }
 
@@ -581,6 +623,14 @@ export default function CharacterController({
 
     const handleKeyUp = (e: KeyboardEvent) => {
       moveDebugBuffer.recordRealKeyup(e.code);
+      if (inputLockStore.isLocked()) {
+        keys.current.forward = false;
+        keys.current.backward = false;
+        keys.current.left = false;
+        keys.current.right = false;
+        return;
+      }
+
       switch (e.code) {
         case "KeyW":
         case "ArrowUp":
@@ -615,6 +665,7 @@ export default function CharacterController({
     const domElement = gl.domElement;
 
     const onCanvasClick = (e: MouseEvent) => {
+      if (inputLockStore.isLocked()) return;
       if (e.button !== 0) return;
       if (document.pointerLockElement) return;
       if (activeInteractionRef.current?.type === "postbox") return;
@@ -630,6 +681,7 @@ export default function CharacterController({
     };
 
     const onMouseDown = (e: MouseEvent) => {
+      if (inputLockStore.isLocked()) return;
       if (e.button === 1) {
         // Middle mouse button flips LOOK <-> FREE
         e.preventDefault();
@@ -650,6 +702,22 @@ export default function CharacterController({
       clearAllKeys();
       const locked = document.pointerLockElement === domElement;
       isPointerLockedRef.current = locked;
+
+      // Rule 4 & Hardware Cursor Plane Invariant:
+      // Completely hide hardware mouse cursor plane across body and canvas when pointer locked
+      // to eliminate Windows D3D11 / Chromium black 16x16 box artifacts.
+      if (typeof document !== "undefined") {
+        document.body.classList.toggle("pointer-locked", locked);
+        domElement.classList.toggle("pointer-locked", locked);
+        if (locked) {
+          domElement.style.cursor = "none";
+          document.body.style.cursor = "none";
+        } else {
+          domElement.style.cursor = "";
+          document.body.style.cursor = "";
+        }
+      }
+
       if (
       typeof window !== "undefined" &&
       (process.env.NEXT_PUBLIC_E2E ||
@@ -688,6 +756,12 @@ export default function CharacterController({
       document.removeEventListener("pointerlockchange", onPointerLockChange);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("blur", onBlur);
+      if (typeof document !== "undefined") {
+        document.body.classList.remove("pointer-locked");
+        domElement.classList.remove("pointer-locked");
+        domElement.style.cursor = "";
+        document.body.style.cursor = "";
+      }
       if (document.pointerLockElement === domElement) {
         document.exitPointerLock();
       }
@@ -700,6 +774,7 @@ export default function CharacterController({
 
     // 1. Mouse movement while pointer locked: raw deltas, sane clamp, single sensitivity, no frame time mult
     const onMouseMove = (e: MouseEvent) => {
+      if (inputLockStore.isLocked()) return;
       const locked = document.pointerLockElement === domElement;
       if (!locked) return;
       if (
@@ -709,16 +784,21 @@ export default function CharacterController({
         !!portalFramingTargetRef.current
       ) return;
 
-      const clampedX = Math.max(-50, Math.min(50, e.movementX));
-      const clampedY = Math.max(-50, Math.min(50, e.movementY));
+      const clampedX = Math.max(-120, Math.min(120, e.movementX));
+      const clampedY = Math.max(-120, Math.min(120, e.movementY));
 
       const MOUSE_SENSITIVITY = 0.0022;
-      pendingMouseDelta.current.x += clampedX * MOUSE_SENSITIVITY;
-      pendingMouseDelta.current.y += clampedY * MOUSE_SENSITIVITY;
+      targetYaw.current -= clampedX * MOUSE_SENSITIVITY;
+      targetPitch.current = THREE.MathUtils.clamp(
+        targetPitch.current + clampedY * MOUSE_SENSITIVITY,
+        -1.309,
+        1.396
+      );
       lastMouseInputTime.current = performance.now();
     };
 
     const onWheel = (e: WheelEvent) => {
+      if (inputLockStore.isLocked()) return;
       const isPanelOpen = isBillboardOpen || !!activeInteractionRef.current || isFastTravelOpen;
       if (isPanelOpen) return;
 
@@ -731,6 +811,7 @@ export default function CharacterController({
 
     // Route wheel events from document-level listener to topmost open panel's scroll container while pointer locked
     const onGlobalWheel = (e: WheelEvent) => {
+      if (inputLockStore.isLocked()) return;
       const isPanelOpen = isBillboardOpen || !!activeInteractionRef.current || isFastTravelOpen;
       if (!isPanelOpen) return;
 
@@ -772,6 +853,16 @@ export default function CharacterController({
         window.location.search.includes("debug") ||
         window.location.search.includes("e2e"))
     ) {
+      (window as unknown as { __camPos?: [number, number, number] }).__camPos = [
+        camera.position.x,
+        camera.position.y,
+        camera.position.z,
+      ];
+      (window as unknown as { __camLookAt?: [number, number, number] }).__camLookAt = [
+        cameraLookAt.current.x,
+        cameraLookAt.current.y,
+        cameraLookAt.current.z,
+      ];
       (window as unknown as { __playerPos?: { x: number; y: number; z: number } }).__playerPos = translation;
       (window as unknown as { __portalFramingActive?: boolean }).__portalFramingActive = !!portalFramingTarget;
       (window as unknown as { __isPointerLocked?: boolean }).__isPointerLocked = isPointerLockedRef.current;
@@ -843,10 +934,16 @@ export default function CharacterController({
         dx: number,
         dy: number
       ) => {
-        const clampedX = Math.max(-50, Math.min(50, dx));
-        const clampedY = Math.max(-50, Math.min(50, dy));
-        pendingMouseDelta.current.x += clampedX * 0.0022;
-        pendingMouseDelta.current.y += clampedY * 0.0022;
+        const clampedX = Math.max(-120, Math.min(120, dx));
+        const clampedY = Math.max(-120, Math.min(120, dy));
+        targetYaw.current -= clampedX * 0.0022;
+        targetPitch.current = THREE.MathUtils.clamp(
+          targetPitch.current + clampedY * 0.0022,
+          -1.309,
+          1.396
+        );
+        camState.current.yaw = targetYaw.current;
+        camState.current.pitch = targetPitch.current;
         lastMouseInputTime.current = performance.now();
       };
       (window as unknown as { __setDebugCamera?: (pos: [number, number, number], lookAt: [number, number, number]) => void }).__setDebugCamera = (
@@ -1000,14 +1097,19 @@ export default function CharacterController({
     // SINGLE OWNER FOR CAMERA YAW & PITCH (Fixed order execution)
     // Step 1: Mouse movement delta
     // =========================================================================
-    camState.current.yaw -= pendingMouseDelta.current.x;
-    camState.current.pitch = THREE.MathUtils.clamp(
-      camState.current.pitch + pendingMouseDelta.current.y,
-      -1.309, // Look UP ~75 degrees towards sky (-1.309 rad)
-      1.396   // Look DOWN ~80 degrees towards ground (+1.396 rad)
+    // Step 1: Responsive, smooth damping on camera yaw and pitch
+    camState.current.yaw = THREE.MathUtils.damp(
+      camState.current.yaw,
+      targetYaw.current,
+      38,
+      safeDelta
     );
-    pendingMouseDelta.current.x = 0;
-    pendingMouseDelta.current.y = 0;
+    camState.current.pitch = THREE.MathUtils.damp(
+      camState.current.pitch,
+      targetPitch.current,
+      38,
+      safeDelta
+    );
 
     // =========================================================================
     // 2. WASD MOVEMENT (Relative to Camera Yaw, Full Backward Movement Support)
@@ -1038,7 +1140,8 @@ export default function CharacterController({
       isSitting ||
       !!activeInteraction ||
       !!portalFramingTarget ||
-      isArrivalLocked;
+      isArrivalLocked ||
+      inputLockStore.isLocked();
 
     // 4s Watchdog: Force-clear any stuck locks and restore materials
     if (elapsedArrival > 4.0) {
@@ -1355,7 +1458,17 @@ export default function CharacterController({
     const k = 20;
     const dampFactor = 1 - Math.exp(-k * safeDelta);
 
-    if (portalFramingTarget) {
+    const commsCinematic = commsTransmissionStore.getState();
+    if (commsCinematic.isActive && commsCinematic.cameraPos && commsCinematic.cameraLookAt) {
+      _targetCamPos.set(...commsCinematic.cameraPos);
+      _targetLookAt.set(...commsCinematic.cameraLookAt);
+
+      const cinematicLerpRate = 14.0;
+      const cDamp = 1 - Math.exp(-cinematicLerpRate * safeDelta);
+      camera.position.lerp(_targetCamPos, cDamp);
+      cameraLookAt.current.lerp(_targetLookAt, cDamp);
+      camera.lookAt(cameraLookAt.current);
+    } else if (portalFramingTarget) {
       _targetCamPos.set(...portalFramingTarget.cameraPos);
       _targetLookAt.set(...portalFramingTarget.lookAt);
 
@@ -1440,17 +1553,35 @@ export default function CharacterController({
             undefined,
             undefined,
             undefined,
-            (collider: { parent?: () => unknown; isSensor?: () => boolean }) => {
-              const parent = collider.parent?.() as { isFixed?: () => boolean } | undefined;
+            (collider: { parent?: () => unknown; isSensor?: () => boolean; shapeType?: () => number; radius?: () => number; halfExtents?: () => { x: number; y: number; z: number } }) => {
+              const parent = collider.parent?.() as { isFixed?: () => boolean; translation?: () => { y: number } } | undefined;
               const rigidRaw = (rigidRef.current as unknown as { raw?: unknown })?.raw;
-              if (parent && parent === rigidRaw) return false;
+              if (parent && (parent === rigidRef.current || parent === rigidRaw)) return false;
               if (typeof collider.isSensor === "function" && collider.isSensor()) return false;
+              // Ignore low ground furniture, platforms, and glass partitions (< 1.2m) so third-person camera doesn't jerk
+              if (parent && typeof parent.translation === "function") {
+                const ty = parent.translation().y;
+                if (ty < 1.0) return false;
+              }
+              // Ignore thin props (lamp posts, tree trunks, sign posts, small cylinders/capsules)
+              // so third-person camera doesn't violently snap when sweeping past thin obstacles
+              if (typeof collider.shapeType === "function") {
+                const st = collider.shapeType();
+                // 0 = Ball, 2 = Capsule, 3 = Segment, 4 = Polyline
+                if (st === 0 || st === 2 || st === 3 || st === 4) {
+                  if (typeof collider.radius === "function" && collider.radius() < 0.65) return false;
+                }
+                if (st === 1 && typeof collider.halfExtents === "function") {
+                  const he = collider.halfExtents();
+                  if (Math.min(he.x, he.z) < 0.35 && (he.x < 1.2 || he.z < 1.2)) return false;
+                }
+              }
               return parent ? parent.isFixed?.() === true : true;
             }
           );
 
-          if (hit && hit.timeOfImpact > 0.05) {
-            closestObstacleDist = Math.max(1.8, hit.timeOfImpact - 0.35);
+          if (hit && hit.timeOfImpact > 0.45) {
+            closestObstacleDist = Math.max(0.40, hit.timeOfImpact - 0.12);
           }
         }
       } catch {
@@ -1460,29 +1591,29 @@ export default function CharacterController({
       for (let i = 0; i < buildingBoxes.length; i++) {
         if (_ray.intersectBox(buildingBoxes[i], _hitPoint)) {
           const hitDist = _effectivePlayerTargetPos.distanceTo(_hitPoint);
-          if (hitDist < closestObstacleDist) {
-            closestObstacleDist = Math.max(1.8, hitDist - 0.35);
+          if (hitDist > 0.45 && hitDist < closestObstacleDist) {
+            closestObstacleDist = Math.max(0.40, hitDist - 0.12);
           }
         }
       }
 
-      // Target distance combines physics collision, building collision, and upward pitch ground pull, bounded to min 1.8m
-      const targetDist = Math.max(1.8, Math.min(groundPullDist, closestObstacleDist));
+      // Target distance combines physics collision, building collision, and upward pitch ground pull, bounded to min 0.40m
+      const targetDist = Math.max(0.40, Math.min(groundPullDist, closestObstacleDist));
 
-      // Smooth camera distance with damping & hysteresis margin to completely eliminate flicker
-      if (Math.abs(targetDist - smoothedCamDist.current) > 0.005) {
-        const dampRate = targetDist < smoothedCamDist.current ? 24 : 10;
-        smoothedCamDist.current = THREE.MathUtils.damp(
-          smoothedCamDist.current,
-          targetDist,
-          dampRate,
-          safeDelta
-        );
-      }
+      // Responsive obstacle pull-in to prevent clipping; smooth zoom-out with zero jitter
+      const camDistSpeed = targetDist < smoothedCamDist.current ? 16 : 10;
+      smoothedCamDist.current = THREE.MathUtils.damp(
+        smoothedCamDist.current,
+        targetDist,
+        camDistSpeed,
+        safeDelta
+      );
 
       // 3. Character Visibility: Always 100% opaque in third-person view.
-      // If camera is severely wedged closer than 0.6m in an extreme obstacle corner, cleanly hide character.
-      const charOpacity = smoothedCamDist.current < 0.6 ? 0.0 : 1.0;
+      // If camera is severely wedged closer than 0.60m, smoothly fade character opacity to eliminate near-plane clipping
+      const charOpacity = smoothedCamDist.current < 0.60 
+        ? THREE.MathUtils.clamp((smoothedCamDist.current - 0.40) / 0.20, 0.0, 1.0) 
+        : 1.0;
       characterOpacity.current = charOpacity;
 
       _targetCamPos.copy(_effectivePlayerTargetPos).addScaledVector(_rayDir, smoothedCamDist.current);
@@ -1495,9 +1626,19 @@ export default function CharacterController({
       }
       _targetCamPos.y = Math.max(minFloorY, _targetCamPos.y);
 
-      // Frame-rate-independent camera damping following interpolated mesh transform
-      camera.position.lerp(_targetCamPos, dampFactor);
-      cameraLookAt.current.lerp(_effectivePlayerTargetPos, dampFactor);
+      // Strict district camera boundaries clamp: prevents camera from penetrating perimeter walls or seeing OOW
+      if (currentDistrict === "skills" || currentDistrict === "tech-foundry") {
+        _targetCamPos.x = THREE.MathUtils.clamp(_targetCamPos.x, -27.2, 27.2);
+        _targetCamPos.z = THREE.MathUtils.clamp(_targetCamPos.z, -19.2, 28.2);
+        _targetCamPos.y = THREE.MathUtils.clamp(_targetCamPos.y, 0.2, 5.7);
+      }
+
+      // Synchronized camera position and lookAt:
+      // In follow mode, camera orbits rigidly around the player's chest target.
+      // Keeping camera.position and cameraLookAt locked together eliminates lookAt lag,
+      // angular shearing, and the violent camera jump / frame-skip stutter when rotating or moving.
+      camera.position.copy(_targetCamPos);
+      cameraLookAt.current.copy(_effectivePlayerTargetPos);
       camera.lookAt(cameraLookAt.current);
     }
   });

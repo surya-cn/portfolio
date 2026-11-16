@@ -10,6 +10,7 @@ import SpaceInvadersDX from "@/components/games/SpaceInvadersDX";
 import BlockMatrix from "@/components/games/BlockMatrix";
 import { ARCADE_TITLES } from "@/components/games/arcadeConfig";
 import { useContent, Product, Project, Experience, CONTACT_FORM_CONFIG } from "@/lib/content";
+import { commsTransmissionStore } from "@/lib/world/commsTransmissionStore";
 
 interface InteractionOverlayProps {
   target: InteractionTarget | null;
@@ -106,6 +107,32 @@ export default function InteractionOverlay({
   const [contactStatus, setContactStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [contactErrorMessage, setContactErrorMessage] = useState<string | null>(null);
 
+  // Field refs for focus on validation error
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
+  const subjectInputRef = useRef<HTMLInputElement>(null);
+  const messageInputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Success auto-close timer (exactly 2.0s), then trigger cinematic
+  useEffect(() => {
+    let timer: NodeJS.Timeout | null = null;
+    if (contactStatus === "sent") {
+      timer = setTimeout(() => {
+        onClose("gesture");
+        const win = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : null;
+        const currentCamPos = win?.__camPos as [number, number, number] | undefined;
+        const currentLookAt = win?.__camLookAt as [number, number, number] | undefined;
+        commsTransmissionStore.startCinematic({
+          currentCamPos,
+          currentLookAt,
+        });
+      }, 2000);
+    }
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [contactStatus, onClose]);
+
   // Diagnostic Logs Step 3 & Step 4
   useEffect(() => {
     if (isOpen && target?.type === "postbox") {
@@ -136,12 +163,14 @@ export default function InteractionOverlay({
     if (!trimmedName) {
       setContactErrorMessage(CONTACT_FORM_CONFIG.errorMessages.nameRequired);
       setContactStatus("error");
+      nameInputRef.current?.focus();
       return;
     }
 
     if (!trimmedEmail) {
       setContactErrorMessage(CONTACT_FORM_CONFIG.errorMessages.emailRequired);
       setContactStatus("error");
+      emailInputRef.current?.focus();
       return;
     }
 
@@ -149,6 +178,7 @@ export default function InteractionOverlay({
     if (!emailRegex.test(trimmedEmail)) {
       setContactErrorMessage(CONTACT_FORM_CONFIG.errorMessages.emailInvalid);
       setContactStatus("error");
+      emailInputRef.current?.focus();
       return;
     }
 
@@ -157,12 +187,14 @@ export default function InteractionOverlay({
     if (fakeDomains.includes(domain)) {
       setContactErrorMessage(CONTACT_FORM_CONFIG.errorMessages.emailFakeDomain);
       setContactStatus("error");
+      emailInputRef.current?.focus();
       return;
     }
 
     if (!trimmedMessage) {
       setContactErrorMessage(CONTACT_FORM_CONFIG.errorMessages.messageRequired);
       setContactStatus("error");
+      messageInputRef.current?.focus();
       return;
     }
 
@@ -192,7 +224,7 @@ export default function InteractionOverlay({
       const result = await response.json().catch(() => null);
 
       if (response.ok && (result?.success || (response.status >= 200 && response.status < 300))) {
-        // Never fake success: "sent" only after a 2xx
+        // Never fake success: "sent" only after a confirmed 2xx
         setContactStatus("sent");
         if (typeof window !== "undefined") {
           if (process.env.NEXT_PUBLIC_E2E) {
@@ -224,6 +256,36 @@ export default function InteractionOverlay({
     }
   }, [contactStatus, contactData]);
 
+  // Key event helpers for inputs and textarea
+  const handleSingleLineKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing || (e as unknown as { isComposing?: boolean }).isComposing) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (contactStatus !== "sending") {
+        handleContactSubmit();
+      }
+    }
+  };
+
+  const handleMessageKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing || (e as unknown as { isComposing?: boolean }).isComposing) return;
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      if (contactStatus !== "sending") {
+        handleContactSubmit();
+      }
+      return;
+    }
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      if (contactStatus !== "sending") {
+        handleContactSubmit();
+      }
+      return;
+    }
+    // Shift+Enter inserts newline normally
+  };
+
   // Expose state and controls for test automation and diagnostics (E2E only)
   useEffect(() => {
     if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
@@ -250,6 +312,11 @@ export default function InteractionOverlay({
       const isInput = tag === "input" || tag === "textarea" || activeEl?.isContentEditable;
 
       if (e.key === "Escape" || e.code === "Escape") {
+        // Esc closes only when not sending
+        if (target?.type === "postbox" && contactStatus === "sending") {
+          e.preventDefault();
+          return;
+        }
         // If an inner easter egg modal is active, let it handle Escape
         if (typeof document !== "undefined" && document.querySelector('[data-easter-egg-modal="true"]')) {
           return;
@@ -309,7 +376,17 @@ export default function InteractionOverlay({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, target, onClose]);
 
-  if (!target || target.type === "sign" || target.type === "kiosk" || target.type === "skill-wall" || target.type === "forge" || target.type === "skills-console") return null;
+  if (
+    !target ||
+    target.type === "sign" ||
+    target.type === "kiosk" ||
+    target.type === "skill-wall" ||
+    target.type === "forge" ||
+    target.type === "skills-console" ||
+    target.type === "station"
+  ) {
+    return null;
+  }
 
   const isPostbox = target.type === "postbox";
   const isCabinet = target.type === "cabinet";
@@ -353,6 +430,7 @@ export default function InteractionOverlay({
     );
   }
 
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -379,11 +457,20 @@ export default function InteractionOverlay({
               color: "var(--world-ui-text, #ffffff)",
               boxShadow: "0 0 50px rgba(0, 0, 0, 0.95), 0 0 25px rgba(34, 211, 238, 0.15)",
             }}
-            className="relative w-[min(720px,90vw)] max-h-[70vh] rounded-2xl border-2 p-4 sm:p-5 flex flex-col gap-2.5 sm:gap-3 overflow-hidden text-left"
+            data-testid={isPostbox ? "postbox-modal-card" : "interaction-modal-card"}
+            className={
+              isPostbox
+                ? "relative w-[min(700px,92vw)] max-h-[min(620px,88vh)] rounded-2xl border-2 p-0 flex flex-col overflow-hidden text-left"
+                : "relative w-[min(720px,90vw)] max-h-[70vh] rounded-2xl border-2 p-4 sm:p-5 flex flex-col gap-2.5 sm:gap-3 overflow-hidden text-left"
+            }
           >
             {/* Header: Panel title capped at 24px */}
-            <div className="flex items-center justify-between gap-3 border-b pb-2.5 border-[var(--world-ui-border,#263349)] shrink-0">
-              <div className="flex items-center gap-3">
+            <div
+              className={`flex items-center justify-between gap-3 border-b border-[var(--world-ui-border,#263349)] shrink-0 ${
+                isPostbox ? "px-4 sm:px-5 py-3" : "pb-2.5"
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
                 <div
                   className={`w-9 h-9 rounded-xl flex items-center justify-center border shrink-0 ${
                     isPostbox
@@ -423,48 +510,62 @@ export default function InteractionOverlay({
                     <Shield className="w-5 h-5" />
                   )}
                 </div>
-                <div className="flex flex-col">
-                  <span className="text-[14px] uppercase tracking-wider font-bold text-[var(--world-ui-accent,#22d3ee)] font-sans leading-tight">
-                    {isPostbox
-                      ? CONTACT_FORM_CONFIG.title
-                      : isCabinet
-                      ? "ARCADE SECTOR // RETRO CABINET"
-                      : isConsole
-                      ? "DISTRICT CONSOLE // REPOSITORY CATALOG"
-                      : isInterest
-                      ? "GREEN VALLEY // PERSONAL INTEREST"
-                      : "PROJECT POD // SECURITY DOSSIER"}
-                  </span>
-                  <h3 className="text-[20px] sm:text-[22px] max-w-full font-heading tracking-wide uppercase font-black text-[var(--world-ui-text,#ffffff)] leading-tight">
-                    {isPostbox
-                      ? CONTACT_FORM_CONFIG.subtitle
-                      : isCabinet
-                      ? cabinetTitle
-                      : target.name}
+                {isPostbox ? (
+                  <h3 className="text-[18px] sm:text-[20px] max-w-full font-heading tracking-wide uppercase font-black text-[var(--world-ui-text,#ffffff)] leading-tight truncate">
+                    {CONTACT_FORM_CONFIG.title}
                   </h3>
-                </div>
+                ) : (
+                  <div className="flex flex-col">
+                    <span className="text-[14px] uppercase tracking-wider font-bold text-[var(--world-ui-accent,#22d3ee)] font-sans leading-tight">
+                      {isCabinet
+                        ? "ARCADE SECTOR // RETRO CABINET"
+                        : isConsole
+                        ? "DISTRICT CONSOLE // REPOSITORY CATALOG"
+                        : isInterest
+                        ? "GREEN VALLEY // PERSONAL INTEREST"
+                        : "PROJECT POD // SECURITY DOSSIER"}
+                    </span>
+                    <h3 className="text-[20px] sm:text-[22px] max-w-full font-heading tracking-wide uppercase font-black text-[var(--world-ui-text,#ffffff)] leading-tight">
+                      {isCabinet
+                        ? cabinetTitle
+                        : target.name}
+                    </h3>
+                  </div>
+                )}
               </div>
 
               <button
-                onClick={() => onClose("gesture")}
+                onClick={() => {
+                  if (isPostbox && contactStatus === "sending") return;
+                  onClose("gesture");
+                }}
+                disabled={isPostbox && contactStatus === "sending"}
                 aria-label="Close dialog"
-                className="p-1.5 rounded-xl border border-[var(--world-ui-border,#263349)] hover:bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-muted,#cbd5e1)] hover:text-white transition-colors cursor-pointer shrink-0"
+                className="p-1.5 rounded-xl border border-[var(--world-ui-border,#263349)] hover:bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-muted,#cbd5e1)] hover:text-white transition-colors cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Body Content (Compact Mode: Body 15px, line-height 1.45, w-full, internal scroll) */}
-            <div
-              ref={scrollRef}
-              data-panel-scroll="true"
-              onWheel={(e) => e.stopPropagation()}
-              className="flex flex-col gap-3 text-[15px] leading-[1.45] w-full text-[var(--world-ui-text,#ffffff)] font-sans max-h-[calc(70vh-140px)] overflow-y-auto overscroll-contain pr-1"
-            >
-              {isPostbox ? (
-                <div className="flex flex-col gap-3">
+            {isPostbox ? (
+              <form
+                onSubmit={handleContactSubmit}
+                noValidate
+                className="flex flex-col flex-1 min-h-0 overflow-hidden"
+              >
+                {/* Scrollable Body */}
+                <div
+                  ref={scrollRef}
+                  data-panel-scroll="true"
+                  data-testid="postbox-modal-body"
+                  onWheel={(e) => e.stopPropagation()}
+                  className="flex-1 overflow-y-auto px-4 sm:px-5 py-3.5 flex flex-col gap-2.5 text-[15px] leading-[1.4] text-white font-sans"
+                >
                   {contactStatus === "sent" ? (
-                    <div className="flex flex-col items-center justify-center py-6 px-4 text-center gap-3 bg-[var(--world-ui-surface,#131c2e)] rounded-xl border border-[var(--world-ui-border,#263349)]">
+                    <div
+                      data-testid="postbox-success-banner"
+                      className="flex flex-col items-center justify-center py-8 px-4 text-center gap-3 bg-[var(--world-ui-surface,#131c2e)] rounded-xl border border-[var(--world-ui-border,#263349)] my-auto"
+                    >
                       <div className="w-12 h-12 rounded-full bg-emerald-950/80 border border-emerald-400 flex items-center justify-center text-emerald-400">
                         <CheckCircle2 className="w-6 h-6" />
                       </div>
@@ -474,25 +575,9 @@ export default function InteractionOverlay({
                       <p className="text-[15px] text-slate-300 max-w-md">
                         {CONTACT_FORM_CONFIG.sentMessage}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setContactStatus("idle");
-                          setContactData({
-                            name: "",
-                            email: "",
-                            subject: "",
-                            message: "",
-                            [CONTACT_FORM_CONFIG.honeypotFieldName]: "",
-                          });
-                        }}
-                        className="mt-2 text-[14px] font-bold text-sky-400 hover:text-sky-300 underline cursor-pointer"
-                      >
-                        Send another dispatch →
-                      </button>
                     </div>
                   ) : (
-                    <form onSubmit={handleContactSubmit} className="flex flex-col gap-3">
+                    <>
                       {/* Honeypot field (hidden from real users) */}
                       <div className="hidden" aria-hidden="true">
                         <input
@@ -514,7 +599,8 @@ export default function InteractionOverlay({
                       {contactStatus === "error" && contactErrorMessage && (
                         <div
                           role="alert"
-                          className="p-3 rounded-xl bg-red-950/80 border border-red-500/60 flex items-center justify-between gap-3 text-red-200 text-[14px]"
+                          data-testid="postbox-error-banner"
+                          className="p-2.5 rounded-xl bg-red-950/80 border border-red-500/60 flex items-center justify-between gap-3 text-red-200 text-[14px]"
                         >
                           <div className="flex items-center gap-2">
                             <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
@@ -522,7 +608,11 @@ export default function InteractionOverlay({
                           </div>
                           <button
                             type="button"
-                            onClick={() => setContactStatus("idle")}
+                            data-testid="postbox-retry-btn"
+                            onClick={() => {
+                              setContactStatus("idle");
+                              setContactErrorMessage(null);
+                            }}
                             className="text-[14px] font-bold text-red-300 hover:text-white underline cursor-pointer shrink-0"
                           >
                             Retry
@@ -531,19 +621,21 @@ export default function InteractionOverlay({
                       )}
 
                       {/* Grid for Name & Email */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="flex flex-col gap-1.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="flex flex-col gap-1">
                           <label
                             htmlFor="postbox-contact-name"
                             className="text-[14px] font-bold text-slate-300 flex items-center justify-between"
                           >
                             <span>{CONTACT_FORM_CONFIG.fields.name.label} *</span>
-                            <span className="text-slate-500 text-[14px] font-normal">
+                            <span className="text-slate-500 text-[13px] font-normal">
                               {contactData.name.length}/{CONTACT_FORM_CONFIG.fields.name.maxLength}
                             </span>
                           </label>
                           <input
+                            ref={nameInputRef}
                             id="postbox-contact-name"
+                            name="name"
                             type="text"
                             required
                             disabled={contactStatus === "sending"}
@@ -553,22 +645,25 @@ export default function InteractionOverlay({
                             onChange={(e) =>
                               setContactData((prev) => ({ ...prev, name: e.target.value }))
                             }
-                            className="w-full text-[15px] px-3 py-2 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-colors disabled:opacity-50"
+                            onKeyDown={handleSingleLineKeyDown}
+                            className="w-full text-[15px] px-3 py-1.5 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-colors disabled:opacity-50"
                           />
                         </div>
 
-                        <div className="flex flex-col gap-1.5">
+                        <div className="flex flex-col gap-1">
                           <label
                             htmlFor="postbox-contact-email"
                             className="text-[14px] font-bold text-slate-300 flex items-center justify-between"
                           >
                             <span>{CONTACT_FORM_CONFIG.fields.email.label} *</span>
-                            <span className="text-slate-500 text-[14px] font-normal">
+                            <span className="text-slate-500 text-[13px] font-normal">
                               {contactData.email.length}/{CONTACT_FORM_CONFIG.fields.email.maxLength}
                             </span>
                           </label>
                           <input
+                            ref={emailInputRef}
                             id="postbox-contact-email"
+                            name="email"
                             type="email"
                             required
                             disabled={contactStatus === "sending"}
@@ -578,24 +673,27 @@ export default function InteractionOverlay({
                             onChange={(e) =>
                               setContactData((prev) => ({ ...prev, email: e.target.value }))
                             }
-                            className="w-full text-[15px] px-3 py-2 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-colors disabled:opacity-50"
+                            onKeyDown={handleSingleLineKeyDown}
+                            className="w-full text-[15px] px-3 py-1.5 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-colors disabled:opacity-50"
                           />
                         </div>
                       </div>
 
                       {/* Subject */}
-                      <div className="flex flex-col gap-1.5">
+                      <div className="flex flex-col gap-1">
                         <label
                           htmlFor="postbox-contact-subject"
                           className="text-[14px] font-bold text-slate-300 flex items-center justify-between"
                         >
                           <span>{CONTACT_FORM_CONFIG.fields.subject.label}</span>
-                          <span className="text-slate-500 text-[14px] font-normal">
+                          <span className="text-slate-500 text-[13px] font-normal">
                             {contactData.subject.length}/{CONTACT_FORM_CONFIG.fields.subject.maxLength}
                           </span>
                         </label>
                         <input
+                          ref={subjectInputRef}
                           id="postbox-contact-subject"
+                          name="subject"
                           type="text"
                           disabled={contactStatus === "sending"}
                           maxLength={CONTACT_FORM_CONFIG.fields.subject.maxLength}
@@ -604,25 +702,28 @@ export default function InteractionOverlay({
                           onChange={(e) =>
                             setContactData((prev) => ({ ...prev, subject: e.target.value }))
                           }
-                          className="w-full text-[15px] px-3 py-2 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-colors disabled:opacity-50"
+                          onKeyDown={handleSingleLineKeyDown}
+                          className="w-full text-[15px] px-3 py-1.5 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-colors disabled:opacity-50"
                         />
                       </div>
 
                       {/* Message Content */}
-                      <div className="flex flex-col gap-1.5">
+                      <div className="flex flex-col gap-1">
                         <label
                           htmlFor="postbox-contact-message"
                           className="text-[14px] font-bold text-slate-300 flex items-center justify-between"
                         >
                           <span>{CONTACT_FORM_CONFIG.fields.message.label} *</span>
-                          <span className="text-slate-500 text-[14px] font-normal">
+                          <span className="text-slate-500 text-[13px] font-normal">
                             {contactData.message.length}/{CONTACT_FORM_CONFIG.fields.message.maxLength}
                           </span>
                         </label>
                         <textarea
+                          ref={messageInputRef}
                           id="postbox-contact-message"
+                          name="message"
                           required
-                          rows={4}
+                          rows={3}
                           disabled={contactStatus === "sending"}
                           maxLength={CONTACT_FORM_CONFIG.fields.message.maxLength}
                           placeholder={CONTACT_FORM_CONFIG.fields.message.placeholder}
@@ -630,33 +731,62 @@ export default function InteractionOverlay({
                           onChange={(e) =>
                             setContactData((prev) => ({ ...prev, message: e.target.value }))
                           }
-                          className="w-full text-[15px] px-3 py-2 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-colors disabled:opacity-50 resize-y min-h-[96px]"
+                          onKeyDown={handleMessageKeyDown}
+                          className="w-full text-[15px] px-3 py-1.5 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-white placeholder:text-slate-500 focus:outline-none focus:border-sky-400 focus:ring-1 focus:ring-sky-400 transition-colors disabled:opacity-50 resize-y min-h-[72px]"
                         />
                       </div>
-
-                      {/* Submit Button & District Indicator */}
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--world-ui-border,#263349)]">
-                        <div className="flex items-center gap-2 text-[14px] text-slate-400 font-sans">
-                          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                          <span>COMMS TOWER BASE RELAY • PORT 443</span>
-                        </div>
-                        <button
-                          type="submit"
-                          disabled={contactStatus === "sending"}
-                          className="h-10 px-5 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.98] text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-lg shadow-sky-950/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                        >
-                          <Send className="w-4 h-4" />
-                          <span>
-                            {contactStatus === "sending"
-                              ? CONTACT_FORM_CONFIG.submittingText
-                              : CONTACT_FORM_CONFIG.submitButtonText}
-                          </span>
-                        </button>
-                      </div>
-                    </form>
+                    </>
                   )}
                 </div>
-              ) : isCabinet ? (
+
+                {/* STICKY FOOTER */}
+                <div
+                  data-testid="postbox-sticky-footer"
+                  className="shrink-0 sticky bottom-0 z-10 px-4 sm:px-5 py-2.5 border-t border-[var(--world-ui-border,#263349)] bg-[var(--world-ui-bg,rgba(12,16,28,0.98))] backdrop-blur-md flex items-center justify-between gap-3 flex-wrap"
+                >
+                  <span className="text-[13px] sm:text-[14px] text-[var(--world-ui-muted,#cbd5e1)] font-sans">
+                    Enter to send — Shift+Enter for a new line
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="postbox-close-btn"
+                      onClick={() => {
+                        if (contactStatus !== "sending") {
+                          onClose("gesture");
+                        }
+                      }}
+                      disabled={contactStatus === "sending"}
+                      className="h-9 px-3.5 rounded-xl border border-[var(--world-ui-border,#263349)] bg-[var(--world-ui-surface,#131c2e)] hover:bg-slate-800 text-[var(--world-ui-text,#ffffff)] text-[14px] font-bold transition-all disabled:opacity-40 cursor-pointer"
+                    >
+                      Close (Esc)
+                    </button>
+                    <button
+                      type="submit"
+                      data-testid="postbox-submit-btn"
+                      disabled={contactStatus === "sending" || contactStatus === "sent"}
+                      className="h-9 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-[0.98] text-white font-bold text-[14px] flex items-center justify-center gap-1.5 shadow-md shadow-sky-950/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>
+                        {contactStatus === "sending"
+                          ? CONTACT_FORM_CONFIG.submittingText
+                          : CONTACT_FORM_CONFIG.submitButtonText}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            ) : (
+              <>
+                {/* Body Content (Compact Mode: Body 15px, line-height 1.45, w-full, internal scroll) */}
+                <div
+                  ref={scrollRef}
+                  data-panel-scroll="true"
+                  onWheel={(e) => e.stopPropagation()}
+                  className="flex flex-col gap-3 text-[15px] leading-[1.45] w-full text-[var(--world-ui-text,#ffffff)] font-sans max-h-[calc(70vh-140px)] overflow-y-auto overscroll-contain pr-1"
+                >
+                  {isCabinet ? (
                 <>
                   {target.id === "mario-run" && <MarioRunner />}
                   {target.id === "space-invaders" && <SpaceInvadersDX />}
@@ -812,18 +942,18 @@ export default function InteractionOverlay({
               )}
             </div>
 
-            {/* Footer Status & Close Hint */}
+            {/* Footer Status & Close Hint for Non-Postbox Dialogs */}
             <div className="flex items-center justify-between pt-2 border-t border-[var(--world-ui-border,#263349)] text-[14px] text-[var(--world-ui-muted,#cbd5e1)] shrink-0 font-sans">
               <span>ACTIVE SESSION // SURYA CN 3D</span>
               <span className="px-3 py-1 rounded-lg bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-text,#ffffff)] font-bold border border-[var(--world-ui-border,#263349)]">
-                {isPostbox
-                  ? "[ESC / GESTURE] CLOSE"
-                  : isCabinet
+                {isCabinet
                   ? "[ESC / E] CLOSE"
                   : "[E] CLOSE • [↑/↓/WHEEL] SCROLL"}
               </span>
             </div>
-          </motion.div>
+          </>
+        )}
+      </motion.div>
         </motion.div>
       )}
     </AnimatePresence>

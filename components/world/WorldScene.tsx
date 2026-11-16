@@ -2,11 +2,10 @@
 
 import { useState, useRef, Suspense, useEffect, useCallback, lazy } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { AdaptiveDpr, PerformanceMonitor } from "@react-three/drei";
+import { PerformanceMonitor } from "@react-three/drei";
 import StationaryStars from "./StationaryStars";
 import NaturalSkyDome, { SKY_DISTRICT_CONFIGS } from "./NaturalSkyDome";
 import { Physics } from "@react-three/rapier";
-import { EffectComposer, Bloom, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 
 import CharacterController, { InteractionTarget } from "./CharacterController";
@@ -19,6 +18,8 @@ import DynamicWorldLighting from "./DynamicWorldLighting";
 import BillboardOverlay from "./BillboardOverlay";
 import WorldContextMenu from "./WorldContextMenu";
 import Target3DIndicator from "./Target3DIndicator";
+import InputBlocker from "./InputBlocker";
+import { inputLockStore } from "@/lib/world/inputLockStore";
 import DebugInteractOverlay from "./DebugInteractOverlay";
 import InteractDebugVisualizer from "./InteractDebugVisualizer";
 import { interactionManager } from "@/lib/world/interactionManager";
@@ -150,7 +151,12 @@ function PortalStateMachineController({
     }
 
     // Expose live portal debug state to window for acceptance testing (E2E only)
-    if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
+    if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
       (window as unknown as { __portalState?: unknown }).__portalState = {
         portalState,
         normState,
@@ -257,12 +263,12 @@ function DayNightLighting({
   const nightMoonColor = useRef(new THREE.Color("#93c5fd"));
 
   const dayHemiSky = useRef(new THREE.Color("#bae6fd"));
-  const nightHemiSky = useRef(new THREE.Color("#7895be")); // Luminous cool celestial night bounce (visibility floor >= 0.18)
+  const nightHemiSky = useRef(new THREE.Color("#82a4d4")); // Luminous cool celestial night bounce (visibility floor >= 0.18)
   const duskHemiSky = useRef(new THREE.Color("#f59e0b"));  // Warm amber horizon bounce
 
   // Ambient fill colors with visibility floor (guarantees >= 0.18 luminance everywhere)
-  const nightAmbientColor = useRef(new THREE.Color("#829bb8")); // Cool moonlight ambient
-  const dayAmbientColor = useRef(new THREE.Color("#9fb2c8"));   // Balanced daytime ambient
+  const nightAmbientColor = useRef(new THREE.Color("#8fa6c2")); // Cool moonlight ambient
+  const dayAmbientColor = useRef(new THREE.Color("#a4b9d2"));   // Balanced daytime ambient
   const ambientColorScratch = useRef(new THREE.Color());
 
   // District Mood Factor (Arcade cyber mood vs standard)
@@ -274,9 +280,9 @@ function DayNightLighting({
   const hemiSkyScratch = useRef(new THREE.Color());
   const arcadeSkyTint = useRef(new THREE.Color("#38bdf8"));
   const groundColScratch = useRef(new THREE.Color());
-  const groundNightCol = useRef(new THREE.Color("#788fa8"));
-  const groundDayCol = useRef(new THREE.Color("#7587a0"));
-  const groundArcadeCol = useRef(new THREE.Color("#6c829e"));
+  const groundNightCol = useRef(new THREE.Color("#5b718c"));
+  const groundDayCol = useRef(new THREE.Color("#8295ad"));
+  const groundArcadeCol = useRef(new THREE.Color("#566e8c"));
 
   // Continuous 4.0s Sleep Timelapse Animation State
   const sleepAnimState = useRef<{
@@ -296,7 +302,12 @@ function DayNightLighting({
   });
 
   useFrame((state, delta) => {
-    if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
+    if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
       if (!(window as unknown as { __threeScene?: unknown }).__threeScene) {
         (window as unknown as { __threeScene: THREE.Scene }).__threeScene = state.scene;
       }
@@ -326,9 +337,9 @@ function DayNightLighting({
         sleepAnimState.current.targetTimeVal = targetDay ? 0.25 : 0.75;
       }
 
-      // Smooth cosine easing over 4000ms duration (no pop!)
+      // Smooth cosine easing over 1600ms duration (smooth and responsive!)
       const elapsed = performance.now() - sleepAnimState.current.startTime;
-      const progress = Math.min(1.0, elapsed / 4000);
+      const progress = Math.min(1.0, elapsed / 1600);
       const ease = 0.5 - 0.5 * Math.cos(Math.PI * progress);
       dayFactor = THREE.MathUtils.lerp(
         sleepAnimState.current.startDayFactor,
@@ -412,13 +423,13 @@ function DayNightLighting({
       }
       dirLightRef.current.color.copy(lightColScratch.current);
 
-      // Balanced directional light intensity
-      dirLightRef.current.intensity = THREE.MathUtils.lerp(0.85, 2.65, sunWeight);
+      // Balanced directional light intensity: soft moonlight at night, crisp sunlight at day
+      dirLightRef.current.intensity = THREE.MathUtils.lerp(0.95, 2.50, sunWeight);
     }
 
-    // 5. Ambient Light (Rig Visibility Floor >= 0.18)
+    // 5. Ambient Light: Clear midnight ambient with natural daytime fill
     if (ambientLightRef.current) {
-      ambientLightRef.current.intensity = Math.max(1.22, THREE.MathUtils.lerp(1.22, 1.28, dayFactor));
+      ambientLightRef.current.intensity = THREE.MathUtils.lerp(0.68, 0.95, dayFactor);
       ambientColorScratch.current.lerpColors(
         nightAmbientColor.current,
         dayAmbientColor.current,
@@ -427,10 +438,10 @@ function DayNightLighting({
       ambientLightRef.current.color.copy(ambientColorScratch.current);
     }
 
-    // 6. Hemisphere Lighting (Ambient ground/sky bounce with strict visibility floor >= 0.18)
+    // 6. Hemisphere Lighting: Balanced sky & ground bounce
     if (hemiLightRef.current) {
-      const nightAmbient = THREE.MathUtils.lerp(2.85, 3.10, districtMoodFactor.current);
-      hemiLightRef.current.intensity = Math.max(2.85, THREE.MathUtils.lerp(nightAmbient, 3.30, dayFactor));
+      const nightHemiIntensity = THREE.MathUtils.lerp(1.15, 1.35, districtMoodFactor.current);
+      hemiLightRef.current.intensity = THREE.MathUtils.lerp(nightHemiIntensity, 1.85, dayFactor);
 
       hemiSkyScratch.current.lerpColors(
         nightHemiSky.current,
@@ -451,8 +462,8 @@ function DayNightLighting({
       hemiLightRef.current.groundColor.copy(groundColScratch.current);
     }
 
-    // 7. Dynamic Camera Tone Mapping Exposure
-    state.gl.toneMappingExposure = THREE.MathUtils.lerp(2.20, 2.35, dayFactor);
+    // 7. Dynamic Camera Tone Mapping Exposure: Calibrated for ACESFilmicToneMapping (~1.42 - 1.55)
+    state.gl.toneMappingExposure = THREE.MathUtils.lerp(1.42, 1.55, dayFactor);
 
     // 8. Dynamic Fog & Background Seam-Free Blend with Sky Horizon
     const distConfig = SKY_DISTRICT_CONFIGS[currentDistrict] || SKY_DISTRICT_CONFIGS.valley;
@@ -775,6 +786,13 @@ export default function WorldScene() {
   useEffect(() => {
     const handleGlobalEsc = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        // 0. If input is locked globally (e.g. comms cinematic sequence), ignore Esc
+        if (inputLockStore.isLocked()) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+
         // If ReflexNet modal is open, let its local handler close it
         const easterEgg = document.querySelector('[data-easter-egg-modal="true"]');
         if (easterEgg) return;
@@ -821,9 +839,10 @@ export default function WorldScene() {
           return;
         }
 
-        // 4. If sleeping, abort sleep
-        if (isSleeping) {
+        // 4. If sleeping or sitting, abort immediately and restore character freedom
+        if (isSleeping || isSitting) {
           setIsSleeping(false);
+          setIsSitting(false);
           return;
         }
 
@@ -835,7 +854,12 @@ export default function WorldScene() {
 
         // 6. Force-complete any stuck arrival animation or debug camera
         setForceCompleteArrivalToken((t) => t + 1);
-        if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
+        if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
           (window as unknown as { __forceCompleteArrival?: () => void }).__forceCompleteArrival?.();
           (window as unknown as { __clearDebugCamera?: () => void }).__clearDebugCamera?.();
         }
@@ -844,7 +868,7 @@ export default function WorldScene() {
 
     window.addEventListener("keydown", handleGlobalEsc, { capture: true });
     return () => window.removeEventListener("keydown", handleGlobalEsc, { capture: true });
-  }, [activeInteraction, isBillboardOpen, isFastTravelOpen, portalFramingTarget, portalState, isSleeping, isTransitioning, handleCloseInteraction, handleToggleBillboard]);
+  }, [activeInteraction, isBillboardOpen, isFastTravelOpen, portalFramingTarget, portalState, isSleeping, isSitting, isTransitioning, handleCloseInteraction, handleToggleBillboard]);
 
   // Scripted State Watchdog:
   // 1. Any non-interactive phase (camera shots, portal boot, arrival, sleep) has a max duration of 4s -> force-complete or abort
@@ -873,6 +897,12 @@ export default function WorldScene() {
 
   useEffect(() => {
     const watchdogInterval = setInterval(() => {
+      // If comms cinematic is running, it manages its own 20s hard timeout and 5s tab visibility fast-forward
+      if (inputLockStore.isLocked()) {
+        stateStartTimeRef.current = Date.now();
+        return;
+      }
+
       const elapsed = (Date.now() - stateStartTimeRef.current) / 1000;
       const phase = currentPhaseRef.current;
       const isArrivalLocked =
@@ -900,7 +930,12 @@ export default function WorldScene() {
         if (isSleeping) setIsSleeping(false);
         if (isTransitioning) setIsTransitioning(false);
         setForceCompleteArrivalToken((t) => t + 1);
-        if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
+        if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
           (window as unknown as { __forceCompleteArrival?: () => void }).__forceCompleteArrival?.();
           (window as unknown as { __clearDebugCamera?: () => void }).__clearDebugCamera?.();
         }
@@ -934,7 +969,12 @@ export default function WorldScene() {
 
   // Expose simulated stuck state helper for testing safety net recovery (E2E only)
   useEffect(() => {
-    if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
+    if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
       (window as unknown as { __simulateStuckState?: (phase: string) => void }).__simulateStuckState = (phase: string) => {
         currentPhaseRef.current = phase;
         stateStartTimeRef.current = Date.now() - 3900;
@@ -1049,7 +1089,12 @@ export default function WorldScene() {
               isFacingAway: true,
             });
 
-            if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
+            if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
               (window as unknown as { __teleportPlayer?: (pos: [number, number, number], f: number) => void }).__teleportPlayer?.(
                 arrival,
                 facing
@@ -1059,13 +1104,23 @@ export default function WorldScene() {
             // Lock arrival trigger for 3s to prevent retrigger loops
             setIsArrivalLocked(true);
             isArrivalLockedRef.current = true;
-            if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
+            if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
               (window as unknown as { __isArrivalLocked?: boolean }).__isArrivalLocked = true;
             }
             setTimeout(() => {
               setIsArrivalLocked(false);
               isArrivalLockedRef.current = false;
-              if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
+              if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
                 (window as unknown as { __isArrivalLocked?: boolean }).__isArrivalLocked = false;
               }
             }, 3000);
@@ -1162,7 +1217,12 @@ export default function WorldScene() {
   );
 
   useEffect(() => {
-    if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
+    if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
       (window as unknown as { __triggerInteraction?: (target: InteractionTarget) => void }).__triggerInteraction = (target: InteractionTarget) => {
         handleTriggerInteraction(target);
       };
@@ -1368,9 +1428,30 @@ export default function WorldScene() {
     setIsSleeping(false);
   }, []);
 
+  const handleCancelSit = useCallback(() => {
+    setIsSitting(false);
+    setIsSleeping(false);
+  }, []);
+
+  // Watchdog ensuring character sit/sleep never permanently locks control (max 2.0s)
+  useEffect(() => {
+    if (isSitting || isSleeping) {
+      const timer = setTimeout(() => {
+        setIsSitting(false);
+        setIsSleeping(false);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [isSitting, isSleeping]);
+
   // Expose test automation interface for sleep transition
   useEffect(() => {
-    if (typeof window !== "undefined" && process.env.NEXT_PUBLIC_E2E) {
+    if (
+      typeof window !== "undefined" &&
+      (process.env.NEXT_PUBLIC_E2E ||
+        window.location.search.includes("debug") ||
+        window.location.search.includes("e2e"))
+    ) {
       (window as unknown as { __triggerSleep?: () => void }).__triggerSleep = () => {
         handleSleep();
       };
@@ -1466,6 +1547,9 @@ export default function WorldScene() {
         dayFactor={dayFactorState}
       />
 
+      {/* Central Full-screen Transparent Input Blocker during Cinematic Sequences */}
+      <InputBlocker />
+
       {/* About Dossier in-world overlay */}
       <BillboardOverlay
         isOpen={isBillboardOpen}
@@ -1486,21 +1570,18 @@ export default function WorldScene() {
         shadows={!renderDebugFlags.noshadows}
         frameloop="always"
         dpr={dpr}
-        camera={{ position: [0, 3, 5], fov: 55, near: 0.35, far: 260 }}
+        camera={{ position: [0, 3, 5], fov: 55, near: 0.1, far: 260 }}
         className="w-full h-full"
         gl={{
           antialias: true,
           alpha: false,
-          preserveDrawingBuffer:
-            process.env.NODE_ENV === "development" ||
-            Boolean(process.env.NEXT_PUBLIC_E2E),
+          preserveDrawingBuffer: false,
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.05,
           powerPreference: "high-performance",
         }}
       >
-        {/* Adaptive DPR & Dynamic Performance Monitoring */}
-        <AdaptiveDpr pixelated />
+        {/* Dynamic Performance Monitoring */}
         <PerformanceMonitor
           onIncline={() => setDpr(1.5)}
           onDecline={() => setDpr(1.0)}
@@ -1657,6 +1738,7 @@ export default function WorldScene() {
               onCloseInteraction={handleCloseInteraction}
               onFastTravel={handlePortalTransition}
               isSitting={isSitting}
+              onCancelSit={handleCancelSit}
               playerPosRef={playerPosRef}
               camYawRef={camYawRef}
               viewDist={viewDist}
@@ -1674,23 +1756,6 @@ export default function WorldScene() {
             />
           </Physics>
         </Suspense>
-
-        {/* Post-Processing Bloom with mipmapBlur & subtle Vignette with explicit 4x MSAA */}
-        {!renderDebugFlags.nopost && (
-          <EffectComposer multisampling={4}>
-            <Bloom
-              mipmapBlur
-              luminanceThreshold={1.35}
-              luminanceSmoothing={0.25}
-              intensity={0.22}
-            />
-            <Vignette
-              eskil={false}
-              offset={0.45}
-              darkness={THREE.MathUtils.lerp(0.04, 0.12, dayFactorState)}
-            />
-          </EffectComposer>
-        )}
       </Canvas>
 
       {/* Scripted State & Watchdog Debug Overlay (?debug=state, E2E only) */}

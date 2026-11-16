@@ -280,8 +280,6 @@ export default function FastTravelOverlay({
                           </span>
                         </div>
                       </div>
-
-                      {/* Right: status chip & action button */}
                       <div className="flex items-center gap-2 shrink-0">
                         {rowStatus === "COMING_SOON" && (
                           <span className="text-[14px] px-2.5 py-0.5 rounded-full bg-[var(--world-ui-bg,#0b1220)] border border-[var(--world-ui-border,#263349)] text-[var(--world-ui-muted,#cbd5e1)] font-bold flex items-center gap-1.5 font-sans">
@@ -340,20 +338,6 @@ export default function FastTravelOverlay({
                       </div>
                     </div>
 
-                    {/* Longer description only for the selected row, wrapped fully, NEVER cut with "..." */}
-                    {isSelected && (
-                      <div className="mt-1.5 pt-1.5 border-t border-[var(--world-ui-border,#263349)]/70">
-                        <span
-                          style={{ color: district.color || "var(--world-ui-accent,#22d3ee)" }}
-                          className="text-[14px] font-sans font-medium block sm:hidden mb-1"
-                        >
-                          {district.subtitle}
-                        </span>
-                        <p className="text-[14px] sm:text-[15px] text-[var(--world-ui-muted,#cbd5e1)] leading-[1.45] font-sans whitespace-normal break-words">
-                          {district.description}
-                        </p>
-                      </div>
-                    )}
                   </div>
                 );
               })}

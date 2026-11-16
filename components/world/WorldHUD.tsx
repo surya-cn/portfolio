@@ -1,5 +1,6 @@
 "use client";
 
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Zap, ArrowLeft, Compass, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -7,7 +8,8 @@ import { InteractionTarget } from "./CharacterController";
 import { useActiveInteractable } from "@/lib/world/interactionManager";
 import { getAllDistricts } from "@/lib/world/districts";
 import FixedActivityHUD from "./FixedActivityHUD";
-import { useSkillWall } from "@/lib/world/skillWallStore";
+import { useQaCampus } from "@/lib/world/qaCampusStore";
+import { inputLockStore } from "@/lib/world/inputLockStore";
 
 interface WorldHUDProps {
   canInteractBillboard?: boolean;
@@ -33,7 +35,13 @@ export default function WorldHUD({
 }: WorldHUDProps) {
   // Read active target and disabled status from central InteractionManager
   const { activeTarget, isPanelOpen, isTargetDisabled, disabledReason } = useActiveInteractable();
-  const { isOpen: isSkillWallOpen } = useSkillWall();
+  const { isInspectMode } = useQaCampus();
+
+  const isInputLocked = useSyncExternalStore(
+    inputLockStore.subscribe,
+    () => inputLockStore.isLocked(),
+    () => false
+  );
 
   // Two-mode input status (LOOK vs FREE) with toggle hint
   const modeLabel = isPointerLocked ? "LOOK MODE" : "FREE MODE";
@@ -41,6 +49,7 @@ export default function WorldHUD({
 
   // Active hint shown above mode chip (WORLD_RULES.md Rule 8)
   const showHint =
+    !isInputLocked &&
     activeTarget &&
     !isPanelOpen &&
     !isCustomInteractionOpen &&
@@ -52,13 +61,24 @@ export default function WorldHUD({
       <div className="w-full flex items-center justify-start pointer-events-auto">
         <Link
           href="/classic"
+          onClick={(e) => {
+            if (isInputLocked) {
+              e.preventDefault();
+            }
+          }}
+          tabIndex={isInputLocked ? -1 : 0}
+          aria-disabled={isInputLocked}
           style={{
             backgroundColor: "var(--world-ui-bg, rgba(11, 18, 32, 0.96))",
             borderColor: "var(--world-ui-border, #263349)",
             color: "var(--world-ui-text, #f1f5f9)",
             textShadow: "var(--world-ui-text-shadow)",
           }}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl border text-[14px] font-mono shadow-pixel backdrop-blur-md hover:scale-105 active:scale-95 group focus-visible:outline focus-visible:outline-2"
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-[14px] font-mono shadow-pixel backdrop-blur-md transition-all ${
+            isInputLocked
+              ? "opacity-50 pointer-events-none cursor-not-allowed"
+              : "hover:scale-105 active:scale-95 group focus-visible:outline focus-visible:outline-2"
+          }`}
           aria-label="Switch to Classic Site"
         >
           <Zap className="w-4 h-4 text-[var(--world-ui-warning,#fbbf24)] group-hover:scale-110 transition-transform" />
@@ -281,7 +301,7 @@ export default function WorldHUD({
       </AnimatePresence>
 
       {/* 4. Tiny Mode Status & Toggle Key Badge (Bottom Left, WORLD_RULES.md Rule 9) */}
-      {!isScriptedCameraActive && (
+      {!isScriptedCameraActive && !isInputLocked && (
         <div className="fixed bottom-6 left-6 z-40 pointer-events-none">
           <div
             data-testid="input-mode-badge"
@@ -309,15 +329,15 @@ export default function WorldHUD({
       )}
 
       {/* LOOK Mode Centre Dot Reticle */}
-      {isPointerLocked && !isPanelOpen && !isCustomInteractionOpen && (
+      {isPointerLocked && !isPanelOpen && !isCustomInteractionOpen && !isInputLocked && (
         <div
           data-testid="center-reticle-dot"
           className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none w-1.5 h-1.5 rounded-full bg-[var(--world-ui-accent,#22d3ee)] shadow-[0_0_8px_rgba(34,211,238,0.95)] z-40"
         />
       )}
 
-      {/* 5. Fixed Center Activity HUD (Fishing & Stone Skipping, Tech Foundry Skill Wall) */}
-      {!isScriptedCameraActive && (!isPanelOpen || isSkillWallOpen) && <FixedActivityHUD />}
+      {/* 5. Fixed Center Activity HUD (Fishing & Stone Skipping, QA Lab Campus Station Inspect) */}
+      {!isInputLocked && ((!isScriptedCameraActive && !isPanelOpen) || isInspectMode) && <FixedActivityHUD />}
 
       {/* Test marker hook for automated test suites */}
       {showHint && activeTarget && (

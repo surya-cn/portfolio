@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo, useSyncExternalStore } from "react";
 import * as THREE from "three";
 import { DISTRICT_REGISTRY } from "@/lib/world/districts";
+import { useContent } from "@/lib/content";
+import { computeQaCampusLayout } from "@/lib/world/qaCampusConfig";
+import { inputLockStore } from "@/lib/world/inputLockStore";
 import {
   useCurrentDistrict,
   getDistrictMapTitle,
@@ -28,6 +31,8 @@ export default function WorldMinimap({
 }: WorldMinimapProps) {
   const storeDistrict = useCurrentDistrict();
   const currentDistrict = propDistrict || storeDistrict;
+  const { skills: skillCategories } = useContent();
+  const qaCampusLayout = useMemo(() => computeQaCampusLayout(skillCategories), [skillCategories]);
   // Start open on desktop (>=768px), closed on narrow screens
   const [isOpen, setIsOpen] = useState(true);
   const [playerCoord, setPlayerCoord] = useState<{ x: number; z: number }>({ x: 0, z: 0 });
@@ -158,8 +163,20 @@ export default function WorldMinimap({
     ? "bg-purple-400"
     : "bg-cyan-400";
 
+  const isInputLocked = useSyncExternalStore(
+    inputLockStore.subscribe,
+    () => inputLockStore.isLocked(),
+    () => false
+  );
+
   return (
-    <div className="absolute bottom-4 right-4 z-20 pointer-events-auto select-none font-mono">
+    <div
+      className={`absolute bottom-4 right-4 z-20 select-none font-mono transition-opacity duration-300 ${
+        isInputLocked
+          ? "opacity-35 pointer-events-none"
+          : "pointer-events-auto"
+      }`}
+    >
       {isOpen ? (
         <div
           style={{
@@ -191,112 +208,70 @@ export default function WorldMinimap({
           >
             <svg viewBox={`0 0 ${mapWidth} ${mapHeight}`} className="w-full h-full">
               {isSkills ? (
-                /* ================= TECH FOUNDRY (SKILLS) MAP ================= */
+                /* ================= TECH FOUNDRY (QA LAB CAMPUS) MAP ================= */
                 <>
-                  {/* Outer Foundry Enclosure Wall */}
+                  {/* Outer Campus Hall Enclosure */}
                   <rect
-                    x={toMapX(-28)}
-                    y={toMapY(-28)}
-                    width={toMapX(28) - toMapX(-28)}
-                    height={toMapY(28) - toMapY(-28)}
-                    fill="#1c283c"
-                    stroke="#a855f7"
-                    strokeWidth="1.2"
-                    rx="2"
-                  />
-                  {/* Concentric Dais Rings */}
-                  <circle
-                    cx={toMapX(0)}
-                    cy={toMapY(0)}
-                    r={(16.5 / 60) * innerW}
-                    fill="none"
+                    x={toMapX(qaCampusLayout.hallBounds.minX)}
+                    y={toMapY(qaCampusLayout.hallBounds.minZ)}
+                    width={toMapX(qaCampusLayout.hallBounds.maxX) - toMapX(qaCampusLayout.hallBounds.minX)}
+                    height={toMapY(qaCampusLayout.hallBounds.maxZ) - toMapY(qaCampusLayout.hallBounds.minZ)}
+                    fill="#151e2e"
                     stroke="#38bdf8"
-                    strokeWidth="0.8"
-                    strokeDasharray="2,2"
-                  />
-                  <circle
-                    cx={toMapX(0)}
-                    cy={toMapY(0)}
-                    r={(11.0 / 60) * innerW}
-                    fill="none"
-                    stroke="#a855f7"
-                    strokeWidth="1"
-                  />
-                  {/* Workshop Yard Floor Boundaries */}
-                  <rect
-                    x={toMapX(-26)}
-                    y={toMapY(-26)}
-                    width={toMapX(26) - toMapX(-26)}
-                    height={toMapY(26) - toMapY(-26)}
-                    fill="none"
-                    stroke="#334155"
                     strokeWidth="1.2"
-                    strokeDasharray="3 3"
                     rx="3"
                   />
 
-                  {/* Central Master Forge Hearth & Anvil */}
-                  <rect
-                    x={toMapX(-3)}
-                    y={toMapY(-3)}
-                    width={toMapX(3) - toMapX(-3)}
-                    height={toMapY(3) - toMapY(-3)}
-                    fill="#1e293b"
-                    stroke="#ea580c"
-                    strokeWidth="1.2"
-                    rx="2"
-                  />
-                  <circle
-                    cx={toMapX(0)}
-                    cy={toMapY(0)}
-                    r={3}
-                    fill="#f97316"
-                  />
-                  <text
-                    x={toMapX(0)}
-                    y={toMapY(0) - 5}
-                    fill="#fb923c"
-                    fontSize="14px"
-                    className="text-[14px] font-mono"
-                    fontWeight="bold"
-                    textAnchor="middle"
-                  >
-                    MASTER FORGE
-                  </text>
+                  {/* Release Pipeline Glowing Path on Minimap */}
+                  {qaCampusLayout.pipelinePoints.length >= 2 && (
+                    <path
+                      d={qaCampusLayout.pipelinePoints
+                        .map((p, idx) => `${idx === 0 ? "M" : "L"} ${toMapX(p.pos[0])} ${toMapY(p.pos[2])}`)
+                        .join(" ")}
+                      fill="none"
+                      stroke="#38bdf8"
+                      strokeWidth="2.0"
+                      strokeDasharray="3 2"
+                      strokeLinecap="round"
+                      opacity="0.85"
+                    />
+                  )}
 
-                  {/* Workbenches Arc surrounding the Master Forge */}
-                  <path
-                    d={`M ${toMapX(-12)} ${toMapY(0)} A ${toMapX(12) - toMapX(0)} ${toMapY(12) - toMapY(0)} 0 0 1 ${toMapX(12)} ${toMapY(0)}`}
-                    fill="none"
-                    stroke="#38bdf8"
-                    strokeWidth="1.0"
-                    strokeDasharray="2 2"
-                  />
-                  {[-10.5, -6, 0, 6, 10.5].map((bx, i) => {
-                    const bz = -Math.sqrt(Math.max(0, 144 - bx * bx));
-                    return (
-                      <circle
-                        key={`bench-marker-${i}`}
-                        cx={toMapX(bx)}
-                        cy={toMapY(bz)}
-                        r={2.2}
-                        fill="#38bdf8"
-                        stroke="#0284c7"
-                        strokeWidth="0.8"
+                  {/* QA Lab Stations */}
+                  {qaCampusLayout.stations.map((st) => (
+                    <g key={`mini-station-${st.id}`}>
+                      {/* Station Floor Zone */}
+                      <rect
+                        x={toMapX(st.pos[0] - st.width / 2)}
+                        y={toMapY(st.pos[2] - st.depth / 2)}
+                        width={toMapX(st.pos[0] + st.width / 2) - toMapX(st.pos[0] - st.width / 2)}
+                        height={toMapY(st.pos[2] + st.depth / 2) - toMapY(st.pos[2] - st.depth / 2)}
+                        fill={st.palette.color}
+                        fillOpacity="0.22"
+                        stroke={st.palette.color}
+                        strokeWidth="1"
+                        rx="2"
                       />
-                    );
-                  })}
-                  <text
-                    x={toMapX(0)}
-                    y={toMapY(-14)}
-                    fill="#38bdf8"
-                    fontSize="14px"
-                    className="text-[14px] font-mono"
-                    fontWeight="bold"
-                    textAnchor="middle"
-                  >
-                    WORKBENCHES
-                  </text>
+                      {/* Screen Dot */}
+                      <circle
+                        cx={toMapX(st.screenPos[0])}
+                        cy={toMapY(st.screenPos[2])}
+                        r={2.2}
+                        fill={st.palette.glow}
+                      />
+                      {/* Station Label */}
+                      <text
+                        x={toMapX(st.pos[0])}
+                        y={toMapY(st.pos[2]) + 3}
+                        fill={st.palette.glow}
+                        fontSize="9px"
+                        className="text-[9px] font-mono font-bold"
+                        textAnchor="middle"
+                      >
+                        {st.palette.badge.replace(" LAB", "")}
+                      </text>
+                    </g>
+                  ))}
 
                   {/* Arrival Pad & Kiosk at (0, 19.0) and (3.5, 19.0) */}
                   <circle
@@ -322,7 +297,7 @@ export default function WorldMinimap({
                     ARRIVAL
                   </text>
 
-                  {/* Transit Portal at (0, 24.5) */}
+                  {/* Transit Portal at (0, 26.0) */}
                   <rect
                     x={toMapX(DISTRICT_REGISTRY.skills.portalPos[0] - 3.5)}
                     y={toMapY(DISTRICT_REGISTRY.skills.portalPos[2] - 0.5)}

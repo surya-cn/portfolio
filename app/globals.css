@@ -18,6 +18,14 @@
   cursor: default !important;
 }
 
+/* Pointer Lock OS cursor artifact prevention for Windows / Chromium / D3D11 */
+body.pointer-locked,
+body.pointer-locked *,
+body.pointer-locked canvas,
+canvas.pointer-locked {
+  cursor: none !important;
+}
+
 [role="dialog"] a,
 [role="dialog"] button,
 [role="dialog"] [role="button"],
@@ -42,6 +50,30 @@
 .world-panel input,
 .world-panel textarea {
   cursor: text !important;
+}
+
+/* Chrome & WebKit Autofill Palette Override (Rule 4: Contact Form Autofill Invariant) */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+textarea:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #131c2e inset !important;
+  box-shadow: 0 0 0 1000px #131c2e inset !important;
+  -webkit-text-fill-color: #f1f5f9 !important;
+  color: #f1f5f9 !important;
+  caret-color: #f1f5f9 !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill:focus {
+  border-color: #38bdf8 !important;
+  outline: none !important;
+  box-shadow: 0 0 0 1000px #131c2e inset, 0 0 0 1px #38bdf8 !important;
 }
 
 :root {

@@ -474,23 +474,58 @@ commsProps.forEach((p) => {
 // ---------------------------------------------------------------------------
 console.log('\n--- DISTRICT 4: TECH FOUNDRY DISTRICT ---');
 
-const TECH_DECK_HALF = 28.0; // 56m x 56m platform
+const TECH_MIN_X = -28.0;
+const TECH_MAX_X = 28.0;
+const TECH_MIN_Z = -20.0;
+const TECH_MAX_Z = 29.0;
+
 const techProps = [
-  { name: 'Central Dais Platform', x: 0, z: 0, radius: 4.8 },
-  { name: 'Repository Console', x: 0, z: 3.2, radius: 1.0 },
-  { name: 'Transit Kiosk', x: 3.5, z: 26.0, radius: 1.0 },
-  { name: 'Arrival Pad', x: 0, z: 22.0, radius: 1.5 },
+  { name: 'QA Campus Transit Kiosk', x: 3.5, z: 19.0, radius: 1.0 },
+  { name: 'QA Campus Arrival Pad', x: 0, z: 19.0, radius: 1.5 },
+  { name: 'QA Campus Return Portal', x: 0, z: 26.0, radius: 2.0 },
 ];
 
 techProps.forEach((p) => {
-  const xMargin = TECH_DECK_HALF - Math.abs(p.x) - p.radius;
-  const zMargin = TECH_DECK_HALF - Math.abs(p.z) - p.radius;
+  const xMargin = Math.min(p.x - p.radius - TECH_MIN_X, TECH_MAX_X - (p.x + p.radius));
+  const zMargin = Math.min(p.z - p.radius - TECH_MIN_Z, TECH_MAX_Z - (p.z + p.radius));
   if (xMargin < 0.5 || zMargin < 0.5) {
     reportFail('TECH_PROP', p.name, `Violates platform perimeter clearance`);
   } else {
     reportPass(`Tech Foundry ${p.name} [${p.x}, ${p.z}] securely on platform (edge margin: ${Math.min(xMargin, zMargin).toFixed(2)}m)`);
   }
 });
+
+// Audit QA Lab Stations layout & spacing (5 canonical stations)
+const qaStationCenters = [-20, -10, 0, 10, 20];
+const STATION_WIDTH = 5.2;
+const STATION_Z = 4.5;
+
+qaStationCenters.forEach((x, idx) => {
+  const xMargin = TECH_MAX_X - Math.abs(x) - STATION_WIDTH / 2;
+  if (xMargin < 1.0) {
+    reportFail('QA_STATION', `Station #${idx}`, `Violates perimeter wall clearance`);
+  } else {
+    reportPass(`QA Lab Station #${idx} [${x}, ${STATION_Z}] perimeter clearance verified (${xMargin.toFixed(2)}m >= 1.0m)`);
+  }
+});
+
+// Verify station-to-station spacing >= 4.0m
+for (let i = 0; i < qaStationCenters.length - 1; i++) {
+  const dist = Math.abs(qaStationCenters[i + 1] - qaStationCenters[i]) - STATION_WIDTH;
+  if (dist < 4.0) {
+    reportFail('QA_STATION_SPACING', `Stations #${i} and #${i+1}`, `Spacing ${dist.toFixed(2)}m < 4.0m`);
+  } else {
+    reportPass(`QA Lab Station spacing between #${i} and #${i+1} is ${dist.toFixed(2)}m >= 4.0m`);
+  }
+}
+
+// Verify walkable corridor >= 3.0m between arrival pad (z=19) and stations entrance (z=4.5+2.4=6.9)
+const corridorWidth = 19.0 - (STATION_Z + 2.4);
+if (corridorWidth < 3.0) {
+  reportFail('QA_CORRIDOR', 'Main Hall Corridor', `Corridor width ${corridorWidth.toFixed(2)}m < 3.0m`);
+} else {
+  reportPass(`QA Campus main walkable corridor width is ${corridorWidth.toFixed(2)}m >= 3.0m`);
+}
 
 // ---------------------------------------------------------------------------
 // 6. GREEN VALLEY DISTRICT CHECKS

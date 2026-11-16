@@ -3,8 +3,8 @@
 import React, { useMemo } from "react";
 import { useCurrentDistrict } from "@/lib/world/districtStore";
 import { usePondActivity } from "@/lib/world/activityStore";
-import { useSkillWall } from "@/lib/world/skillWallStore";
-import { computeSkillWallLayout, SKILL_WALL_PALETTE } from "@/lib/world/skillWallConfig";
+import { useQaCampus } from "@/lib/world/qaCampusStore";
+import { QA_THEME_PALETTES, QaTheme } from "@/lib/world/qaCampusConfig";
 import { POND_ACTIVITIES_CONTENT } from "@/lib/content/pondActivities";
 import { useContent } from "@/lib/content";
 
@@ -14,15 +14,15 @@ import { useContent } from "@/lib/content";
  * Never drifts with camera pitch or yaw.
  * Opaque palette background, compact density, never overlapping bottom-left info box or minimap.
  * Displays:
- *  - Tech Foundry: Periodic Skill Wall Inspection Card (when wall is open)
+ *  - Tech Foundry: QA Lab Station Inspection Card (when inspect mode is open)
  *  - Green Valley: Pond activities (Fishing & Stone Skipping)
  */
 export default function FixedActivityHUD() {
   const district = useCurrentDistrict();
   const { skills: skillCategories } = useContent();
 
-  // Skill Wall state
-  const { isOpen: isSkillWallOpen, selectedTileIndex } = useSkillWall();
+  // QA Lab Campus inspect state
+  const { isInspectMode, activeStationId, selectedSkillIndex } = useQaCampus();
 
   // Green Valley Pond Activity Store
   const {
@@ -36,26 +36,25 @@ export default function FixedActivityHUD() {
     stoneMessage,
   } = usePondActivity();
 
-  // Compute layout for Skill Wall inspect card
-  const wallLayout = useMemo(
-    () => computeSkillWallLayout(skillCategories),
-    [skillCategories]
-  );
+  // Active Station data for QA Lab Campus
+  const activeStation = useMemo(() => {
+    if (!activeStationId) return null;
+    return skillCategories.find((c) => c.id === activeStationId) || null;
+  }, [activeStationId, skillCategories]);
 
   // =========================================================================
-  // 1. TECH FOUNDRY: Skill Wall Bottom Fixed Card (when Wall Mode is active)
+  // 1. TECH FOUNDRY: QA Lab Station Bottom Fixed Card (Inspect Mode)
   // =========================================================================
   if (district === "skills") {
-    if (!isSkillWallOpen) return null;
+    if (!isInspectMode || !activeStation) return null;
 
-    const selectedTile = wallLayout.tiles[selectedTileIndex] || wallLayout.tiles[0];
-    if (!selectedTile) return null;
-
-    const domainTiles = wallLayout.tiles.filter((t) => t.domainId === selectedTile.domainId);
-    const indexInDomain = domainTiles.findIndex((t) => t.index === selectedTile.index) + 1;
-    const totalInDomain = domainTiles.length;
-    const palette = SKILL_WALL_PALETTE[selectedTile.theme] || SKILL_WALL_PALETTE.default;
-    const atomicNumber = selectedTile.index + 1;
+    const themeKey = (activeStation.theme && QA_THEME_PALETTES[activeStation.theme as QaTheme]
+      ? activeStation.theme
+      : "default") as QaTheme;
+    const palette = QA_THEME_PALETTES[themeKey];
+    const totalSkills = activeStation.skills.length;
+    const currentSkillName = totalSkills > 0 ? activeStation.skills[selectedSkillIndex] || activeStation.skills[0] : "No skills yet";
+    const countDisplay = totalSkills > 0 ? `${selectedSkillIndex + 1} of ${totalSkills}` : "0 of 0";
 
     return (
       <div
@@ -68,44 +67,41 @@ export default function FixedActivityHUD() {
         }}
         className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-auto min-w-[340px] max-w-[560px] px-5 py-3 rounded-2xl border-2 backdrop-blur-md flex flex-col items-center justify-center select-none font-mono text-[14px] leading-tight transition-all pointer-events-auto"
       >
-        {/* Header: Domain chip & k of n count */}
+        {/* Header: Domain color chip & k of n count */}
         <div className="w-full flex items-center justify-between gap-3 pb-1.5 border-b border-slate-700/60 text-xs">
           <div className="flex items-center gap-2">
             <span
-              className="inline-block w-2.5 h-2.5 rounded-sm shadow-sm"
-              style={{ backgroundColor: palette.glow }}
+              className="inline-block w-3 h-3 rounded-sm shadow-sm"
+              style={{ backgroundColor: palette.color }}
             />
             <span
               className="font-bold tracking-wider uppercase text-[13px]"
-              style={{ color: palette.text }}
+              style={{ color: palette.glow }}
             >
-              {selectedTile.domainName}
+              {activeStation.name}
             </span>
           </div>
           <span className="text-slate-300 font-semibold">
-            {indexInDomain} of {totalInDomain} in this domain
+            {countDisplay}
           </span>
         </div>
 
-        {/* Big Skill Name & Symbol */}
+        {/* Skill Name */}
         <div className="w-full flex items-center justify-between gap-4 py-2">
           <div className="flex items-center gap-3">
-            <span
-              className="px-2 py-0.5 rounded-md font-bold text-sm tracking-widest border"
-              style={{
-                backgroundColor: palette.headerBg,
-                borderColor: palette.border,
-                color: palette.color,
-              }}
-            >
-              {selectedTile.symbol}
-            </span>
             <span className="text-lg sm:text-xl font-bold tracking-wide text-white drop-shadow">
-              {selectedTile.skillName}
+              {currentSkillName}
             </span>
           </div>
-          <span className="text-xs text-slate-400 font-mono">
-            #{atomicNumber}
+          <span
+            className="px-2 py-0.5 rounded text-xs font-bold border"
+            style={{
+              backgroundColor: palette.headerBg,
+              borderColor: palette.border,
+              color: palette.color,
+            }}
+          >
+            {palette.badge}
           </span>
         </div>
 
@@ -115,14 +111,14 @@ export default function FixedActivityHUD() {
             <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-sky-400 font-bold border border-slate-700">
               WASD / Arrows
             </kbd>
-            Navigate
+            Step Skill
           </span>
           <span className="text-slate-600">•</span>
           <span className="flex items-center gap-1">
             <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-sky-400 font-bold border border-slate-700">
               Tab
             </kbd>
-            Next Domain
+            Next
           </span>
           <span className="text-slate-600">•</span>
           <span className="flex items-center gap-1">
