@@ -7,7 +7,7 @@ import { motion, useMotionValue } from "framer-motion";
 
 export default function CustomCursor() {
   const pathname = usePathname();
-  const isClassic = Boolean(pathname?.startsWith("/classic"));
+  const isClassic = Boolean(pathname?.startsWith("/classic") && !pathname?.startsWith("/classic/privacy"));
 
   const [isMounted, setIsMounted] = useState(false);
   const [isCoarse, setIsCoarse] = useState(false);

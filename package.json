@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "prebuild": "npm run check:content && npm run check:layout && npm run check:character",
+    "prebuild": "npm run check:content && npm run check:layout && npm run check:character && npm run check:hidden-pages",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
@@ -12,6 +12,7 @@
     "check:content": "node scripts/check-content.js",
     "check:layout": "node scripts/check-layout.js",
     "check:character": "node scripts/check-character.js",
+    "check:hidden-pages": "node scripts/check-hidden-pages.js",
     "optimize:character": "node scripts/optimize-character.js",
     "check:prod-hooks": "node scripts/check-prod-hooks.js"
   },

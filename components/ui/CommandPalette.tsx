@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useTheme } from "@/components/layout/ThemeProvider";
 import DOMPurify from "isomorphic-dompurify";
@@ -51,6 +51,7 @@ export default function CommandPalette() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const intervalsRef = useRef<NodeJS.Timeout[]>([]);
   const router = useRouter();
+  const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
 
   const shouldReduceMotion = useReducedMotion();
@@ -152,6 +153,7 @@ export default function CommandPalette() {
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if (pathname?.startsWith("/classic/privacy")) return;
       if ((e.ctrlKey || e.metaKey) && e.key === "k") {
         e.preventDefault();
         
@@ -170,7 +172,7 @@ export default function CommandPalette() {
 
     window.addEventListener("keydown", handleGlobalKeyDown);
     return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-  }, [ensureCtxRunning]);
+  }, [ensureCtxRunning, pathname]);
 
   useEffect(() => {
     if (isOpen && !isBooting && inputRef.current) {
@@ -617,6 +619,8 @@ export default function CommandPalette() {
       }
     }
   };
+
+  if (pathname?.startsWith("/classic/privacy")) return null;
 
   return (
     <AnimatePresence>

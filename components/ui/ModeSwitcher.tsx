@@ -24,8 +24,8 @@ export default function ModeSwitcher() {
 
   if (!mounted) return null;
 
-  // Do not show on the gate page or 3D world (world has its own integrated HUD switch)
-  if (pathname === "/" || pathname.startsWith("/world")) {
+  // Do not show on the gate page, 3D world, or hidden privacy page
+  if (pathname === "/" || pathname.startsWith("/world") || pathname.startsWith("/classic/privacy")) {
     return null;
   }
 

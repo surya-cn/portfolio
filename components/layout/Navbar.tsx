@@ -47,8 +47,8 @@ export default function Navbar() {
     };
   }, []);
 
-  // Do not render dock on root gate page or 3D world
-  if (pathname === "/" || pathname.startsWith("/world")) {
+  // Do not render dock on root gate page, 3D world, or hidden privacy page
+  if (pathname === "/" || pathname.startsWith("/world") || pathname.startsWith("/classic/privacy")) {
     return null;
   }
 

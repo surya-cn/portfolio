@@ -275,6 +275,8 @@ To prevent content duplication between the classic site and the 3D world, the fo
    - *Rationale*: The 3D world possesses a physical real-time day/night simulation (`DynamicWorldLighting.tsx`) with moving celestial sun/moon, ambient light bounce, street lamps, and window illumination. A binary 2D theme toggle would contradict the continuous lighting simulation. In-world windows use locked palettes to guarantee high contrast at both noon and midnight.
 5. **Terminal / Command Palette (`CommandPalette.tsx`)**:
    - *Rationale*: Intentionally not ported to 3D: its content is available through the kiosks, project pods, signs, and context menu. The classic site's terminal shell and Command Palette stay untouched, and classic commands `world` and `classic` remain in classic.
+6. **Hidden Privacy Policy Page (`/classic/privacy`)**:
+   - *Rationale*: A legal disclosure document is strictly a 2D text-reading document. It is intentionally unlisted, accessible only by direct URL entry (`/classic/privacy`), non-indexable (`X-Robots-Tag: noindex, nofollow, noarchive`), and completely omitted from the 3D world (no in-world kiosk, signage, panel, or minimap entry). This legal page is an intentional, permanent classic-only exception to the "every classic content type needs a 3D consumer" rule.
 
 ---
 

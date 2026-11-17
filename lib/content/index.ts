@@ -16,3 +16,4 @@ export * from "./aquarium";
 export * from "./skyStation";
 export * from "./pets";
 export * from "./contact";
+export * from "./privacy";

@@ -43,6 +43,7 @@ const requiredModules = [
   'fixtures.ts',
   'useContent.ts',
   'index.ts',
+  'privacy.ts',
 ];
 
 for (const mod of requiredModules) {
@@ -410,6 +411,81 @@ if (gitignore.includes('public/resume.pdf') || gitignore.includes('*.pdf')) {
   reportPass('.gitignore ignores resume files');
 } else {
   reportFail('.gitignore', 'rules', 'public/resume.pdf', 'Missing ignore rule for resume.pdf');
+}
+
+// ---------------------------------------------------------------------------
+// 9. Privacy Policy Content Guards & Compliance Constraints
+// ---------------------------------------------------------------------------
+const privacyFile = path.join(contentDir, 'privacy.ts');
+if (fs.existsSync(privacyFile)) {
+  const privacyContent = fs.readFileSync(privacyFile, 'utf8');
+  
+  // Guard 1: No placeholders ([FILL], TODO, lorem)
+  if (/\[FILL\]/i.test(privacyContent)) {
+    reportFail('lib/content/privacy.ts', 'privacy', 'placeholders', 'Contains [FILL] placeholder in privacy content');
+  } else {
+    reportPass('Privacy content has zero [FILL] placeholders');
+  }
+
+  if (/\bTODO\b/.test(privacyContent)) {
+    reportFail('lib/content/privacy.ts', 'privacy', 'todo', 'Contains TODO marker in privacy content');
+  } else {
+    reportPass('Privacy content has zero TODO markers');
+  }
+
+  if (/lorem\s+ipsum/i.test(privacyContent)) {
+    reportFail('lib/content/privacy.ts', 'privacy', 'lorem', 'Contains lorem ipsum placeholder text');
+  } else {
+    reportPass('Privacy content has zero lorem ipsum text');
+  }
+
+  // Guard 2: No placeholder emails
+  const placeholderEmails = ['admin@example.com', 'user@example.com', 'test@test.com', 'placeholder', 'example.com'];
+  let foundPlaceholderEmail = false;
+  for (const pe of placeholderEmails) {
+    if (privacyContent.toLowerCase().includes(pe)) {
+      reportFail('lib/content/privacy.ts', 'privacy', 'email', `Contains placeholder email domain/string "${pe}"`);
+      foundPlaceholderEmail = true;
+    }
+  }
+  if (!foundPlaceholderEmail) {
+    reportPass('Privacy content uses verified contact email (no placeholder emails)');
+  }
+
+  // Guard 3: No phone numbers
+  if (/(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}/.test(privacyContent)) {
+    reportFail('lib/content/privacy.ts', 'privacy', 'phone', 'Contains phone number in privacy content (individual developer policy requires no phone)');
+  } else {
+    reportPass('Privacy content contains no phone numbers');
+  }
+
+  // Guard 4: No internal tool names (GORT, Penguin)
+  if (/\bGORT\b/i.test(privacyContent) || /\bPenguin\b/i.test(privacyContent)) {
+    reportFail('lib/content/privacy.ts', 'privacy', 'internal-tools', 'Contains internal work tool names (GORT/Penguin)');
+  } else {
+    reportPass('Privacy content has zero internal tool names (GORT, Penguin)');
+  }
+
+  // Guard 5: No absolute compliance claims ("GDPR compliant", "SOC2 certified", etc.)
+  const complianceClaims = [
+    /\bGDPR\s+compliant\b/i,
+    /\bCCPA\s+compliant\b/i,
+    /\bSOC2\s+certified\b/i,
+    /\bHIPAA\s+compliant\b/i,
+    /\bfully\s+compliant\b/i,
+    /\b100%\s+compliant\b/i,
+    /\bguarantee\s+compliance\b/i,
+  ];
+  let foundComplianceClaim = false;
+  for (const claim of complianceClaims) {
+    if (claim.test(privacyContent)) {
+      reportFail('lib/content/privacy.ts', 'privacy', 'compliance-claim', `Contains absolute compliance claim matching ${claim}`);
+      foundComplianceClaim = true;
+    }
+  }
+  if (!foundComplianceClaim) {
+    reportPass('Privacy content makes no unverified absolute compliance claims');
+  }
 }
 
 // ---------------------------------------------------------------------------

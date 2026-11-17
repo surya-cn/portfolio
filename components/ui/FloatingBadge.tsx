@@ -156,7 +156,7 @@ export default function FloatingBadge() {
     return () => window.removeEventListener("keydown", handleKey);
   }, [isExpanding, dispatchTerminalOpen]);
 
-  if (pathname === "/" || pathname?.startsWith("/world")) {
+  if (pathname === "/" || pathname?.startsWith("/world") || pathname?.startsWith("/classic/privacy")) {
     return null;
   }
 

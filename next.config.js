@@ -22,6 +22,28 @@ const nextConfig = {
       },
     ],
   },
-  compiler: { removeConsole: process.env.NODE_ENV === 'production' }
-}
-module.exports = nextConfig
+  compiler: { removeConsole: process.env.NODE_ENV === 'production' },
+  async headers() {
+    return [
+      {
+        source: '/classic/privacy',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow, noarchive',
+          },
+        ],
+      },
+      {
+        source: '/classic/privacy/',
+        headers: [
+          {
+            key: 'X-Robots-Tag',
+            value: 'noindex, nofollow, noarchive',
+          },
+        ],
+      },
+    ];
+  },
+};
+module.exports = nextConfig;
