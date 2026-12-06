@@ -18,6 +18,9 @@
     "check:prod-hooks": "node scripts/check-prod-hooks.js"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource-variable/martian-mono": "^5.3.1",
+    "@fontsource-variable/sora": "^5.3.1",
     "@react-three/drei": "^9.108.3",
     "@react-three/fiber": "^8.16.8",
     "@react-three/postprocessing": "^2.19.1",

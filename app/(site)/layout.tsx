@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Sora, Figtree, Martian_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteBackdrop from "@/components/site/fx/SiteBackdrop";
@@ -10,9 +10,26 @@ import { PERSONAL_INFO } from "@/lib/content";
 // Type pairing from taste-skill's library (library/type.json, id "sora"): ranked first for games and
 // hardware — "a wide, geometric face with a clear text partner". Mono only for data and tool names.
 // Sora loads as a variable font (wght 100-800) so the toolkit words can swell under the pointer
-const display = Sora({ subsets: ["latin"], variable: "--font-display", display: "swap" });
-const text = Figtree({ subsets: ["latin"], variable: "--font-text", weight: ["400", "500", "600"], display: "swap" });
-const mono = Martian_Mono({ subsets: ["latin"], variable: "--font-data", weight: ["400", "500"], display: "swap" });
+// Self-hosted from @fontsource-variable (latin, variable weight) rather than next/font/google, so the
+// build never depends on what Google Fonts serves the build machine.
+const display = localFont({
+  src: "../../node_modules/@fontsource-variable/sora/files/sora-latin-wght-normal.woff2",
+  weight: "100 800",
+  variable: "--font-display",
+  display: "swap",
+});
+const text = localFont({
+  src: "../../node_modules/@fontsource-variable/figtree/files/figtree-latin-wght-normal.woff2",
+  weight: "300 900",
+  variable: "--font-text",
+  display: "swap",
+});
+const mono = localFont({
+  src: "../../node_modules/@fontsource-variable/martian-mono/files/martian-mono-latin-wght-normal.woff2",
+  weight: "100 800",
+  variable: "--font-data",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: {
