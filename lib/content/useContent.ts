@@ -4,6 +4,10 @@ import { useState, useEffect } from "react";
 import { SkillCategory } from "../types";
 import { ContentSnapshot, CANONICAL_SNAPSHOT, FIXTURE_MAP } from "./fixtures";
 
+// Fixtures (?fixture=, window.__setContentFixture) are test-only: enabled solely in
+// E2E builds. NEXT_PUBLIC_E2E is inlined at build time, so production bundles strip them.
+const FIXTURES_ENABLED = Boolean(process.env.NEXT_PUBLIC_E2E);
+
 // Active fixture key (default "canonical")
 let currentFixtureKey = "canonical";
 let customSkillsOverride: SkillCategory[] | null = null;
@@ -14,6 +18,7 @@ export function getActiveFixtureName(): string {
 }
 
 export function setActiveFixture(name: string) {
+  if (!FIXTURES_ENABLED) return;
   if (FIXTURE_MAP[name]) {
     currentFixtureKey = name;
     customSkillsOverride = null;
@@ -22,11 +27,13 @@ export function setActiveFixture(name: string) {
 }
 
 export function setCustomSkillsFixture(skills: SkillCategory[] | null) {
+  if (!FIXTURES_ENABLED) return;
   customSkillsOverride = skills;
   listeners.forEach((cb) => cb());
 }
 
 export function getActiveContent(): ContentSnapshot {
+  if (!FIXTURES_ENABLED) return CANONICAL_SNAPSHOT;
   let base: ContentSnapshot = CANONICAL_SNAPSHOT;
   if (typeof window !== "undefined") {
     const params = new URLSearchParams(window.location.search);
@@ -46,7 +53,7 @@ export function getActiveContent(): ContentSnapshot {
   return base;
 }
 
-if (typeof window !== "undefined") {
+if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
   (window as unknown as { __setContentFixture?: (name: string) => void }).__setContentFixture = (
     name: string
   ) => {

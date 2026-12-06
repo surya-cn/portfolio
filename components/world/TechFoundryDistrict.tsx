@@ -432,19 +432,21 @@ export default function TechFoundryDistrict({
     });
 
     // Expose programmatic trigger for E2E tests
-    (window as unknown as { __enterQaStationInspect?: (stationId: string) => void }).__enterQaStationInspect = (stationId: string) => {
-      const st = layout.stations.find((s) => s.id === stationId);
-      if (st) {
-        qaCampusStore.enterInspect(st.id, 0);
-        onInteractionTrigger({
-          id: `qa-station-${st.id}`,
-          type: "station",
-          name: `${st.name.toUpperCase()} LAB`,
-          cameraPos: st.cameraPos,
-          lookAt: st.lookAt,
-        });
-      }
-    };
+    if (process.env.NEXT_PUBLIC_E2E) {
+      (window as unknown as { __enterQaStationInspect?: (stationId: string) => void }).__enterQaStationInspect = (stationId: string) => {
+        const st = layout.stations.find((s) => s.id === stationId);
+        if (st) {
+          qaCampusStore.enterInspect(st.id, 0);
+          onInteractionTrigger({
+            id: `qa-station-${st.id}`,
+            type: "station",
+            name: `${st.name.toUpperCase()} LAB`,
+            cameraPos: st.cameraPos,
+            lookAt: st.lookAt,
+          });
+        }
+      };
+    }
 
     return () => {
       interactionManager.unregisterDistrict("skills");

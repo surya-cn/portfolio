@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Terminal, Mail, User, Gamepad2 } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
+import { ROUTES, funSubpath } from "@/lib/routes";
 
 export const NAVBAR_MOTION_CONFIG = {
   tapScale: 0.96,
@@ -47,19 +48,21 @@ export default function Navbar() {
     };
   }, []);
 
-  // Do not render dock on root gate page, 3D world, or hidden privacy page
-  if (pathname === "/" || pathname.startsWith("/world") || pathname.startsWith("/classic/privacy")) {
+  // Path within the fun site ("/fun/world" -> "/world"); the dock only exists there
+  const sub = funSubpath(pathname);
+  // Do not render dock on the gate page, 3D world, or outside the fun site
+  if (sub === null || sub === "/" || sub.startsWith("/world")) {
     return null;
   }
 
-  const isClassicPrefix = pathname.startsWith("/classic");
+  const isClassicPrefix = sub.startsWith("/classic");
 
   const links = [
-    { href: isClassicPrefix ? "/classic" : "/classic", icon: Home, label: "Home" },
-    { href: isClassicPrefix ? "/classic/about" : "/about", icon: User, label: "About" },
-    { href: isClassicPrefix ? "/classic/products" : "/products", icon: Terminal, label: "Projects" },
-    { href: isClassicPrefix ? "/classic/games" : "/games", icon: Gamepad2, label: "Games" },
-    { href: isClassicPrefix ? "/classic/contact" : "/contact", icon: Mail, label: "Contact" },
+    { href: ROUTES.classic, icon: Home, label: "Home" },
+    { href: isClassicPrefix ? ROUTES.classicAbout : ROUTES.about, icon: User, label: "About" },
+    { href: isClassicPrefix ? ROUTES.classicProducts : ROUTES.products, icon: Terminal, label: "Projects" },
+    { href: isClassicPrefix ? ROUTES.classicGames : ROUTES.games, icon: Gamepad2, label: "Games" },
+    { href: isClassicPrefix ? ROUTES.classicContact : ROUTES.contact, icon: Mail, label: "Contact" },
   ];
 
   return (

@@ -8,7 +8,15 @@ const resend = new Resend(process.env.RESEND_API_KEY || 're_123456789');
 
 export async function POST(req: Request) {
   try {
-    const { name, email, subject, message } = await req.json();
+    const body = await req.json();
+    const { name, email, message } = body;
+    const subject = typeof body.subject === 'string' && body.subject.trim() ? body.subject.trim() : 'Portfolio enquiry';
+
+    // Honeypot (shared field name with the 3D world and portfolio forms): bots fill it, people never see it.
+    // Answer as if sent so bots learn nothing, but send nothing.
+    if (body.routing_code_hp) {
+      return NextResponse.json({ success: true });
+    }
 
     if (!name || !email || !message) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });

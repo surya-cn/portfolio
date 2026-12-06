@@ -71,6 +71,6 @@ export function useInputLock(): InputLockState {
   );
 }
 
-if (typeof window !== "undefined") {
+if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
   (window as unknown as { __inputLockStore?: typeof inputLockStore }).__inputLockStore = inputLockStore;
 }

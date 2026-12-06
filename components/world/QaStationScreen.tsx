@@ -231,7 +231,7 @@ export default function QaStationScreen({ station }: QaStationScreenProps) {
     drawScreen(0, null);
 
     // Expose for E2E testing
-    if (typeof window !== "undefined") {
+    if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
       const globalScreens = (
         window as unknown as { __qaCampusScreens?: Record<string, unknown> }
       ).__qaCampusScreens || {};

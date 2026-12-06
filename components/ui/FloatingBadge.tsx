@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import Image from "next/image";
+import { funSubpath } from "@/lib/routes";
 
 export const FLOATING_BADGE_CONFIG = {
   tipBoxSpring: {
@@ -16,6 +17,7 @@ export const FLOATING_BADGE_CONFIG = {
 
 const HINTS = [
   "Try 'help' for all commands",
+  "'main' opens the main portfolio",
   "'clear' wipes the screen",
   "'history' shows past commands",
   "'theme' toggles dark/light mode",
@@ -156,7 +158,8 @@ export default function FloatingBadge() {
     return () => window.removeEventListener("keydown", handleKey);
   }, [isExpanding, dispatchTerminalOpen]);
 
-  if (pathname === "/" || pathname?.startsWith("/world") || pathname?.startsWith("/classic/privacy")) {
+  const sub = funSubpath(pathname);
+  if (sub === null || sub === "/" || sub.startsWith("/world")) {
     return null;
   }
 

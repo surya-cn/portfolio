@@ -326,3 +326,305 @@ textarea:-webkit-autofill:focus {
     display: none !important;
   }
 }
+
+/* =========================================================================
+   PRODUCTION PORTFOLIO (thelazygeniusxd.com) — scoped design tokens
+   Grounds per taste-skill references/backgrounds.md (tech, dark page): near-black main ground
+   (L <= 0.05, never charcoal or violet) with a cool pool ("deep") and a static dither; the
+   device stage adds a "spotlight floor". WCAG on --site-bg: text 16.8:1, muted 7.7:1, faint 5.8:1.
+   Interaction per taste-skill references/motion.md: buttons lift 1px on hover, sink on press;
+   nav words take a drawn underline. Easing per emilkowalski/skills: strong ease-out.
+   ========================================================================= */
+.site-root {
+  --site-bg: #0b0c0e;
+  --site-surface: #131519;
+  --site-border: rgba(255, 255, 255, 0.09);
+  --site-border-strong: rgba(255, 255, 255, 0.18);
+  --site-text: #ededed;
+  --site-muted: #a1a1aa;
+  --site-faint: #8b8b94;
+  --site-accent: #f2f2f0;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  position: relative;
+  isolation: isolate;
+  background-color: var(--site-bg);
+  color: var(--site-text);
+  font-family: var(--font-text), ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  cursor: auto;
+}
+.site-root h1,
+.site-root h2,
+.site-root h3 {
+  font-family: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  text-wrap: balance;
+}
+.site-root p {
+  text-wrap: pretty;
+}
+.site-root ::selection {
+  background: #f2f2f0;
+  color: #0b0c0e;
+}
+.site-root :focus-visible {
+  outline: 2px solid #f2f2f0;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+/* Buttons (taste-skill motion table): hover lifts 1px and steps the fill toward ink; press sinks */
+.site-btn {
+  transition: transform 160ms var(--ease-out), background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+.site-btn:active {
+  transform: translateY(1px) scale(0.985);
+}
+@media (hover: hover) and (pointer: fine) {
+  .site-btn:hover {
+    transform: translateY(-1px);
+  }
+  .site-btn--solid:hover {
+    background-color: #ffffff;
+  }
+  .site-btn--line:hover {
+    border-color: var(--site-text);
+    background-color: rgba(255, 255, 255, 0.04);
+  }
+}
+/* Nav and inline links: drawn underline, no gliding pill */
+.site-link {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size 240ms var(--ease-out), color 200ms ease;
+}
+.site-link[data-active="true"] {
+  background-size: 100% 1px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .site-link:hover {
+    background-size: 100% 1px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-btn,
+  .site-link {
+    transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+  }
+  .site-btn:hover,
+  .site-btn:active {
+    transform: none;
+  }
+}
+
+/* =========================================================================
+   PORTFOLIO FX: fix / inspection green and signal blue
+   ========================================================================= */
+.site-root {
+  --bug: #ff3ddf;
+  --fix: #5cff9d;
+  --signal: #7cc4ff;
+}
+/* SplitText masks keep descenders */
+.split-line {
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+/* Outline display type (giant background words, codenames) */
+.type-outline {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(237, 237, 237, 0.16);
+}
+/* Rows that light a bar in from the left on hover / focus */
+.row-sweep {
+  position: relative;
+  isolation: isolate;
+}
+.row-sweep::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(92, 255, 157, 0.09), rgba(92, 255, 157, 0) 70%);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 420ms var(--ease-out);
+}
+.row-sweep:focus-visible::before {
+  transform: scaleX(1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .row-sweep:hover::before {
+    transform: scaleX(1);
+  }
+}
+/* Shimmer across text (React Bits "Shiny Text") */
+.shiny {
+  background: linear-gradient(110deg, var(--c, #fbbf24) 40%, #fff6d5 50%, var(--c, #fbbf24) 60%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shiny 3.2s linear infinite;
+}
+@keyframes shiny {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+/* Scroll cue line */
+@keyframes cue {
+  0% {
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+  50% {
+    transform: scaleY(1);
+    transform-origin: top;
+  }
+  51% {
+    transform-origin: bottom;
+  }
+  100% {
+    transform: scaleY(0);
+    transform-origin: bottom;
+  }
+}
+.cue-line {
+  animation: cue 1.8s var(--ease-in-out) infinite;
+}
+/* hero scroll cue: a short green pulse travels down a small sine line */
+.cue-sine {
+  stroke-dasharray: 0.28 1;
+  animation: cue-sine 1.8s var(--ease-in-out) infinite;
+}
+@keyframes cue-sine {
+  from {
+    stroke-dashoffset: 0.28;
+  }
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shiny,
+  .cue-line,
+  .cue-sine {
+    animation: none;
+  }
+  .shiny {
+    color: var(--c, #fbbf24);
+  }
+}
+/* Stroke that draws itself (success check) */
+.draw-stroke {
+  stroke-dasharray: var(--len);
+  stroke-dashoffset: var(--len);
+  animation: draw-stroke 700ms var(--ease-out) forwards;
+}
+@keyframes draw-stroke {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .draw-stroke {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+/* Autofill keeps the dark field */
+.site-root .field input:-webkit-autofill {
+  -webkit-text-fill-color: var(--site-text);
+  transition: background-color 9999s;
+}
+/* Spotlight card (React Bits "Spotlight Card"): light follows the pointer across surface and border */
+.spotlight-card {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid var(--site-border);
+  border-radius: 24px;
+  background:
+    radial-gradient(520px circle at var(--mx, -999px) var(--my, -999px), rgba(92, 255, 157, 0.06), transparent 42%),
+    rgba(14, 15, 18, 0.82);
+  transition: border-color 300ms ease;
+}
+.spotlight-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(360px circle at var(--mx, -999px) var(--my, -999px), rgba(92, 255, 157, 0.55), transparent 45%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .spotlight-card:hover {
+    border-color: var(--site-border-strong);
+  }
+}
+
+/* Home hero name: letters rise in on every visit. Transform + opacity only, so the compositor runs
+   it even while the main thread is busy booting the 3D stage. */
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 0.9em, 0) rotate(6deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hero-char {
+  animation: hero-rise 0.75s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-char {
+    animation: none;
+  }
+}
+
+/* Contact success: glass shards (GlassShatter). Pieces start as an exact copy of the page; once
+   it breaks they turn to edge-lit glass, frosted on desktop, over the confirmation behind. */
+.site-shattered > header,
+.site-shattered > main,
+.site-shattered > footer {
+  visibility: hidden;
+}
+.glass-shard {
+  will-change: transform, opacity;
+  backface-visibility: visible;
+}
+.glass-shard .glass-sheen {
+  opacity: 0;
+  background:
+    linear-gradient(var(--sheen, 135deg), rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04) 28%, transparent 46%, rgba(255, 255, 255, 0.08) 62%, transparent 80%);
+  mix-blend-mode: screen;
+  transition: opacity 0.25s ease;
+}
+.glass-shard.is-glass .glass-sheen {
+  opacity: 1;
+}
+
+/* Site pages: the native scrollbar gives way to the sine-wave indicator (SineScrollbar) */
+html.site-scroll {
+  scrollbar-width: none;
+}
+html.site-scroll::-webkit-scrollbar {
+  display: none;
+}
+html.site-scroll-dragging,
+html.site-scroll-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}

@@ -149,10 +149,10 @@ export default function AboutSection() {
                 {PERSONAL_INFO.summary}
               </p>
               <p>
-                Currently operating at Ring 0 to validate kernel-level disruptions, driver integrity, and cheat prevention across Electronic Arts&apos; AAA gaming portfolio.
+                Currently validating Electronic Arts&apos; kernel-level (Ring 0) anti-cheat across its AAA portfolio: stability, driver, software and hardware compatibility, false detections and exit verification.
               </p>
               <p>
-                When I&apos;m not auditing kernel-level drivers or intercepting network streams, you&apos;ll probably find me knee-deep in water. I&apos;m a dedicated aquascaping and fishkeeping enthusiast—crafting balanced, thriving aquatic ecosystems takes the exact same patience and precision as hunting down complex software bugs.
+                When I&apos;m not validating anti-cheat builds or intercepting network streams, you&apos;ll probably find me knee-deep in water. I&apos;m a dedicated aquascaping and fishkeeping enthusiast—crafting balanced, thriving aquatic ecosystems takes the exact same patience and precision as hunting down complex software bugs.
               </p>
             </div>
           </motion.div>

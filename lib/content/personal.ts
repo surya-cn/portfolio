@@ -64,9 +64,10 @@ export const PERSONAL_INFO: PersonalInfo = {
   headline:
     "Senior QA Engineer | Anti-Cheat & AdTech Validation Specialist | Driving AAA Game Quality & Compliance",
   summary:
-    "Highly analytical Senior QA Engineer with specialized experience driving functionality, core platform compliance and technical security testing across PC, console and mobile (iOS/Android). Proven record managing major AAA platform releases, executing kernel-level anti-cheat security audits and using network proxies to validate AdTech pipelines and global data privacy compliance (GDPR, CCPA, COPPA).",
+    "Highly analytical Senior QA Engineer with specialized experience driving functionality, core platform compliance and anti-cheat validation across PC, console and mobile (iOS/Android). Proven record managing major AAA platform releases, validating kernel-level anti-cheat stability, compatibility and false detections, and using network proxies to validate AdTech pipelines and global data privacy compliance (GDPR, CCPA, COPPA).",
   email: "suryankapali9@gmail.com",
   location: "Hyderabad, India",
+  status: "Currently employed | Open to Lead QA opportunities",
   linkedin: "https://www.linkedin.com/in/surya-c-n/",
   github: "https://github.com/surya-cn",
   education: EDUCATION,

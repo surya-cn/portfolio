@@ -1,18 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Press_Start_2P, VT323 } from "next/font/google";
 import "./globals.css";
-import LenisProvider from "@/components/layout/LenisProvider";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
-import CustomCursor from "@/components/cursor/CustomCursor";
-import CommandPalette from "@/components/ui/CommandPalette";
-import NoiseTexture from "@/components/effects/NoiseTexture";
-import Navbar from "@/components/layout/Navbar";
-import FloatingBadge from "@/components/ui/FloatingBadge";
-import GlobalBackground from "@/components/layout/GlobalBackground";
-import AquariumOverlay from "@/components/ui/AquariumOverlay";
-import MemeStamps from "@/components/ui/MemeStamps";
-import ModeSwitcher from "@/components/ui/ModeSwitcher";
-import DebugUiReport from "@/components/world/DebugUiReport";
 
 const pressStart = Press_Start_2P({ 
   weight: "400",
@@ -104,23 +93,8 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
-        <ThemeProvider>
-          <LenisProvider>
-            <GlobalBackground />
-            <NoiseTexture />
-            <CustomCursor />
-            <CommandPalette />
-            
-            <ModeSwitcher />
-            <Navbar />
-            <FloatingBadge />
-            <AquariumOverlay />
-            <MemeStamps />
-            {process.env.NEXT_PUBLIC_E2E && <DebugUiReport />}
-            
-            {children}
-          </LenisProvider>
-        </ThemeProvider>
+        {/* ReflexOS chrome (terminal, retro background, dock, cursor, eggs) lives in app/fun/layout.tsx */}
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

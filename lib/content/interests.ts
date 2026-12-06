@@ -32,7 +32,7 @@ export const INTERESTS: Interest[] = [
     id: "gamer",
     name: "Gamer",
     description:
-      "Tested 16+ AAA titles for a living, and somehow still come home to play more games. Occupational hazard, zero regrets.",
+      "Tested 20 AAA titles for a living, and somehow still come home to play more games. Occupational hazard, zero regrets.",
     icon: "Gamepad2",
     anchor: "pond",
   },

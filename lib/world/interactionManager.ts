@@ -738,7 +738,7 @@ class InteractionManager {
 // Global Singleton Instance
 export const interactionManager = new InteractionManager();
 
-if (typeof window !== "undefined") {
+if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
   (window as unknown as { __interactionManager?: InteractionManager }).__interactionManager = interactionManager;
   (window as unknown as { __runAnchorAudit?: () => AnchorAuditEntry[] }).__runAnchorAudit = () =>
     interactionManager.runAnchorAudit();

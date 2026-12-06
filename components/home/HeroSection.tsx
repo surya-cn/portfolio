@@ -7,6 +7,7 @@ import ScrambleText from "@/components/ui/ScrambleText";
 import AnimatedText from "@/components/ui/AnimatedText";
 import MarqueeScroll from "@/components/ui/MarqueeScroll";
 import { getYearsOfExperience, useContent } from "@/lib/content";
+import { ROUTES } from "@/lib/routes";
 
 function StatCard({ stat, i }: { stat: { value: string; label: string; color: string }, i: number }) {
   const [isGlitching, setIsGlitching] = useState(false);
@@ -115,7 +116,7 @@ export default function HeroSection() {
 
             <div className="mt-8 flex flex-col sm:flex-row gap-8 w-full max-w-3xl justify-between items-center sm:items-start">
               <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-                <Link href="/products" passHref className="w-full sm:w-auto">
+                <Link href={ROUTES.products} passHref className="w-full sm:w-auto">
                   <motion.button
                     whileHover={{ scale: 1.04, y: -3 }}
                     whileTap={{ scale: 0.96, y: 0 }}
@@ -125,7 +126,7 @@ export default function HeroSection() {
                     View My Work
                   </motion.button>
                 </Link>
-                <Link href="/contact" passHref className="w-full sm:w-auto">
+                <Link href={ROUTES.contact} passHref className="w-full sm:w-auto">
                   <motion.button
                     whileHover={{ scale: 1.04, y: -3 }}
                     whileTap={{ scale: 0.96, y: 0 }}
@@ -147,9 +148,9 @@ export default function HeroSection() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 w-full">
             {[
               { value: yearsExp, label: "Years Experience", color: "var(--accent-cyan)" },
-              { value: "16", label: "AAA Titles Tested", color: "var(--accent-purple)" },
+              { value: "20", label: "AAA Titles Tested", color: "var(--accent-purple)" },
               { value: "600+", label: "Bugs Logged", color: "var(--accent-red)" },
-              { value: "200+", label: "TRC Blockers Filed", color: "var(--accent-amber)" },
+              { value: "~80", label: "TRC Blockers Filed", color: "var(--accent-amber)" },
             ].map((stat, i) => (
               <StatCard key={i} stat={stat} i={i} />
             ))}

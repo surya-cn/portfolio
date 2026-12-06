@@ -23,6 +23,23 @@ const nextConfig = {
     ],
   },
   compiler: { removeConsole: process.env.NODE_ENV === 'production' },
+  // The fun site (3D world + classic) moved under /fun; / is reserved for the production portfolio.
+  // Temporary (307) redirects keep old links working. /classic/privacy and /sys-override stay put.
+  async redirects() {
+    const temp = (source, destination) => ({ source, destination, permanent: false });
+    return [
+      temp('/world', '/fun/world'),
+      temp('/classic', '/fun/classic'),
+      // Everything under /classic except the fixed privacy URL
+      temp('/classic/:path((?!privacy(?:/|$)).*)', '/fun/classic/:path'),
+      // /about, /projects and /contact are now the production portfolio's own pages.
+      // Old /products links go to the new /projects; the games log lives only in the classic site.
+      temp('/products', '/projects'),
+      temp('/games', '/fun/classic/games'),
+      // Single canonical privacy URL (no ReflexOS chrome)
+      temp('/fun/classic/privacy', '/classic/privacy'),
+    ];
+  },
   async headers() {
     return [
       {

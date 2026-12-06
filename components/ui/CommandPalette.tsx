@@ -8,6 +8,7 @@ import DOMPurify from "isomorphic-dompurify";
 import { useRetroAudio } from "@/hooks/useRetroAudio";
 import BreakOverlay from "@/components/ui/BreakOverlay";
 import { SKILL_CATEGORIES, PRODUCTS } from "@/lib/content";
+import { ROUTES, fun, funSubpath } from "@/lib/routes";
 
 interface Log {
   text: string | React.ReactNode;
@@ -153,7 +154,7 @@ export default function CommandPalette() {
 
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (pathname?.startsWith("/classic/privacy")) return;
+      if (funSubpath(pathname) === null) return; // only active inside the fun site
       if ((e.ctrlKey || e.metaKey) && e.key === "k") {
         e.preventDefault();
         
@@ -197,7 +198,7 @@ export default function CommandPalette() {
     // ---- CORE & NAVIGATION ----
     help: () => {
       pushLog("Available commands:", "info");
-      pushLog("CORE:      help, clear, history, theme, date, echo, whoami, login", "info");
+      pushLog("CORE:      help, clear, history, theme, date, echo, whoami, login, main", "info");
       pushLog("FILES:     cd, ls, pwd, cat, vim, nano", "info");
       pushLog("CONTENT:   about, skills, projects, games, resume, social, contact", "info");
       pushLog("FUN:       neofetch, sudo, cowsay, ping, hack, konami, game, easter, break, meme", "info");
@@ -233,14 +234,22 @@ export default function CommandPalette() {
     world: () => {
       pushLog("Engaging WebGL engine... Initializing 3D World...", "info");
       setTimeout(() => {
-        router.push("/world");
+        router.push(ROUTES.world);
         setIsOpen(false);
       }, 500);
     },
+    main: () => {
+      pushLog("Leaving ReflexOS... Opening the main portfolio...", "info");
+      setTimeout(() => {
+        router.push(ROUTES.home);
+        setIsOpen(false);
+      }, 500);
+    },
+    portfolio: () => commands.main([]),
     classic: () => {
       pushLog("Switching to lightweight Classic mode...", "info");
       setTimeout(() => {
-        router.push("/classic");
+        router.push(ROUTES.classic);
         setIsOpen(false);
       }, 500);
     },
@@ -251,7 +260,7 @@ export default function CommandPalette() {
         setTimeout(() => {
           pushLog("Status: 302 Found - Redirecting to authentication gateway...", "success");
           setTimeout(() => {
-            router.push("/sys-override/login");
+            router.push(ROUTES.adminLogin);
             setIsOpen(false);
           }, 800);
         }, 300);
@@ -266,7 +275,8 @@ export default function CommandPalette() {
         return;
       }
       if (DIRS.includes(arg) || arg === "/") {
-        const route = arg === "home" || arg === "/" ? "/" : `/${arg}`;
+        // "home" and "/" open the fun-site gate; everything else lives under /fun
+        const route = arg === "home" || arg === "/" ? ROUTES.gate : fun(`/${arg}`);
         setTimeout(() => {
           pushLog(`GET ${route} HTTP/1.1`, "info");
           setTimeout(() => {
@@ -380,7 +390,7 @@ export default function CommandPalette() {
     contact: () => {
       pushLog("Connecting to secure channel...", "info");
       setTimeout(() => {
-        router.push("/contact");
+        router.push(ROUTES.contact);
         setIsOpen(false);
       }, 500);
     },
@@ -482,7 +492,7 @@ export default function CommandPalette() {
     game: () => {
       pushLog("Initializing game engine...", "success");
       setTimeout(() => {
-        router.push("/#game");
+        router.push(`${ROUTES.classic}#game`);
         setIsOpen(false);
       }, 800);
     },
@@ -620,7 +630,7 @@ export default function CommandPalette() {
     }
   };
 
-  if (pathname?.startsWith("/classic/privacy")) return null;
+  if (funSubpath(pathname) === null) return null;
 
   return (
     <AnimatePresence>

@@ -25,7 +25,8 @@ export interface DistrictConfig {
   mood: ZoneMood;
 }
 
-export const WORLD_SPAWN: [number, number, number] = [0, 1.2, 0];
+// Central Block first-arrival spawn: 6 m back down the avenue so the billboard and street frame the opening view
+export const WORLD_SPAWN: [number, number, number] = [0, 1.2, 6];
 export const BILLBOARD_POSITION: [number, number, number] = [0, 0, -9];
 
 // Character Model Mode Gate: default FALSE. Only load GLB if explicitly enabled and validated.

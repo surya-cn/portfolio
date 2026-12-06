@@ -59,7 +59,7 @@ class TravelLogger {
       );
     }
 
-    if (typeof window !== "undefined") {
+    if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
       const win = window as unknown as { __travelLogs?: TravelLogEntry[] };
       win.__travelLogs = this.logs;
     }
@@ -133,7 +133,7 @@ class TravelLogger {
 
   public clear() {
     this.logs = [];
-    if (typeof window !== "undefined") {
+    if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
       const win = window as unknown as { __travelLogs?: TravelLogEntry[] };
       win.__travelLogs = this.logs;
     }

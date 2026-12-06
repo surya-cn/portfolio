@@ -17,3 +17,5 @@ export * from "./skyStation";
 export * from "./pets";
 export * from "./contact";
 export * from "./privacy";
+export * from "./site";
+export * from "./portfolio";

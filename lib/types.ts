@@ -80,6 +80,8 @@ export interface Project {
     suffix?: string;
   }[];
   confidential?: boolean;
+  /** Studio or employer the production was delivered for (shown above the codename). */
+  company?: string;
 }
 
 export interface Product {

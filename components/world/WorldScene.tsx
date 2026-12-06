@@ -153,9 +153,7 @@ function PortalStateMachineController({
     // Expose live portal debug state to window for acceptance testing (E2E only)
     if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
       (window as unknown as { __portalState?: unknown }).__portalState = {
         portalState,
@@ -304,9 +302,7 @@ function DayNightLighting({
   useFrame((state, delta) => {
     if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
       if (!(window as unknown as { __threeScene?: unknown }).__threeScene) {
         (window as unknown as { __threeScene: THREE.Scene }).__threeScene = state.scene;
@@ -856,9 +852,7 @@ export default function WorldScene() {
         setForceCompleteArrivalToken((t) => t + 1);
         if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
           (window as unknown as { __forceCompleteArrival?: () => void }).__forceCompleteArrival?.();
           (window as unknown as { __clearDebugCamera?: () => void }).__clearDebugCamera?.();
@@ -932,9 +926,7 @@ export default function WorldScene() {
         setForceCompleteArrivalToken((t) => t + 1);
         if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
           (window as unknown as { __forceCompleteArrival?: () => void }).__forceCompleteArrival?.();
           (window as unknown as { __clearDebugCamera?: () => void }).__clearDebugCamera?.();
@@ -971,9 +963,7 @@ export default function WorldScene() {
   useEffect(() => {
     if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
       (window as unknown as { __simulateStuckState?: (phase: string) => void }).__simulateStuckState = (phase: string) => {
         currentPhaseRef.current = phase;
@@ -1091,9 +1081,7 @@ export default function WorldScene() {
 
             if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
               (window as unknown as { __teleportPlayer?: (pos: [number, number, number], f: number) => void }).__teleportPlayer?.(
                 arrival,
@@ -1106,9 +1094,7 @@ export default function WorldScene() {
             isArrivalLockedRef.current = true;
             if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
               (window as unknown as { __isArrivalLocked?: boolean }).__isArrivalLocked = true;
             }
@@ -1117,9 +1103,7 @@ export default function WorldScene() {
               isArrivalLockedRef.current = false;
               if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
                 (window as unknown as { __isArrivalLocked?: boolean }).__isArrivalLocked = false;
               }
@@ -1219,9 +1203,7 @@ export default function WorldScene() {
   useEffect(() => {
     if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
       (window as unknown as { __triggerInteraction?: (target: InteractionTarget) => void }).__triggerInteraction = (target: InteractionTarget) => {
         handleTriggerInteraction(target);
@@ -1268,25 +1250,29 @@ export default function WorldScene() {
           nofog: hasFlag("nofog"),
         };
         setRenderDebugFlags(initialRenderFlags);
-        (window as unknown as { __lodOff?: boolean }).__lodOff = initialRenderFlags.lodoff;
+        if (process.env.NEXT_PUBLIC_E2E) {
+          (window as unknown as { __lodOff?: boolean }).__lodOff = initialRenderFlags.lodoff;
 
-        (window as unknown as { __setRenderDebugFlags?: (flags: Partial<typeof initialRenderFlags>) => void }).__setRenderDebugFlags = (flags) => {
-          setRenderDebugFlags((prev) => {
-            const next = { ...prev, ...flags };
-            if (flags.lodoff !== undefined) {
-              (window as unknown as { __lodOff?: boolean }).__lodOff = next.lodoff;
-            }
-            return next;
-          });
-        };
-        (window as unknown as { __getRenderDebugFlags?: () => typeof initialRenderFlags }).__getRenderDebugFlags = () => renderDebugFlags;
+          (window as unknown as { __setRenderDebugFlags?: (flags: Partial<typeof initialRenderFlags>) => void }).__setRenderDebugFlags = (flags) => {
+            setRenderDebugFlags((prev) => {
+              const next = { ...prev, ...flags };
+              if (flags.lodoff !== undefined) {
+                (window as unknown as { __lodOff?: boolean }).__lodOff = next.lodoff;
+              }
+              return next;
+            });
+          };
+          (window as unknown as { __getRenderDebugFlags?: () => typeof initialRenderFlags }).__getRenderDebugFlags = () => renderDebugFlags;
+        }
 
         if (params.get("dpr") === "1" || params.has("dpr1")) {
           setDpr(1.0);
         }
-        (window as unknown as { __setDpr?: (d: number) => void }).__setDpr = (d: number) => {
-          setDpr(d);
-        };
+        if (process.env.NEXT_PUBLIC_E2E) {
+          (window as unknown as { __setDpr?: (d: number) => void }).__setDpr = (d: number) => {
+            setDpr(d);
+          };
+        }
 
         // Check ?zone= or ?district= param
         const zoneParam = params.get("zone") || params.get("district");
@@ -1299,18 +1285,20 @@ export default function WorldScene() {
           }
         }
 
-        (window as unknown as { __setDistrict?: (d: string) => void }).__setDistrict = (d: string) => {
-          if (WORLD_DISTRICTS[d]?.isActive) {
-            districtStore.setDistrict(d, "e2e_setDistrict");
-            const arr = WORLD_DISTRICTS[d].arrivalPoint;
-            playerPosRef.current.set(arr[0], arr[1], arr[2]);
-            setTeleportTarget({ pos: arr, facing: WORLD_DISTRICTS[d].arrivalFacing, id: Date.now() });
-          }
-        };
+        if (process.env.NEXT_PUBLIC_E2E) {
+          (window as unknown as { __setDistrict?: (d: string) => void }).__setDistrict = (d: string) => {
+            if (WORLD_DISTRICTS[d]?.isActive) {
+              districtStore.setDistrict(d, "e2e_setDistrict");
+              const arr = WORLD_DISTRICTS[d].arrivalPoint;
+              playerPosRef.current.set(arr[0], arr[1], arr[2]);
+              setTeleportTarget({ pos: arr, facing: WORLD_DISTRICTS[d].arrivalFacing, id: Date.now() });
+            }
+          };
 
-        (window as unknown as { __handlePortalTransition?: (d: string) => void }).__handlePortalTransition = (d: string) => {
-          handlePortalTransition(d);
-        };
+          (window as unknown as { __handlePortalTransition?: (d: string) => void }).__handlePortalTransition = (d: string) => {
+            handlePortalTransition(d);
+          };
+        }
 
         if (params.has("dayFactor")) {
           const df = parseFloat(params.get("dayFactor")!);
@@ -1379,7 +1367,7 @@ export default function WorldScene() {
       // Ignore
     }
 
-    if (typeof window !== "undefined") {
+    if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
       (window as unknown as { __setDayFactor?: (df: number) => void }).__setDayFactor = (df: number) => {
         dayFactorOverrideRef.current = df;
         setDayFactorState(df);
@@ -1448,9 +1436,7 @@ export default function WorldScene() {
   useEffect(() => {
     if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
       (window as unknown as { __triggerSleep?: () => void }).__triggerSleep = () => {
         handleSleep();

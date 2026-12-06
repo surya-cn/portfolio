@@ -5,6 +5,7 @@ import Link from "next/link";
 import { getGPUTier, TierResult } from "detect-gpu";
 import { AlertTriangle, Zap } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { ROUTES } from "@/lib/routes";
 
 export default function DeviceBenchmarkPrompt() {
   const [tierInfo, setTierInfo] = useState<TierResult | null>(null);
@@ -98,7 +99,7 @@ export default function DeviceBenchmarkPrompt() {
           {/* Action buttons */}
           <div className="flex flex-col sm:flex-row items-center gap-3">
             <Link
-              href="/classic"
+              href={ROUTES.classic}
               className="w-full sm:flex-1 flex items-center justify-center min-h-[44px] gap-2 px-5 py-2.5 rounded-xl bg-[var(--accent-yellow)] hover:bg-amber-400 text-black font-bold text-[14px] uppercase tracking-wider transition-all shadow-pixel cursor-pointer"
             >
               <Zap className="w-4 h-4" />

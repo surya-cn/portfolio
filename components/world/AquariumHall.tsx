@@ -637,7 +637,7 @@ export default function AquariumHall({
   // 7. E2E TELEMETRY EXPOSURE (window.__aquarium & window.__aquariumHall)
   // ---------------------------------------------------------------------------
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
       const api = {
         computeLayout: (tList: AquariumTank[]) => computeAquariumLayout(tList),
         getTelemetry: () => {

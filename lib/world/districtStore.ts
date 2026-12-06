@@ -124,7 +124,7 @@ class DistrictStore {
     interactionManager.setPanelOpen(false);
 
     // Synchronize global telemetry
-    if (typeof window !== "undefined") {
+    if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
       (window as unknown as { __currentDistrict?: string }).__currentDistrict = next;
     }
 
@@ -165,7 +165,7 @@ class DistrictStore {
 
 export const districtStore = new DistrictStore();
 
-if (typeof window !== "undefined") {
+if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
   (window as unknown as { __districtStore?: DistrictStore }).__districtStore = districtStore;
   (window as unknown as { __currentDistrict?: string }).__currentDistrict = districtStore.getDistrict();
 }

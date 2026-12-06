@@ -10,6 +10,7 @@ import { getAllDistricts } from "@/lib/world/districts";
 import FixedActivityHUD from "./FixedActivityHUD";
 import { useQaCampus } from "@/lib/world/qaCampusStore";
 import { inputLockStore } from "@/lib/world/inputLockStore";
+import { ROUTES } from "@/lib/routes";
 
 interface WorldHUDProps {
   canInteractBillboard?: boolean;
@@ -60,7 +61,7 @@ export default function WorldHUD({
       {/* 1. Top-Left Corner: Switch to Classic Site Button (WORLD_RULES.md Rule 9) */}
       <div className="w-full flex items-center justify-start pointer-events-auto">
         <Link
-          href="/classic"
+          href={ROUTES.classic}
           onClick={(e) => {
             if (isInputLocked) {
               e.preventDefault();

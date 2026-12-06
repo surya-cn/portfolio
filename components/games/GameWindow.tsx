@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState, useCallback, useId } from "react";
 import { X, Maximize2, Minimize2, Gamepad2 } from "lucide-react";
+import { ROUTES } from "@/lib/routes";
 
 export interface GameWindowProps {
   isOpen?: boolean;
@@ -353,7 +354,7 @@ export default function GameWindow({
           <div className="flex items-center gap-3 text-[14px] shrink-0 hidden sm:flex">
             {footerRight || (
               <a
-                href="/classic#games"
+                href={`${ROUTES.classic}#games`}
                 className="text-[var(--world-ui-accent,#22d3ee)] hover:underline font-bold transition-colors font-sans"
               >
                 Open in classic site →

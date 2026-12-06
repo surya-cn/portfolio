@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useProgress } from "@react-three/drei";
 import { motion, AnimatePresence } from "framer-motion";
 import { Box, ArrowRight, Zap, Play } from "lucide-react";
+import { ROUTES } from "@/lib/routes";
 
 interface WorldLoadingScreenProps {
   manualFinished?: boolean;
@@ -120,7 +121,7 @@ export default function WorldLoadingScreen({ manualFinished }: WorldLoadingScree
                 )}
 
                 <Link
-                  href="/classic"
+                  href={ROUTES.classic}
                   className="inline-flex items-center min-h-[44px] gap-2 px-5 py-2.5 rounded-xl bg-[var(--world-ui-surface,#131c2e)] text-[var(--world-ui-warning,#fbbf24)] border border-[var(--world-ui-border,#263349)] hover:border-[var(--world-ui-warning,#fbbf24)] text-[14px] font-mono font-bold tracking-wider uppercase transition-all shadow-pixel active:scale-95 cursor-pointer"
                 >
                   <Zap className="w-4 h-4 text-[var(--world-ui-warning,#fbbf24)]" />

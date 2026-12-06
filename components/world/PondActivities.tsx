@@ -48,7 +48,7 @@ interface RippleItem {
 
 // Helper to safely get character forward heading in E2E mode, cleanly stripped in production builds
 const getCharacterHeading = (fallback: number): number => {
-  if (typeof window !== "undefined") {
+  if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
     const charHeading = (window as unknown as { __charHeading?: number }).__charHeading;
     if (typeof charHeading === "number") return charHeading;
     const camYaw = (window as unknown as { __camYaw?: number }).__camYaw;

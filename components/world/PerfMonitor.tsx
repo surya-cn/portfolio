@@ -103,6 +103,7 @@ export function PerfReporter({ isDebugPerf }: { isDebugPerf: boolean }) {
   }, -1000);
 
   useEffect(() => {
+    if (!process.env.NEXT_PUBLIC_E2E) return;
     (window as unknown as { __threeScene?: THREE.Scene }).__threeScene = scene;
     (window as unknown as { __getRenderInfo?: () => unknown }).__getRenderInfo = () => ({
       calls: frameCalls.current,

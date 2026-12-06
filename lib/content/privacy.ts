@@ -161,7 +161,7 @@ export const PRIVACY_CONTENT: PrivacyPolicyData = {
         "This policy does not apply to third-party websites, external repositories (such as GitHub), social networks (such as LinkedIn, Steam, or Instagram), or external services linked from this site. Those platforms operate under their own independent privacy notices."
       ],
       bullets: [
-        "Other showcased projects on this website (including ReflexNet, PPM, Autofi, Golmal, OpenFck, KeyClean, and PassLookUp) are static portfolio showcases that collect no visitor information on this website."
+        "Other showcased projects on this website (including ReflexNet) are static portfolio showcases that collect no visitor information on this website."
       ]
     },
     {

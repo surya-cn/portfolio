@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { usePathname } from "next/navigation";
+import { ROUTES, funSubpath } from "@/lib/routes";
 
 type Theme = "dark" | "light";
 
@@ -13,12 +14,18 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+// Always dark: everything outside the fun site (production portfolio, admin, privacy) and the fun gate.
+// The classic site's light/dark preference applies only inside /fun.
+const isAlwaysDarkGate = (p: string | null | undefined) => !p || funSubpath(p) === null || p === ROUTES.gate;
+const isWorldPath = (p: string | null | undefined) => Boolean(p && p.startsWith(ROUTES.world));
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [theme, setTheme] = useState<Theme>("dark");
 
-  const isGate = !pathname || pathname === "/";
-  const isWorld = pathname?.startsWith("/world");
+  // Always-dark routes: production root, the fun gate, and the 3D world
+  const isGate = isAlwaysDarkGate(pathname);
+  const isWorld = isWorldPath(pathname);
 
   // Synchronize route and user theme preference
   useEffect(() => {
@@ -67,7 +74,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // Only apply light class if not on landing page or in 3D world
     if (newTheme === "light" && typeof window !== "undefined") {
       const currentPath = window.location.pathname;
-      if (currentPath !== "/" && !currentPath.startsWith("/world")) {
+      if (!isAlwaysDarkGate(currentPath) && !isWorldPath(currentPath)) {
         document.documentElement.classList.add("light");
         document.documentElement.classList.remove("dark");
         return;
@@ -88,7 +95,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       }
       if (next === "light" && typeof window !== "undefined") {
         const currentPath = window.location.pathname;
-        if (currentPath !== "/" && !currentPath.startsWith("/world")) {
+        if (!isAlwaysDarkGate(currentPath) && !isWorldPath(currentPath)) {
           document.documentElement.classList.add("light");
           document.documentElement.classList.remove("dark");
           return next;

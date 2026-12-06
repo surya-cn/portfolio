@@ -6,6 +6,7 @@ import { DISTRICT_REGISTRY } from "@/lib/world/districts";
 import { useContent } from "@/lib/content";
 import { computeQaCampusLayout } from "@/lib/world/qaCampusConfig";
 import { inputLockStore } from "@/lib/world/inputLockStore";
+import { WORLD_SPAWN } from "./worldConfig";
 import {
   useCurrentDistrict,
   getDistrictMapTitle,
@@ -808,10 +809,10 @@ export default function WorldMinimap({
                   </text>
 
                   {/* Spawn Point */}
-                  <circle cx={toMapX(0)} cy={toMapY(0)} r={2} fill="#94a3b8" />
+                  <circle cx={toMapX(WORLD_SPAWN[0])} cy={toMapY(WORLD_SPAWN[2])} r={2} fill="#94a3b8" />
                   <text
-                    x={toMapX(0)}
-                    y={toMapY(0) + 6}
+                    x={toMapX(WORLD_SPAWN[0])}
+                    y={toMapY(WORLD_SPAWN[2]) + 6}
                     fill="#94a3b8"
                     fontSize="14px"
                     className="text-[14px] font-mono"

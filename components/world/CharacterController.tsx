@@ -12,6 +12,13 @@ import { interactionManager } from "@/lib/world/interactionManager";
 import { moveDebugBuffer } from "@/lib/world/moveDebugBuffer";
 import { inputLockStore } from "@/lib/world/inputLockStore";
 import { commsTransmissionStore } from "@/lib/world/commsTransmissionStore";
+import { cameraTelemetry } from "@/lib/world/cameraTelemetry";
+
+// Closest the third-person camera may get to the head target when backed against a wall.
+// The character fades out below 0.6 m (fully hidden at 0.4 m), so this reads as first-person.
+const CAMERA_MIN_DIST = 0.15;
+// Radius of the sphere swept from the head to the camera (keeps the near plane out of walls)
+const CAMERA_PROBE_RADIUS = 0.22;
 
 export interface InteractionTarget {
   id: string;
@@ -155,9 +162,7 @@ export default function CharacterController({
   useEffect(() => {
     if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
       (window as unknown as { __moveDebugBuffer?: typeof moveDebugBuffer }).__moveDebugBuffer = moveDebugBuffer;
     }
@@ -224,6 +229,8 @@ export default function CharacterController({
   const targetYaw = useRef(initialFacing);
   const targetPitch = useRef(0.32);
 
+  // Reusable sphere for the camera collision sweep (created once, lazily)
+  const cameraProbeBall = useRef<unknown>(null);
   // Smoothed camera collision distance to prevent popping or jitter
   const smoothedCamDist = useRef(5.4);
   const debugCameraOverride = useRef<{ pos: THREE.Vector3; lookAt: THREE.Vector3 } | null>(null);
@@ -538,6 +545,24 @@ export default function CharacterController({
           }
 
           e.preventDefault();
+
+          // With a panel open, Space closes it (same as E) instead of toggling pointer lock
+          if (isPanelOpen && !isSitting) {
+            clearAllKeys();
+            if (activeInteractionRef.current && onCloseInteractionRef.current) {
+              onCloseInteractionRef.current("gesture");
+            } else if (isBillboardOpen) {
+              onToggleBillboard(false, "gesture");
+            }
+            if (rigidRef.current) {
+              const trans = rigidRef.current.translation();
+              interactionManager.setPanelOpen(false, { x: trans.x, y: trans.y, z: trans.z });
+            } else {
+              interactionManager.setPanelOpen(false);
+            }
+            break;
+          }
+
           if (document.pointerLockElement) {
             document.exitPointerLock();
           } else {
@@ -576,23 +601,6 @@ export default function CharacterController({
             }
           }
           break;
-        case "Space": {
-          if (isPanelOpen && !isSitting) {
-            const activeEl = document.activeElement as HTMLElement | null;
-            const tag = activeEl?.tagName?.toLowerCase();
-            const isInput = tag === "input" || tag === "textarea" || activeEl?.isContentEditable;
-            if (!isInput && activeInteractionRef.current?.type !== "cabinet") {
-              e.preventDefault();
-              clearAllKeys();
-              if (activeInteractionRef.current && onCloseInteractionRef.current) {
-                onCloseInteractionRef.current("gesture");
-              } else if (isBillboardOpen) {
-                onToggleBillboard(false, "gesture");
-              }
-            }
-          }
-          break;
-        }
         case "KeyF":
           if (activeInteractionRef.current?.type === "sign" && activeInteractionRef.current.activeDistrictId) {
             if (onFastTravelRef.current) {
@@ -720,9 +728,7 @@ export default function CharacterController({
 
       if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
         (window as unknown as { __isPointerLocked?: boolean }).__isPointerLocked = locked;
         (window as unknown as { __inputMode?: string }).__inputMode = locked ? "LOOK" : "FREE";
@@ -847,24 +853,16 @@ export default function CharacterController({
       _charPos.set(translation.x, translation.y, translation.z);
     }
 
-    if (typeof window !== "undefined") {
-      (window as unknown as { __camPos?: [number, number, number] }).__camPos = [
-        camera.position.x,
-        camera.position.y,
-        camera.position.z,
-      ];
-      (window as unknown as { __camLookAt?: [number, number, number] }).__camLookAt = [
-        cameraLookAt.current.x,
-        cameraLookAt.current.y,
-        cameraLookAt.current.z,
-      ];
+    cameraTelemetry.pos = [camera.position.x, camera.position.y, camera.position.z];
+    cameraTelemetry.lookAt = [cameraLookAt.current.x, cameraLookAt.current.y, cameraLookAt.current.z];
+    if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
+      (window as unknown as { __camPos?: [number, number, number] }).__camPos = cameraTelemetry.pos;
+      (window as unknown as { __camLookAt?: [number, number, number] }).__camLookAt = cameraTelemetry.lookAt;
     }
 
     if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
       (window as unknown as { __playerPos?: { x: number; y: number; z: number } }).__playerPos = translation;
       (window as unknown as { __portalFramingActive?: boolean }).__portalFramingActive = !!portalFramingTarget;
@@ -1130,9 +1128,7 @@ export default function CharacterController({
 
     if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
       (window as unknown as { __isArrivalLocked?: boolean }).__isArrivalLocked = isArrivalLocked;
       (window as unknown as { __materialiseProgress?: number }).__materialiseProgress = materialiseProgress;
@@ -1278,9 +1274,7 @@ export default function CharacterController({
 
       if (
       typeof window !== "undefined" &&
-      (process.env.NEXT_PUBLIC_E2E ||
-        window.location.search.includes("debug") ||
-        window.location.search.includes("e2e"))
+      process.env.NEXT_PUBLIC_E2E
     ) {
         (window as unknown as { __playerDebugState?: typeof debugInfo }).__playerDebugState = debugInfo;
         (window as unknown as { __getPlayerDebugInfo?: () => typeof debugInfo }).__getPlayerDebugInfo = () => debugInfo;
@@ -1544,19 +1538,8 @@ export default function CharacterController({
 
       try {
         if (world && rapier) {
-          const cameraRay = new rapier.Ray(
-            { x: _effectivePlayerTargetPos.x, y: _effectivePlayerTargetPos.y, z: _effectivePlayerTargetPos.z },
-            { x: _rayDir.x, y: _rayDir.y, z: _rayDir.z }
-          );
-          const hit = world.castRay(
-            cameraRay,
-            distance,
-            true,
-            undefined,
-            undefined,
-            undefined,
-            undefined,
-            (collider: { parent?: () => unknown; isSensor?: () => boolean; shapeType?: () => number; radius?: () => number; halfExtents?: () => { x: number; y: number; z: number } }) => {
+          // Shared obstacle filter: skips the player, sensors, low furniture and thin props
+          const cameraObstacleFilter = (collider: { parent?: () => unknown; isSensor?: () => boolean; shapeType?: () => number; radius?: () => number; halfExtents?: () => { x: number; y: number; z: number } }) => {
               const parent = collider.parent?.() as { isFixed?: () => boolean; translation?: () => { y: number } } | undefined;
               const rigidRaw = (rigidRef.current as unknown as { raw?: unknown })?.raw;
               if (parent && (parent === rigidRef.current || parent === rigidRaw)) return false;
@@ -1580,11 +1563,48 @@ export default function CharacterController({
                 }
               }
               return parent ? parent.isFixed?.() === true : true;
-            }
+            };
+          const cameraRay = new rapier.Ray(
+            { x: _effectivePlayerTargetPos.x, y: _effectivePlayerTargetPos.y, z: _effectivePlayerTargetPos.z },
+            { x: _rayDir.x, y: _rayDir.y, z: _rayDir.z }
+          );
+          const hit = world.castRay(
+            cameraRay,
+            distance,
+            true,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            cameraObstacleFilter
           );
 
-          if (hit && hit.timeOfImpact > 0.45) {
-            closestObstacleDist = Math.max(0.40, hit.timeOfImpact - 0.12);
+          // Close walls count too: ignoring hits under 0.45 m let the camera pass through a wall
+          // the player was standing against. Camera near plane is 0.1 m, so 0.15 m is safe.
+          if (hit) {
+            closestObstacleDist = Math.max(CAMERA_MIN_DIST, hit.timeOfImpact - 0.12);
+          }
+
+          // A thin ray slips past building corners and walls the view runs along, leaving the
+          // camera inside the wall. Sweep a small sphere too, so the camera keeps clearance
+          // from every surface (Rapier 0.14 castShape; hit field is time_of_impact).
+          if (!cameraProbeBall.current) cameraProbeBall.current = new rapier.Ball(CAMERA_PROBE_RADIUS);
+          const sweep = world.castShape(
+            { x: _effectivePlayerTargetPos.x, y: _effectivePlayerTargetPos.y, z: _effectivePlayerTargetPos.z },
+            { x: 0, y: 0, z: 0, w: 1 },
+            { x: _rayDir.x, y: _rayDir.y, z: _rayDir.z },
+            cameraProbeBall.current as InstanceType<typeof rapier.Ball>,
+            0,
+            distance,
+            false,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            cameraObstacleFilter
+          );
+          if (sweep) {
+            closestObstacleDist = Math.min(closestObstacleDist, Math.max(CAMERA_MIN_DIST, sweep.time_of_impact - 0.02));
           }
         }
       } catch {
@@ -1594,23 +1614,23 @@ export default function CharacterController({
       for (let i = 0; i < buildingBoxes.length; i++) {
         if (_ray.intersectBox(buildingBoxes[i], _hitPoint)) {
           const hitDist = _effectivePlayerTargetPos.distanceTo(_hitPoint);
-          if (hitDist > 0.45 && hitDist < closestObstacleDist) {
-            closestObstacleDist = Math.max(0.40, hitDist - 0.12);
+          if (hitDist > 0.05 && hitDist < closestObstacleDist) {
+            closestObstacleDist = Math.max(CAMERA_MIN_DIST, hitDist - 0.12);
           }
         }
       }
 
       // Target distance combines physics collision, building collision, and upward pitch ground pull, bounded to min 0.40m
-      const targetDist = Math.max(0.40, Math.min(groundPullDist, closestObstacleDist));
+      const targetDist = Math.max(CAMERA_MIN_DIST, Math.min(groundPullDist, closestObstacleDist));
 
       // Responsive obstacle pull-in to prevent clipping; smooth zoom-out with zero jitter
-      const camDistSpeed = targetDist < smoothedCamDist.current ? 16 : 10;
-      smoothedCamDist.current = THREE.MathUtils.damp(
-        smoothedCamDist.current,
-        targetDist,
-        camDistSpeed,
-        safeDelta
-      );
+      // Snap in when an obstacle appears (easing in let the camera sit inside a wall for a few
+      // frames while panning); ease back out smoothly once the view clears.
+      if (targetDist < smoothedCamDist.current) {
+        smoothedCamDist.current = targetDist;
+      } else {
+        smoothedCamDist.current = THREE.MathUtils.damp(smoothedCamDist.current, targetDist, 10, safeDelta);
+      }
 
       // 3. Character Visibility: Always 100% opaque in third-person view.
       // If camera is severely wedged closer than 0.60m, smoothly fade character opacity to eliminate near-plane clipping

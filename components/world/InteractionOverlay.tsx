@@ -11,6 +11,8 @@ import BlockMatrix from "@/components/games/BlockMatrix";
 import { ARCADE_TITLES } from "@/components/games/arcadeConfig";
 import { useContent, Product, Project, Experience, CONTACT_FORM_CONFIG } from "@/lib/content";
 import { commsTransmissionStore } from "@/lib/world/commsTransmissionStore";
+import { cameraTelemetry } from "@/lib/world/cameraTelemetry";
+import { ROUTES } from "@/lib/routes";
 
 interface InteractionOverlayProps {
   target: InteractionTarget | null;
@@ -44,7 +46,7 @@ function resolvePodDetails(
       summary: prod.description,
       tags: prod.tags || [],
       linkText: "View Source on GitHub",
-      linkHref: prod.url || "/products",
+      linkHref: prod.url || ROUTES.products,
     };
   }
 
@@ -56,7 +58,7 @@ function resolvePodDetails(
       summary: proj.description.join(" "),
       tags: proj.tags || [],
       linkText: "View Project Dossier",
-      linkHref: "/about",
+      linkHref: ROUTES.about,
     };
   }
 
@@ -68,7 +70,7 @@ function resolvePodDetails(
       summary: exp.bullets.join(" "),
       tags: exp.tags || [],
       linkText: "View Full Experience in Career Dossier",
-      linkHref: "/about",
+      linkHref: ROUTES.about,
     };
   }
 
@@ -132,9 +134,8 @@ export default function InteractionOverlay({
           [CONTACT_FORM_CONFIG.honeypotFieldName]: "",
         });
         setContactErrorMessage(null);
-        const win = typeof window !== "undefined" ? (window as unknown as Record<string, unknown>) : null;
-        const currentCamPos = win?.__camPos as [number, number, number] | undefined;
-        const currentLookAt = win?.__camLookAt as [number, number, number] | undefined;
+        const currentCamPos = cameraTelemetry.pos;
+        const currentLookAt = cameraTelemetry.lookAt;
         commsTransmissionStore.startCinematic({
           currentCamPos,
           currentLookAt,
@@ -238,7 +239,7 @@ export default function InteractionOverlay({
     // Call onSendStart hooks and dispatch event
     if (typeof window !== "undefined") {
       if (process.env.NEXT_PUBLIC_E2E) {
-        (window as unknown as { __onContactSendStart?: () => void }).__onContactSendStart?.();
+        if (process.env.NEXT_PUBLIC_E2E) (window as unknown as { __onContactSendStart?: () => void }).__onContactSendStart?.();
       }
       window.dispatchEvent(new CustomEvent("contact-send-status", { detail: { status: "sending" } }));
     }
@@ -262,7 +263,7 @@ export default function InteractionOverlay({
         setContactStatus("sent");
         if (typeof window !== "undefined") {
           if (process.env.NEXT_PUBLIC_E2E) {
-            (window as unknown as { __onContactSendSuccess?: (data?: unknown) => void }).__onContactSendSuccess?.(result);
+            if (process.env.NEXT_PUBLIC_E2E) (window as unknown as { __onContactSendSuccess?: (data?: unknown) => void }).__onContactSendSuccess?.(result);
           }
           window.dispatchEvent(new CustomEvent("contact-send-status", { detail: { status: "sent" } }));
         }
@@ -272,7 +273,7 @@ export default function InteractionOverlay({
         setContactStatus("error");
         if (typeof window !== "undefined") {
           if (process.env.NEXT_PUBLIC_E2E) {
-            (window as unknown as { __onContactSendError?: (err?: unknown) => void }).__onContactSendError?.(errorMsg);
+            if (process.env.NEXT_PUBLIC_E2E) (window as unknown as { __onContactSendError?: (err?: unknown) => void }).__onContactSendError?.(errorMsg);
           }
           window.dispatchEvent(new CustomEvent("contact-send-status", { detail: { status: "error" } }));
         }
@@ -283,7 +284,7 @@ export default function InteractionOverlay({
       setContactStatus("error");
       if (typeof window !== "undefined") {
         if (process.env.NEXT_PUBLIC_E2E) {
-          (window as unknown as { __onContactSendError?: (err?: unknown) => void }).__onContactSendError?.(errorMsg);
+          if (process.env.NEXT_PUBLIC_E2E) (window as unknown as { __onContactSendError?: (err?: unknown) => void }).__onContactSendError?.(errorMsg);
         }
         window.dispatchEvent(new CustomEvent("contact-send-status", { detail: { status: "error" } }));
       }
@@ -835,7 +836,7 @@ export default function InteractionOverlay({
                       Controls: <span className="text-[var(--world-ui-accent,#22d3ee)] font-bold">{controlsHint}</span>
                     </span>
                     <Link
-                      href="/classic#games"
+                      href={`${ROUTES.classic}#games`}
                       className="text-[var(--world-ui-accent,#22d3ee)] hover:underline font-bold transition-colors font-sans"
                     >
                       Open in classic site →
@@ -908,7 +909,7 @@ export default function InteractionOverlay({
                       Archive Matrix // Central Artifact Catalog
                     </span>
                     <Link
-                      href="/classic#products"
+                      href={`${ROUTES.classic}#products`}
                       className="text-[var(--world-ui-accent,#22d3ee)] hover:underline font-bold transition-colors"
                     >
                       View on classic site →

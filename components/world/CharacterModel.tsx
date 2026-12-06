@@ -176,7 +176,7 @@ export default function CharacterModel({
         USE_GLB_CHARACTER ||
         (typeof window !== "undefined" &&
           (new URLSearchParams(window.location.search).get("glb") === "true" ||
-            (window as unknown as { __forceGlbCharacter?: boolean }).__forceGlbCharacter));
+            Boolean(process.env.NEXT_PUBLIC_E2E && (window as unknown as { __forceGlbCharacter?: boolean }).__forceGlbCharacter)));
 
       if (!isGlbEnabled) {
         if (active) setGlbState("fallback");
@@ -186,7 +186,7 @@ export default function CharacterModel({
       // 2. Check for low-GPU / lite override
       if (typeof window !== "undefined") {
         const isLite =
-          (window as unknown as { __liteMode?: boolean }).__liteMode ||
+          Boolean(process.env.NEXT_PUBLIC_E2E && (window as unknown as { __liteMode?: boolean }).__liteMode) ||
           new URLSearchParams(window.location.search).get("mode") === "lite";
         if (isLite) {
           console.log("[CharacterModel] Lite / Low-GPU mode active: retaining procedural character rig.");

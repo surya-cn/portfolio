@@ -1,12 +1,14 @@
 "use client";
 
-import { useMemo, useEffect, useRef, forwardRef } from "react";
+import { useMemo, useEffect, useRef, forwardRef, Suspense } from "react";
 import { useFrame } from "@react-three/fiber";
 import { RigidBody, CuboidCollider, CylinderCollider } from "@react-three/rapier";
 import * as THREE from "three";
 import { interactionManager } from "@/lib/world/interactionManager";
 import { districtStore } from "@/lib/world/districtStore";
-import { PERSONAL_INFO, getYearsOfExperience, SKILL_CATEGORIES } from "@/lib/content";
+import { getYearsOfExperience, useContent } from "@/lib/content";
+import { LampVisual, BinVisual, PlanterVisual, BenchVisual, BarrierVisual, TreeVisual } from "./cityProps";
+import { useFacadeMaterials, useGroundMaterials, metricBoxGeometry, metricUv } from "./citySurfaces";
 
 import {
   BILLBOARD_POSITION,
@@ -92,8 +94,10 @@ export const BUILDINGS: BuildingDef[] = [
 // Distant skyline silhouettes
 const DISTANT_SKYLINE: { x: number; z: number; w: number; d: number; h: number }[] = [
   { x: -36, z: -55, w: 16, d: 16, h: 42 },
-  { x: -24, z: -62, w: 18, d: 18, h: 44 },
-  { x: 20, z: -62, w: 18, d: 18, h: 42 },
+  // These two previously stood inside the portal plaza (faces at x = -15 / +11, no colliders).
+  // Now behind the plaza ring, clear of every plaza building.
+  { x: -30, z: -90, w: 18, d: 18, h: 44 },
+  { x: 30, z: -92, w: 18, d: 18, h: 42 },
   { x: 38, z: -52, w: 16, d: 16, h: 38 },
   { x: -34, z: 54, w: 18, d: 16, h: 40 },
   { x: -12, z: 62, w: 20, d: 18, h: 44 },
@@ -291,27 +295,76 @@ function useSharedBuildingAssets(dayFactor: number) {
 }
 
 // Shared building mesh using pre-created textures
-function Building({
-  def,
-  assets,
-}: {
-  def: BuildingDef;
-  assets: ReturnType<typeof useSharedBuildingAssets>;
-}) {
+// Building physics: explicit colliders matching the body, base strip and roof rim boxes.
+// Kept separate from visuals so colliders exist immediately, even while textures stream in.
+function BuildingCollider({ def }: { def: BuildingDef }) {
   return (
-    <RigidBody type="fixed" colliders="cuboid" position={[def.x, def.h / 2, def.z]}>
+    <RigidBody type="fixed" colliders={false} position={[def.x, def.h / 2, def.z]}>
+      <CuboidCollider args={[def.w / 2, def.h / 2, def.d / 2]} />
+      <CuboidCollider args={[(def.w + 0.12) / 2, 0.22, (def.d + 0.12) / 2]} position={[0, -def.h / 2 + 0.22, 0]} />
+      <CuboidCollider args={[(def.w + 0.1) / 2, 0.15, (def.d - 0.04) / 2]} position={[0, def.h / 2 + 0.15, 0]} />
+    </RigidBody>
+  );
+}
+
+// Subtle dark gradient strip at the base of buildings for grounded depth (shared by both looks)
+function BuildingBaseStrip({ def, assets }: { def: BuildingDef; assets: ReturnType<typeof useSharedBuildingAssets> }) {
+  return (
+    <mesh position={[def.x, 0.22, def.z]} material={assets.baseGradientMaterial}>
+      <boxGeometry args={[def.w + 0.12, 0.44, def.d + 0.12]} />
+    </mesh>
+  );
+}
+
+// Legacy flat look: Suspense fallback while the realistic textures load
+function LegacyBuildingVisual({ def, assets }: { def: BuildingDef; assets: ReturnType<typeof useSharedBuildingAssets> }) {
+  return (
+    <group position={[def.x, def.h / 2, def.z]}>
       <mesh material={assets.materials[def.variant]} receiveShadow>
         <boxGeometry args={[def.w, def.h, def.d]} />
       </mesh>
-      {/* Subtle dark gradient strip at the base of buildings for grounded depth */}
-      <mesh position={[0, -def.h / 2 + 0.22, 0]} material={assets.baseGradientMaterial}>
-        <boxGeometry args={[def.w + 0.12, 0.44, def.d + 0.12]} />
-      </mesh>
-      {/* Roof rim: kept within building footprint in Z so it never pokes into neighboring walls */}
       <mesh position={[0, def.h / 2 + 0.15, 0]} material={assets.roofMaterial}>
         <boxGeometry args={[def.w + 0.1, 0.3, def.d - 0.04]} />
       </mesh>
-    </RigidBody>
+    </group>
+  );
+}
+
+// Realistic look: CC0 PBR facades with shader windows, concrete roof rim. Geometry from BUILDINGS data.
+function RealisticBuildings({ dayFactor }: { dayFactor: number }) {
+  const facades = useFacadeMaterials(dayFactor);
+  const ground = useGroundMaterials(dayFactor);
+  const geoms = useMemo(
+    () =>
+      BUILDINGS.map((b) => ({
+        body: metricBoxGeometry(b.w, b.h, b.d),
+        rim: metricBoxGeometry(b.w + 0.1, 0.3, b.d - 0.04),
+      })),
+    []
+  );
+  const skyline = useMemo(() => DISTANT_SKYLINE.map((t) => metricBoxGeometry(t.w, t.h, t.d)), []);
+  useEffect(
+    () => () => {
+      geoms.forEach((g) => { g.body.dispose(); g.rim.dispose(); });
+      skyline.forEach((g) => g.dispose());
+    },
+    [geoms, skyline]
+  );
+  return (
+    <>
+      {BUILDINGS.map((b, i) => (
+        <group key={`facade-${i}`} position={[b.x, b.h / 2, b.z]}>
+          <mesh geometry={geoms[i].body} material={facades[b.variant]} receiveShadow />
+          <mesh position={[0, b.h / 2 + 0.15, 0]} geometry={geoms[i].rim} material={ground.curb} />
+        </group>
+      ))}
+      {/* Distant skyline towers share the same facade materials (no extra textures).
+          renderOrder draws them after nearer opaque geometry: three sorts opaque objects by
+          program before depth, so without this the mostly-hidden towers are fully shaded. */}
+      {DISTANT_SKYLINE.map((t, i) => (
+        <mesh key={`skyline-facade-${i}`} renderOrder={2} position={[t.x, t.h / 2, t.z]} geometry={skyline[i]} material={facades[i % facades.length]} />
+      ))}
+    </>
   );
 }
 
@@ -376,40 +429,19 @@ function StreetLamp({
 
   return (
     <group position={position} rotation={[0, rotationY, 0]}>
-      {/* Pole with Rapier cylinder collider */}
+      {/* Pole collider (unchanged footprint) */}
       <RigidBody type="fixed" colliders={false}>
         <CylinderCollider args={[2.5, 0.12]} position={[0, 2.5, 0]} />
-        <mesh position={[0, 2.5, 0]}>
-          <cylinderGeometry args={[0.08, 0.1, 5, 8]} />
-          <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.3} />
-        </mesh>
       </RigidBody>
 
-      {/* Lamp arm */}
-      <mesh position={[0.4, 4.9, 0]} rotation={[0, 0, -Math.PI / 6]}>
-        <cylinderGeometry args={[0.05, 0.05, 1, 8]} />
-        <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.3} />
-      </mesh>
+      {/* Modern LED pole lamp: shared geometry + CC0 PBR painted-steel material */}
+      <Suspense fallback={null}>
+        <LampVisual dayFactor={dayFactor} lit={lampGlowOpacity > 0} />
+      </Suspense>
 
-      {/* Lamp head housing */}
-      <mesh position={[0.8, 5.1, 0]}>
-        <boxGeometry args={[0.5, 0.15, 0.25]} />
-        <meshStandardMaterial color="#334155" />
-      </mesh>
-
-      {/* Emissive Bulb */}
-      <mesh position={[0.8, 5.0, 0]}>
-        <boxGeometry args={[0.4, 0.05, 0.2]} />
-        <meshStandardMaterial
-          color="#fef08a"
-          emissive="#fef08a"
-          emissiveIntensity={lampGlowOpacity > 0 ? 1.8 : 0.05}
-        />
-      </mesh>
-
-      {/* Soft Billboard Glow Sprite around each bulb (additive, small, scales down with distance) */}
+      {/* Soft Billboard Glow Sprite under the LED lens (additive, small, scales down with distance) */}
       {lampGlowOpacity > 0.01 && (
-        <sprite position={[0.8, 5.0, 0]} scale={[0.75, 0.75, 1]}>
+        <sprite position={[0.82, 5.02, 0]} scale={[0.75, 0.75, 1]}>
           <spriteMaterial
             map={glowTexture}
             transparent
@@ -422,7 +454,7 @@ function StreetLamp({
 
       {/* Soft Circular Ground Light Pool (slightly warm white, fades to nothing at edge, NO cone meshes) */}
       {groundPoolOpacity > 0.01 && (
-        <mesh position={[0.8, 0.21, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[0.82, 0.21, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[4.4, 4.4]} />
           <meshBasicMaterial
             map={groundTexture}
@@ -503,7 +535,39 @@ function createBillboardTopWashTexture() {
   return texture;
 }
 
-let CACHED_BILLBOARD_TEXTURE: THREE.Texture | null = null;
+// Billboard texture is regenerated only when its content signature changes (e.g. a content
+// edit or an E2E fixture switch); the previous texture is disposed on replacement.
+let CACHED_BILLBOARD_TEXTURE: { key: string; texture: THREE.Texture } | null = null;
+
+interface BillboardContent {
+  name: string;
+  title: string;
+  skills: string[];
+  hasExperience: boolean;
+}
+
+// Shrinks the font until the text fits maxWidth, then ellipsizes if it still overflows at minSize.
+function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  fontTemplate: (size: number) => string,
+  maxSize: number,
+  minSize: number,
+  maxWidth: number
+): string {
+  let size = maxSize;
+  ctx.font = fontTemplate(size);
+  while (size > minSize && ctx.measureText(text).width > maxWidth) {
+    size -= 2;
+    ctx.font = fontTemplate(size);
+  }
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let cut = text;
+  while (cut.length > 1 && ctx.measureText(cut + "...").width > maxWidth) {
+    cut = cut.slice(0, -1);
+  }
+  return cut.trimEnd() + "...";
+}
 let CACHED_BILLBOARD_WASH_TEX: THREE.Texture | null = null;
 let CACHED_BULB_GLOW_TEX: THREE.Texture | null = null;
 let CACHED_LAMP_GLOW_TEX: THREE.Texture | null = null;
@@ -537,7 +601,7 @@ function getWarmWhiteGroundPoolTexture(): THREE.Texture {
   return CACHED_WARM_POOL_TEX;
 }
 
-function generateBillboardTexture(): THREE.Texture {
+function generateBillboardTexture(content: BillboardContent): THREE.Texture {
   if (typeof document === "undefined") return new THREE.Texture();
   const canvas = document.createElement("canvas");
   canvas.width = 2048;
@@ -594,31 +658,66 @@ function generateBillboardTexture(): THREE.Texture {
     ctx.font = "bold 32px monospace";
     ctx.fillText("// VERIFIED TECHNICAL DOSSIER", contentX, 115);
 
-    // 4. Large Name Title
+    const maxTextWidth = 2048 - contentX * 2;
+
+    // 4. Large Name Title (shrinks to fit long names)
     ctx.fillStyle = "#ffffff";
-    ctx.font = "900 112px sans-serif";
-    ctx.fillText(PERSONAL_INFO.name.toUpperCase(), contentX, 235);
+    const nameText = fitText(ctx, content.name.toUpperCase(), (sz) => `900 ${sz}px sans-serif`, 112, 64, maxTextWidth);
+    ctx.fillText(nameText, contentX, 235);
 
-    // 5. Subtitle from canonical personal info
+    // 5. Subtitle (shrinks to fit, then ellipsizes)
     ctx.fillStyle = "#a7f3d0";
-    ctx.font = "bold 40px monospace";
-    const titleText = PERSONAL_INFO.title.toUpperCase();
-    ctx.fillText(titleText.length > 55 ? titleText.slice(0, 52) + "..." : titleText, contentX, 315);
+    const titleText = fitText(ctx, content.title.toUpperCase(), (sz) => `bold ${sz}px monospace`, 40, 30, maxTextWidth);
+    ctx.fillText(titleText, contentX, 315);
 
-    // 6. Tech Stack Badges from canonical skill categories
-    const badges = SKILL_CATEGORIES.flatMap((c) => c.skills).slice(0, 7);
+    // 6. Skill badges: at most 2 rows so they never collide with the status line.
+    // Overflow collapses into a trailing "+N" badge. Zero skills leaves the row empty.
+    const badgeHeight = 58;
+    const badgeGap = 20;
+    const rowGap = 16;
+    const maxRows = 2;
+    const rowRight = contentX + maxTextWidth;
+    ctx.font = "bold 30px monospace";
+    const badgeW = (label: string) => ctx.measureText(label).width + 36;
+
+    const placed: { label: string; x: number; y: number; w: number }[] = [];
     let bx = contentX;
     let by = 375;
-    const badgeHeight = 58;
-    ctx.font = "bold 30px monospace";
-
-    badges.forEach((b) => {
-      const textWidth = ctx.measureText(b).width;
-      const badgeWidth = textWidth + 36;
-      if (bx + badgeWidth > 1920) {
+    let row = 0;
+    for (let i = 0; i < content.skills.length; i++) {
+      const label = content.skills[i];
+      const w = Math.min(badgeW(label), maxTextWidth);
+      if (bx + w > rowRight) {
+        row++;
+        if (row >= maxRows) break;
         bx = contentX;
-        by += badgeHeight + 16;
+        by += badgeHeight + rowGap;
       }
+      placed.push({ label, x: bx, y: by, w });
+      bx += w + badgeGap;
+    }
+    const hidden = content.skills.length - placed.length;
+    if (hidden > 0) {
+      // Make room for the "+N" badge on the last row, dropping badges from the end if needed
+      let more = `+${hidden}`;
+      while (placed.length > 0) {
+        const last = placed[placed.length - 1];
+        const lastRowY = last.y;
+        const endX = last.x + last.w + badgeGap;
+        if (endX + badgeW(more) <= rowRight) {
+          placed.push({ label: more, x: endX, y: lastRowY, w: badgeW(more) });
+          break;
+        }
+        placed.pop();
+        more = `+${content.skills.length - placed.length}`;
+      }
+    }
+
+    placed.forEach(({ label, x, y, w }) => {
+      const b = fitText(ctx, label, (sz) => `bold ${sz}px monospace`, 30, 30, w - 36);
+      const bx = x;
+      const by = y;
+      const badgeWidth = w;
 
       drawRoundRect(ctx, bx, by, badgeWidth, badgeHeight, 10);
       ctx.fillStyle = "rgba(16, 185, 129, 0.22)";
@@ -629,14 +728,13 @@ function generateBillboardTexture(): THREE.Texture {
 
       ctx.fillStyle = "#6ee7b7";
       ctx.fillText(b, bx + 18, by + 40);
-
-      bx += badgeWidth + 20;
     });
 
     // 7. Key Metrics / Status Line
     ctx.fillStyle = "#e2e8f0";
     ctx.font = "bold 34px monospace";
-    ctx.fillText(`STATUS: ACTIVE // ${getYearsOfExperience()} EXP // COMPLIANCE VERIFIED`, contentX, 580);
+    const expSegment = content.hasExperience ? ` // ${getYearsOfExperience()} EXP` : "";
+    ctx.fillText(`STATUS: ACTIVE${expSegment} // COMPLIANCE VERIFIED`, contentX, 580);
 
     // 8. Interactive Call to Action Banner
     const bannerY = 660;
@@ -717,11 +815,13 @@ function generateBillboardTexture(): THREE.Texture {
     return texture;
 }
 
-function getBillboardTexture(): THREE.Texture {
-  if (!CACHED_BILLBOARD_TEXTURE) {
-    CACHED_BILLBOARD_TEXTURE = generateBillboardTexture();
-  }
-  return CACHED_BILLBOARD_TEXTURE;
+function getBillboardTexture(content: BillboardContent): THREE.Texture {
+  const key = JSON.stringify(content);
+  if (CACHED_BILLBOARD_TEXTURE?.key === key) return CACHED_BILLBOARD_TEXTURE.texture;
+  const texture = generateBillboardTexture(content);
+  CACHED_BILLBOARD_TEXTURE?.texture.dispose();
+  CACHED_BILLBOARD_TEXTURE = { key, texture };
+  return texture;
 }
 
 // Interactive Billboard with Unlit Material (Immune to dusk/fog) & 2 Far-End Warm Fixtures
@@ -729,7 +829,18 @@ const BillboardStructure = forwardRef<THREE.Group, { dayFactor: number }>(
   function BillboardStructure({ dayFactor }, ref) {
     const isNight = dayFactor < 0.55;
 
-    const billboardTexture = useMemo(() => getBillboardTexture(), []);
+    const { personal, skills, experiences } = useContent();
+    const billboardContent = useMemo<BillboardContent>(
+      () => ({
+        name: personal.name,
+        title: personal.title,
+        // Same as the original board: the first 7 skills across categories
+        skills: skills.flatMap((c) => c.skills).slice(0, 7),
+        hasExperience: experiences.length > 0,
+      }),
+      [personal.name, personal.title, skills, experiences.length]
+    );
+    const billboardTexture = useMemo(() => getBillboardTexture(billboardContent), [billboardContent]);
     const billboardWashTexture = useMemo(() => getBillboardWashTexture(), []);
     const bulbGlowTexture = useMemo(() => getBulbGlowTexture(), []);
 
@@ -865,27 +976,14 @@ const BillboardStructure = forwardRef<THREE.Group, { dayFactor: number }>(
 
 // Props (Benches, Planters, Barriers, Trees, Bins)
 function JerseyBarrier({ position, rotationY = 0, dayFactor }: { position: [number, number, number]; rotationY?: number; dayFactor: number }) {
-  const col = useMemo(() => {
-    const cN = new THREE.Color("#546377");
-    const cD = new THREE.Color("#64748b");
-    return cN.lerp(cD, dayFactor).getStyle();
-  }, [dayFactor]);
 
   return (
     <RigidBody type="fixed" colliders={false} position={position} rotation={[0, rotationY, 0]}>
       <CuboidCollider args={[1.1, 0.45, 0.3]} position={[0, 0.45, 0]} />
-      <mesh position={[0, 0.22, 0]} receiveShadow>
-        <boxGeometry args={[2.2, 0.44, 0.6]} />
-        <meshStandardMaterial color={col} roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 0.58, 0]}>
-        <boxGeometry args={[2.2, 0.32, 0.3]} />
-        <meshStandardMaterial color={col} roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 0.42, 0.31]}>
-        <planeGeometry args={[1.8, 0.22]} />
-        <meshStandardMaterial color="#eab308" roughness={0.6} emissive="#ca8a04" emissiveIntensity={0.1 + (1 - dayFactor) * 0.35} />
-      </mesh>
+      {/* Photoscanned concrete road barrier (Poly Haven CC0), scaled to the 2 m slot */}
+      <Suspense fallback={null}>
+        <BarrierVisual dayFactor={dayFactor} scale={1.25} />
+      </Suspense>
     </RigidBody>
   );
 }
@@ -908,111 +1006,174 @@ function ConstructionFence({ position, rotationY = 0, dayFactor }: { position: [
 }
 
 function UrbanPlanter({ position, rotationY = 0, dayFactor }: { position: [number, number, number]; rotationY?: number; dayFactor: number }) {
-  const boxColor = useMemo(() => {
-    const cN = new THREE.Color("#546377");
-    const cD = new THREE.Color("#64748b");
-    return cN.lerp(cD, dayFactor).getStyle();
-  }, [dayFactor]);
 
   return (
     <RigidBody type="fixed" colliders={false} position={position} rotation={[0, rotationY, 0]}>
       <CuboidCollider args={[0.7, 0.7, 0.7]} position={[0, 0.7, 0]} />
-      <mesh position={[0, 0.35, 0]} receiveShadow>
-        <boxGeometry args={[1.4, 0.7, 1.4]} />
-        <meshStandardMaterial color={boxColor} roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 0.85, 0]}>
-        <sphereGeometry args={[0.65, 10, 8]} />
-        <meshStandardMaterial color="#166534" roughness={0.9} />
-      </mesh>
+      {/* Cast concrete planter (CC0 PBR) with a clipped shrub */}
+      <Suspense fallback={null}>
+        <PlanterVisual dayFactor={dayFactor} />
+      </Suspense>
     </RigidBody>
   );
 }
 
-function StreetTree({ position }: { position: [number, number, number] }) {
+function StreetTree({ position, dayFactor = 1 }: { position: [number, number, number]; dayFactor?: number }) {
+  // Shape variant derived from position: deterministic, data-driven variety
+  const variant = Math.abs(Math.round(position[0] * 7 + position[2] * 3)) % 3;
   return (
     <RigidBody type="fixed" colliders={false} position={position}>
       {/* CylinderCollider on trunk only */}
       <CylinderCollider args={[1.8, 0.22]} position={[0, 1.8, 0]} />
+      {/* Tree pit (soil) */}
       <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[1.8, 1.8]} />
-        <meshStandardMaterial color="#334155" roughness={0.8} />
+        <meshStandardMaterial color="#3b3530" roughness={0.95} />
       </mesh>
-      <mesh position={[0, 1.8, 0]}>
-        <cylinderGeometry args={[0.14, 0.2, 3.6, 8]} />
-        <meshStandardMaterial color="#451a03" roughness={0.9} />
-      </mesh>
-      {/* Canopy */}
-      <mesh position={[0, 4.0, 0]}>
-        <coneGeometry args={[1.6, 2.6, 8]} />
-        <meshStandardMaterial color="#15803d" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 5.3, 0]}>
-        <coneGeometry args={[1.2, 2.2, 8]} />
-        <meshStandardMaterial color="#16a34a" roughness={0.85} />
-      </mesh>
+      {/* Bark trunk + leaf-card crown (CC0 bark & photographed leaves) */}
+      <Suspense fallback={null}>
+        <TreeVisual variant={variant} dayFactor={dayFactor} />
+      </Suspense>
     </RigidBody>
   );
 }
 
-function UrbanBench({ position, rotationY = 0 }: { position: [number, number, number]; rotationY?: number }) {
+function UrbanBench({ position, rotationY = 0, dayFactor = 1 }: { position: [number, number, number]; rotationY?: number; dayFactor?: number }) {
   return (
     <RigidBody type="fixed" colliders={false} position={position} rotation={[0, rotationY, 0]}>
       <CuboidCollider args={[0.9, 0.42, 0.32]} position={[0, 0.42, 0]} />
-      <mesh position={[0, 0.42, 0]} receiveShadow>
-        <boxGeometry args={[1.8, 0.06, 0.55]} />
-        <meshStandardMaterial color="#78350f" roughness={0.7} />
-      </mesh>
-      <mesh position={[0, 0.72, -0.24]} rotation={[0.1, 0, 0]}>
-        <boxGeometry args={[1.8, 0.35, 0.05]} />
-        <meshStandardMaterial color="#78350f" roughness={0.7} />
-      </mesh>
-      <mesh position={[-0.75, 0.22, 0]}>
-        <boxGeometry args={[0.08, 0.44, 0.58]} />
-        <meshStandardMaterial color="#18181b" metalness={0.8} roughness={0.3} />
-      </mesh>
-      <mesh position={[0.75, 0.22, 0]}>
-        <boxGeometry args={[0.08, 0.44, 0.58]} />
-        <meshStandardMaterial color="#18181b" metalness={0.8} roughness={0.3} />
-      </mesh>
+      {/* Modern slatted timber/steel street bench (Poly Haven CC0) */}
+      <Suspense fallback={null}>
+        <BenchVisual dayFactor={dayFactor} />
+      </Suspense>
     </RigidBody>
   );
 }
 
-function StreetBin({ position, rotationY = 0 }: { position: [number, number, number]; rotationY?: number }) {
+function StreetBin({ position, rotationY = 0, dayFactor = 1 }: { position: [number, number, number]; rotationY?: number; dayFactor?: number }) {
   return (
     <RigidBody type="fixed" colliders={false} position={position} rotation={[0, rotationY, 0]}>
       <CuboidCollider args={[0.28, 0.48, 0.28]} position={[0, 0.48, 0]} />
-      <mesh position={[0, 0.45, 0]} receiveShadow>
-        <boxGeometry args={[0.55, 0.9, 0.55]} />
-        <meshStandardMaterial color="#1e293b" metalness={0.6} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 0.92, 0]}>
-        <boxGeometry args={[0.58, 0.08, 0.58]} />
-        <meshStandardMaterial color="#1e293b" metalness={0.8} />
-      </mesh>
+      {/* Painted steel street bin (CC0 PBR) */}
+      <Suspense fallback={null}>
+        <BinVisual dayFactor={dayFactor} />
+      </Suspense>
     </RigidBody>
   );
 }
 
-function DistantTower({ def, dayFactor }: { def: typeof DISTANT_SKYLINE[0]; dayFactor: number }) {
+// Legacy flat skyline body: Suspense fallback while facade textures load
+function LegacyDistantTowerBody({ def, dayFactor }: { def: typeof DISTANT_SKYLINE[0]; dayFactor: number }) {
   const col = useMemo(() => {
     const cN = new THREE.Color("#182232");
     const cD = new THREE.Color("#2d3748");
     return cN.lerp(cD, dayFactor).getStyle();
   }, [dayFactor]);
+  return (
+    <mesh position={[def.x, def.h / 2, def.z]}>
+      <boxGeometry args={[def.w, def.h, def.d]} />
+      <meshStandardMaterial color={col} roughness={0.7} metalness={0.2} />
+    </mesh>
+  );
+}
 
+// Rooftop antenna with aviation light (body is rendered by RealisticBuildings / legacy fallback)
+function DistantTower({ def, dayFactor }: { def: typeof DISTANT_SKYLINE[0]; dayFactor: number }) {
   return (
     <group position={[def.x, def.h / 2, def.z]}>
-      <mesh>
-        <boxGeometry args={[def.w, def.h, def.d]} />
-        <meshStandardMaterial color={col} roughness={0.7} metalness={0.2} />
-      </mesh>
       <mesh position={[0, def.h / 2 + 3, 0]}>
         <cylinderGeometry args={[0.1, 0.2, 6, 6]} />
         <meshBasicMaterial color={dayFactor < 0.5 ? "#f59e0b" : "#4a5568"} />
       </mesh>
     </group>
+  );
+}
+
+// Avenue sidewalk slabs (raised 0.2 m; side faces read as curbs)
+const SIDEWALK_SLABS: { pos: [number, number, number]; size: [number, number, number] }[] = [
+  { pos: [-10.5, 0.1, -11.5], size: [7, 0.2, 69] },
+  { pos: [10.5, 0.1, -11.5], size: [7, 0.2, 69] },
+];
+// Flat asphalt and paver areas: [x, y, z, width(x), length(z)]
+// These tile WITHOUT overlapping. Overlapping coplanar surfaces z-fight (visible flicker once
+// textured), so the north cross-street is split either side of the avenue, the avenue stops
+// where the south pavers start, and the pavers stop where the south cross-street starts.
+const ROAD_PLANES: [number, number, number, number, number][] = [
+  [0, 0.02, -13.125, 14, 65.75], //   Main Avenue (Z -46 to +19.75)
+  [-19.75, 0.02, -27, 25.5, 8], //    North Cross-Street, west of the avenue (X -32.5 to -7)
+  [19.75, 0.02, -27, 25.5, 8], //     North Cross-Street, east of the avenue (X 7 to 32.5)
+  [0, 0.02, 27, 65, 8], //            South Cross-Street (Z 23 to 31)
+];
+const SOUTH_PAVERS: [number, number, number, number, number] = [0, 0.03, 21.375, 14, 3.25]; // Z 19.75 to 23
+const PLAZA_CENTER: [number, number, number] = [0, 0.025, -56];
+const PLAZA_RADIUS = 13.5;
+
+function LegacyGround({ asphalt, sidewalk }: { asphalt: THREE.Material; sidewalk: THREE.Material }) {
+  return (
+    <>
+      {ROAD_PLANES.map(([x, y, z, w, l], i) => (
+        <mesh key={`road-legacy-${i}`} position={[x, y, z]} rotation={[-Math.PI / 2, 0, 0]} material={asphalt} receiveShadow>
+          <planeGeometry args={[w, l]} />
+        </mesh>
+      ))}
+      <mesh position={[SOUTH_PAVERS[0], SOUTH_PAVERS[1], SOUTH_PAVERS[2]]} rotation={[-Math.PI / 2, 0, 0]} material={sidewalk} receiveShadow>
+        <planeGeometry args={[SOUTH_PAVERS[3], SOUTH_PAVERS[4]]} />
+      </mesh>
+      {SIDEWALK_SLABS.map((sw, i) => (
+        <mesh key={`sidewalk-legacy-${i}`} position={sw.pos} material={sidewalk} receiveShadow>
+          <boxGeometry args={sw.size} />
+        </mesh>
+      ))}
+      <mesh position={PLAZA_CENTER} rotation={[-Math.PI / 2, 0, 0]} material={sidewalk} receiveShadow>
+        <circleGeometry args={[PLAZA_RADIUS, 48]} />
+      </mesh>
+    </>
+  );
+}
+
+function RealisticGround({ dayFactor }: { dayFactor: number }) {
+  const m = useGroundMaterials(dayFactor);
+  const geo = useMemo(
+    () => ({
+      roads: ROAD_PLANES.map(([, , , w, l]) => metricUv(new THREE.PlaneGeometry(w, l), w, l)),
+      south: metricUv(new THREE.PlaneGeometry(SOUTH_PAVERS[3], SOUTH_PAVERS[4]), SOUTH_PAVERS[3], SOUTH_PAVERS[4]),
+      sidewalks: SIDEWALK_SLABS.map((sw) => metricBoxGeometry(sw.size[0], sw.size[1], sw.size[2])),
+      plaza: metricUv(new THREE.CircleGeometry(PLAZA_RADIUS, 48), PLAZA_RADIUS * 2, PLAZA_RADIUS * 2),
+    }),
+    []
+  );
+  useEffect(
+    () => () => {
+      [...geo.roads, geo.south, ...geo.sidewalks, geo.plaza].forEach((g) => g.dispose());
+    },
+    [geo]
+  );
+  // Box face order: +x, -x, +y (top), -y, +z, -z -> curb concrete on the sides, paving on top
+  const slabMaterials = useMemo(() => [m.curb, m.curb, m.paving, m.paving, m.curb, m.curb], [m]);
+  // The plaza circle overlaps the avenue's north end along a curve that can't be cut cleanly;
+  // a stronger (negative) depth bias makes it always draw over the asphalt, no z-fighting.
+  const plazaMaterial = useMemo(() => {
+    const pm = m.paving.clone();
+    pm.name = "city_plaza_paving";
+    pm.polygonOffsetFactor = -1;
+    pm.polygonOffsetUnits = -4;
+    return pm;
+  }, [m]);
+  useEffect(() => {
+    plazaMaterial.color.copy(m.paving.color);
+    plazaMaterial.envMapIntensity = m.paving.envMapIntensity;
+  }, [plazaMaterial, m, dayFactor]);
+  return (
+    <>
+      {ROAD_PLANES.map(([x, y, z], i) => (
+        <mesh key={`road-${i}`} position={[x, y, z]} rotation={[-Math.PI / 2, 0, 0]} geometry={geo.roads[i]} material={m.asphalt} receiveShadow />
+      ))}
+      <mesh position={[SOUTH_PAVERS[0], SOUTH_PAVERS[1], SOUTH_PAVERS[2]]} rotation={[-Math.PI / 2, 0, 0]} geometry={geo.south} material={m.paving} receiveShadow />
+      {SIDEWALK_SLABS.map((sw, i) => (
+        <mesh key={`sidewalk-${i}`} position={sw.pos} geometry={geo.sidewalks[i]} material={slabMaterials} receiveShadow />
+      ))}
+      <mesh position={PLAZA_CENTER} rotation={[-Math.PI / 2, 0, 0]} geometry={geo.plaza} material={plazaMaterial} receiveShadow />
+    </>
   );
 }
 
@@ -1205,7 +1366,7 @@ export default function CityBlock({
   useEffect(() => {
     if (rootRef.current) {
       const res = auditAndEnforceMinLuminance(rootRef.current, 0.08, true);
-      if (typeof window !== "undefined") {
+      if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
         (window as unknown as { __materialAuditResult: unknown }).__materialAuditResult = res;
         (window as unknown as { __auditMaterialLuminance: () => unknown }).__auditMaterialLuminance = () => {
           return auditAndEnforceMinLuminance(rootRef.current!, 0.08, false);
@@ -1218,7 +1379,7 @@ export default function CityBlock({
       }
       // Run automatic portal vs building overlap check (guarantee >= 0.5m clearance)
       const overlapRes = checkPortalBuildingOverlaps(BUILDINGS, 0.5);
-      if (typeof window !== "undefined") {
+      if (process.env.NEXT_PUBLIC_E2E && typeof window !== "undefined") {
         (window as unknown as { __portalOverlapAuditResult: unknown }).__portalOverlapAuditResult = overlapRes;
         (window as unknown as { __checkPortalOverlaps: () => unknown }).__checkPortalOverlaps = () => {
           return checkPortalBuildingOverlaps(BUILDINGS, 0.5);
@@ -1285,25 +1446,15 @@ export default function CityBlock({
         </mesh>
       </RigidBody>
 
-      {/* Main Avenue Road (Z: +23 to -46, length 69m) */}
-      <mesh position={[0, 0.02, -11.5]} rotation={[-Math.PI / 2, 0, 0]} material={asphaltMaterial} receiveShadow>
-        <planeGeometry args={[14, 69]} />
-      </mesh>
-
-      {/* North Cross-Street Asphalt */}
-      <mesh position={[0, 0.02, -27]} rotation={[-Math.PI / 2, 0, 0]} material={asphaltMaterial} receiveShadow>
-        <planeGeometry args={[65, 8]} />
-      </mesh>
-
-      {/* South Cross-Street Asphalt */}
-      <mesh position={[0, 0.02, 27]} rotation={[-Math.PI / 2, 0, 0]} material={asphaltMaterial} receiveShadow>
-        <planeGeometry args={[65, 8]} />
-      </mesh>
-
-      {/* South End Plaza Pavers */}
-      <mesh position={[0, 0.03, 21.5]} rotation={[-Math.PI / 2, 0, 0]} material={sidewalkMaterial} receiveShadow>
-        <planeGeometry args={[14, 3.5]} />
-      </mesh>
+      {/* Roads, sidewalks, curbs and plaza paving: realistic CC0 PBR surfaces.
+          The legacy flat look renders as the fallback while textures stream in. */}
+      <Suspense
+        fallback={
+          <LegacyGround asphalt={asphaltMaterial} sidewalk={sidewalkMaterial} />
+        }
+      >
+        <RealisticGround dayFactor={dayFactor} />
+      </Suspense>
 
       {/* Dashed Yellow Line up to Portal Plaza */}
       {Array.from({ length: 16 }).map((_, i) => (
@@ -1330,25 +1481,17 @@ export default function CityBlock({
         </mesh>
       ))}
 
-      {/* Avenue Sidewalks with fixed Rapier cuboid colliders */}
-      <RigidBody type="fixed" colliders="cuboid">
-        <mesh position={[-10.5, 0.1, -11.5]} material={sidewalkMaterial} receiveShadow>
-          <boxGeometry args={[7, 0.2, 69]} />
-        </mesh>
-      </RigidBody>
-      <RigidBody type="fixed" colliders="cuboid">
-        <mesh position={[10.5, 0.1, -11.5]} material={sidewalkMaterial} receiveShadow>
-          <boxGeometry args={[7, 0.2, 69]} />
-        </mesh>
-      </RigidBody>
+      {/* Avenue Sidewalk colliders (visuals live in RealisticGround / LegacyGround) */}
+      {SIDEWALK_SLABS.map((sw, i) => (
+        <RigidBody key={`sidewalk-collider-${i}`} type="fixed" colliders={false} position={sw.pos}>
+          <CuboidCollider args={[sw.size[0] / 2, sw.size[1] / 2, sw.size[2] / 2]} />
+        </RigidBody>
+      ))}
 
       {/* =========================================================================
           PORTAL PLAZA (Circular plaza at Z = -56, radius 13.5m)
          ========================================================================= */}
-      {/* Circular Paver Floor */}
-      <mesh position={[0, 0.025, -56]} rotation={[-Math.PI / 2, 0, 0]} material={sidewalkMaterial} receiveShadow>
-        <circleGeometry args={[13.5, 48]} />
-      </mesh>
+      {/* Circular Paver Floor: rendered by RealisticGround / LegacyGround */}
 
       {/* Glowing Plaza Center Neon Ring */}
       <mesh position={[0, 0.028, -56]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -1397,8 +1540,31 @@ export default function CityBlock({
 
       {/* Buildings using shared muted architectural materials */}
       {BUILDINGS.map((b, idx) => (
-        <Building key={`building-${idx}`} def={b} assets={buildingAssets} />
+        <BuildingCollider key={`building-collider-${idx}`} def={b} />
       ))}
+      {/* Skyline towers are solid too: some reach the cross-street ends */}
+      {DISTANT_SKYLINE.map((t, idx) => (
+        <RigidBody key={`skyline-collider-${idx}`} type="fixed" colliders={false} position={[t.x, t.h / 2, t.z]}>
+          <CuboidCollider args={[t.w / 2, t.h / 2, t.d / 2]} />
+        </RigidBody>
+      ))}
+      {BUILDINGS.map((b, idx) => (
+        <BuildingBaseStrip key={`building-base-${idx}`} def={b} assets={buildingAssets} />
+      ))}
+      <Suspense
+        fallback={
+          <>
+            {BUILDINGS.map((b, idx) => (
+              <LegacyBuildingVisual key={`building-legacy-${idx}`} def={b} assets={buildingAssets} />
+            ))}
+            {DISTANT_SKYLINE.map((d, idx) => (
+              <LegacyDistantTowerBody key={`skyline-legacy-${idx}`} def={d} dayFactor={dayFactor} />
+            ))}
+          </>
+        }
+      >
+        <RealisticBuildings dayFactor={dayFactor} />
+      </Suspense>
 
       {/* Distant Skyline Backdrop */}
       {DISTANT_SKYLINE.map((d, idx) => (
@@ -1419,12 +1585,12 @@ export default function CityBlock({
       <BillboardStructure ref={billboardRef} dayFactor={dayFactor} />
 
       {/* Solid Props */}
-      <UrbanPlanter position={[-5.5, 0, -22.2]} dayFactor={dayFactor} />
+      <UrbanPlanter position={[-8.2, 0.2, -22.0]} dayFactor={dayFactor} />
       <UrbanPlanter position={[8.2, 0.2, -22.0]} dayFactor={dayFactor} />
-      <StreetTree position={[-8.5, 0.2, -20.5]} />
-      <StreetTree position={[10.5, 0.2, -20.5]} />
-      <UrbanBench position={[-9.2, 0.2, -15]} rotationY={Math.PI / 2} />
-      <StreetBin position={[-8.2, 0.2, -13.5]} />
+      <StreetTree position={[-8.5, 0.2, -20.5]} dayFactor={dayFactor} />
+      <StreetTree position={[9.0, 0.2, -20.5]} dayFactor={dayFactor} />
+      <UrbanBench position={[-9.2, 0.2, -15]} rotationY={Math.PI / 2} dayFactor={dayFactor} />
+      <StreetBin position={[-8.2, 0.2, -13.5]} dayFactor={dayFactor} />
 
       {/* South End Barriers & Props */}
       <JerseyBarrier position={[-2.5, 0, 22.4]} rotationY={Math.PI} dayFactor={dayFactor} />
@@ -1433,20 +1599,20 @@ export default function CityBlock({
       <ParkedVehicle position={[-5.2, 0, 22.3]} rotationY={Math.PI + 0.15} color="#3b82f6" isVan={false} dayFactor={dayFactor} />
       <UrbanPlanter position={[5.5, 0, 22.2]} dayFactor={dayFactor} />
       <UrbanPlanter position={[-8.2, 0.2, 22.0]} dayFactor={dayFactor} />
-      <StreetTree position={[-10.5, 0.2, 20.5]} />
-      <StreetTree position={[8.5, 0.2, 20.5]} />
-      <UrbanBench position={[9.2, 0.2, 15]} rotationY={-Math.PI / 2} />
-      <StreetBin position={[8.2, 0.2, 13.5]} />
+      <StreetTree position={[-9.0, 0.2, 20.5]} dayFactor={dayFactor} />
+      <StreetTree position={[8.5, 0.2, 20.5]} dayFactor={dayFactor} />
+      <UrbanBench position={[9.2, 0.2, 15]} rotationY={-Math.PI / 2} dayFactor={dayFactor} />
+      <StreetBin position={[8.2, 0.2, 13.5]} dayFactor={dayFactor} />
 
       {/* Mid-Avenue Sidewalk Props */}
-      <StreetTree position={[-9.5, 0.2, 2]} />
-      <StreetTree position={[9.5, 0.2, -10]} />
-      <UrbanBench position={[-9.5, 0.2, -3]} rotationY={Math.PI / 2} />
-      <UrbanBench position={[9.5, 0.2, 3]} rotationY={-Math.PI / 2} />
+      <StreetTree position={[-9.5, 0.2, 2]} dayFactor={dayFactor} />
+      <StreetTree position={[9.5, 0.2, -10]} dayFactor={dayFactor} />
+      <UrbanBench position={[-9.5, 0.2, -3]} rotationY={Math.PI / 2} dayFactor={dayFactor} />
+      <UrbanBench position={[9.5, 0.2, 3]} rotationY={-Math.PI / 2} dayFactor={dayFactor} />
       <UrbanPlanter position={[-9.5, 0.2, 7]} dayFactor={dayFactor} />
       <UrbanPlanter position={[9.5, 0.2, -6]} dayFactor={dayFactor} />
-      <StreetBin position={[-9.2, 0.2, -1.8]} />
-      <StreetBin position={[9.2, 0.2, 4.2]} />
+      <StreetBin position={[-9.2, 0.2, -1.8]} dayFactor={dayFactor} />
+      <StreetBin position={[9.2, 0.2, 4.2]} dayFactor={dayFactor} />
 
       {/* Invisible Perimeter Safety Walls */}
       <RigidBody type="fixed" colliders="cuboid" position={[-14, 8, -12]}><mesh><boxGeometry args={[0.6, 16, 70]} /><meshBasicMaterial visible={false} /></mesh></RigidBody>

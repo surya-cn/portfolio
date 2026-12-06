@@ -33,6 +33,10 @@ const config: Config = {
       fontFamily: {
         heading: ["var(--font-press-start)", "cursive", "sans-serif"],
         mono: ["var(--font-vt323)", "monospace"],
+        // Production portfolio (scoped via .site-root): Sora display, Figtree text, Martian Mono data
+        display: ["var(--font-display)", "ui-sans-serif", "system-ui", "sans-serif"],
+        site: ["var(--font-text)", "ui-sans-serif", "system-ui", "sans-serif"],
+        "site-mono": ["var(--font-data)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       boxShadow: {
         'pixel': '4px 4px 0px 0px var(--accent-purple)',

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Zap, BedDouble } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { ROUTES } from "@/lib/routes";
 
 interface WorldContextMenuProps {
   onSleep: () => void;
@@ -95,7 +96,7 @@ export default function WorldContextMenu({
           <div className="py-1.5 space-y-1 text-[14px]">
             {/* 1. Switch to Classic Site */}
             <Link
-              href="/classic"
+              href={ROUTES.classic}
               className="flex items-center min-h-[44px] gap-2.5 px-3.5 py-2 rounded-lg font-bold transition-colors text-[var(--world-ui-warning,#fbbf24)] hover:bg-[var(--world-ui-surface,#131c2e)] cursor-pointer"
               onClick={() => setMenuPos(null)}
             >

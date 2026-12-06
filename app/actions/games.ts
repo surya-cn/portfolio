@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { revalidatePath } from "next/cache";
+import { ROUTES } from "@/lib/routes";
 
 export type GameStatus = "completed" | "playing" | "wishlist";
 
@@ -92,7 +93,8 @@ export async function addGame(formData: FormData) {
   }
 
   // Revalidate the games page to show new data
-  revalidatePath("/games");
+  revalidatePath(ROUTES.games);
+  revalidatePath(ROUTES.classicGames);
   revalidatePath("/sys-override/games");
 }
 
@@ -108,7 +110,8 @@ export async function updateGameStatus(id: string, status: GameStatus) {
     throw new Error("Failed to update status");
   }
 
-  revalidatePath("/games");
+  revalidatePath(ROUTES.games);
+  revalidatePath(ROUTES.classicGames);
   revalidatePath("/sys-override/games");
 }
 
@@ -139,7 +142,8 @@ export async function deleteGame(id: string, coverImageUrl: string) {
     // Non-fatal, proceed anyway
   }
 
-  revalidatePath("/games");
+  revalidatePath(ROUTES.games);
+  revalidatePath(ROUTES.classicGames);
   revalidatePath("/sys-override/games");
 }
 
@@ -205,7 +209,8 @@ export async function updateGame(formData: FormData) {
     throw new Error("Failed to update game");
   }
 
-  revalidatePath("/games");
+  revalidatePath(ROUTES.games);
+  revalidatePath(ROUTES.classicGames);
   revalidatePath("/sys-override/games");
 }
 
@@ -229,7 +234,8 @@ export async function uploadOverlay(statusId: string, file: File) {
     throw new Error("Failed to upload overlay");
   }
 
-  revalidatePath("/games");
+  revalidatePath(ROUTES.games);
+  revalidatePath(ROUTES.classicGames);
   revalidatePath("/sys-override/games");
 }
 

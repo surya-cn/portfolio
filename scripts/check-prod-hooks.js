@@ -68,6 +68,17 @@ console.log('====================================================');
 console.log('RUNNING CHECK:PROD-HOOKS (PRODUCTION LEAK AUDITOR)');
 console.log('====================================================');
 
+// Resolve env exactly like `next build` does (.env, .env.production, .env.local; shell vars win).
+// An E2E build (NEXT_PUBLIC_E2E set) is meant to contain the hooks, so there is nothing to audit.
+const { loadEnvConfig } = require('@next/env');
+loadEnvConfig(process.cwd(), false, { info: () => {}, error: console.error });
+if (process.env.NEXT_PUBLIC_E2E) {
+  console.warn('⚠️  SKIPPED: NEXT_PUBLIC_E2E is set, so this is an E2E build and debug hooks are expected.');
+  console.warn('   To audit a production bundle locally, build with the flag cleared:');
+  console.warn('   NEXT_PUBLIC_E2E= npm run build');
+  process.exit(0);
+}
+
 if (!fs.existsSync(STATIC_DIR)) {
   console.error(`❌ ERROR: Build directory not found: ${STATIC_DIR}`);
   console.error('Run "next build" before running check:prod-hooks.');
