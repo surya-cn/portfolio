@@ -15,7 +15,7 @@ import {
   Sparkles,
   ExternalLink,
 } from "lucide-react";
-import { useContent, getYearsOfExperience } from "@/lib/content";
+import { useContent, getYearsOfExperience, AAA_TITLE_COUNT } from "@/lib/content";
 
 interface BillboardOverlayProps {
   isOpen: boolean;
@@ -35,6 +35,11 @@ export default function BillboardOverlay({
   const [activeTab, setActiveTab] = useState<TabType>("overview");
   const scrollRef = useRef<HTMLDivElement>(null);
   const { personal, experiences, projects, skills, interests, socials } = useContent();
+
+  // every tab opens at its top, not at the scroll position left by the previous tab
+  useEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }, [activeTab, isOpen]);
 
   // Keyboard navigation for Dossier: E closes, Tab cycles tabs, 1-6 switches tab, Arrows/Page scroll, Esc closes
   useEffect(() => {
@@ -140,9 +145,8 @@ export default function BillboardOverlay({
       list.push({ label: "Experience", val: `${getYearsOfExperience()} Years` });
 
       const allMetrics = experiences.flatMap((e) => e.metrics || []);
-      const titlesMetric = allMetrics.find((m) => /titles|games/i.test(m.label));
-      if (titlesMetric) {
-        list.push({ label: titlesMetric.label, val: `${titlesMetric.value} Titles` });
+      if (AAA_TITLE_COUNT > 0) {
+        list.push({ label: "AAA Titles", val: `${AAA_TITLE_COUNT} Titles` });
       }
 
       const blockersMetric = allMetrics.find((m) => /blocker|bug|defect/i.test(m.label));
@@ -232,10 +236,10 @@ export default function BillboardOverlay({
           <div className="flex border-b border-[var(--world-ui-border,#263349)] bg-[var(--world-ui-surface,#131c2e)]/80 px-3 sm:px-4 overflow-x-auto scrollbar-none shrink-0 h-[40px] min-h-[40px]">
             {[
               { id: "overview", label: "Overview", icon: Layers },
-              { id: "experience", label: `Experience (${experiences.length})`, icon: Briefcase },
-              { id: "projects", label: `Projects (${projects.length})`, icon: FolderGit2 },
-              { id: "skills", label: `Skills (${skills.length})`, icon: Cpu },
-              { id: "interests", label: `Interests (${interests.length})`, icon: Sparkles },
+              { id: "experience", label: "Experience", icon: Briefcase },
+              { id: "projects", label: "Projects", icon: FolderGit2 },
+              { id: "skills", label: "Skills", icon: Cpu },
+              { id: "interests", label: "Interests", icon: Sparkles },
               { id: "credentials", label: "Credentials", icon: GraduationCap },
             ].map((tab) => {
               const Icon = tab.icon;

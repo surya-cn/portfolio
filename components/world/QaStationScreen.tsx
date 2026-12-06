@@ -137,12 +137,12 @@ export default function QaStationScreen({ station }: QaStationScreenProps) {
 
           if (theme === "network") {
             // Packet-capture style list
-            // 1. Tag [PKT #0i]
+            // 1. Tag [PKT] (no index numbers on content lists)
             ctx.textAlign = "left";
             ctx.textBaseline = "middle";
             ctx.font = "bold 18px monospace";
             ctx.fillStyle = isSelected ? "#052e16" : "#64748b";
-            const pktTag = `[PKT #${String(i + 1).padStart(2, "0")}]`;
+            const pktTag = "[PKT]";
             ctx.fillText(pktTag, 42, textMidY);
 
             // 2. Protocol chip [STREAM]
@@ -170,12 +170,13 @@ export default function QaStationScreen({ station }: QaStationScreenProps) {
             ctx.fillText("[VERIFIED]", CANVAS_WIDTH - 48, textMidY);
           } else {
             // Generic Lab Terminal List
-            // 1. Index number pill
+            // 1. Bullet marker (no index numbers on content lists)
             ctx.textAlign = "left";
             ctx.textBaseline = "middle";
-            ctx.font = "bold 20px monospace";
             ctx.fillStyle = isSelected ? "#0f172a" : palette.glow;
-            ctx.fillText(String(i + 1).padStart(2, "0"), 44, textMidY);
+            ctx.beginPath();
+            ctx.arc(60, textMidY, 7, 0, Math.PI * 2);
+            ctx.fill();
 
             // 2. Skill Name
             ctx.fillStyle = isSelected ? "#0f172a" : "#f8fafc";

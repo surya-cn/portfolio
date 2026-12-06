@@ -252,7 +252,7 @@ export default function DeviceStory() {
               </Link>
             </Magnetic>
           </div>
-          <p className="mt-14 hidden items-center gap-3 text-[14px] text-[var(--site-faint)] sm:flex">
+          <p className="mt-10 flex items-center gap-3 text-[14px] text-[var(--site-faint)] sm:mt-14">
             <svg aria-hidden viewBox="0 0 12 48" className="h-12 w-3 overflow-visible">
               <path d="M6 0 Q10 6 6 12 T6 24 T6 36 T6 48" fill="none" stroke="var(--site-border-strong)" strokeWidth="1.2" />
               <path className="cue-sine" d="M6 0 Q10 6 6 12 T6 24 T6 36 T6 48" fill="none" stroke="var(--fix)" strokeWidth="1.6" strokeLinecap="round" pathLength={1} />

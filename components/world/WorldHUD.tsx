@@ -1,8 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import Link from "next/link";
-import { Zap, ArrowLeft, Compass, X } from "lucide-react";
+import { Zap, Compass, X, Home, Monitor } from "lucide-react";
+import ModeMenu from "@/components/ui/ModeMenu";
 import { motion, AnimatePresence } from "framer-motion";
 import { InteractionTarget } from "./CharacterController";
 import { useActiveInteractable } from "@/lib/world/interactionManager";
@@ -60,36 +60,32 @@ export default function WorldHUD({
     <div className="absolute inset-0 pointer-events-none z-30 flex flex-col justify-between p-4 sm:p-6 select-none font-mono">
       {/* 1. Top-Left Corner: Switch to Classic Site Button (WORLD_RULES.md Rule 9) */}
       <div className="w-full flex items-center justify-start pointer-events-auto">
-        <Link
-          href={ROUTES.classic}
-          onClick={(e) => {
-            if (isInputLocked) {
-              e.preventDefault();
-            }
-          }}
-          tabIndex={isInputLocked ? -1 : 0}
-          aria-disabled={isInputLocked}
-          style={{
+        <ModeMenu
+          label="Switch mode"
+          shortLabel="Mode"
+          disabled={isInputLocked}
+          leading={<Zap className="w-4 h-4 text-[var(--world-ui-warning,#fbbf24)] group-hover:scale-110 transition-transform" />}
+          items={[
+            { href: ROUTES.home, label: "Main portfolio", hint: "The professional site", icon: Home },
+            { href: ROUTES.classic, label: "Classic site", hint: "The retro 2D portfolio", icon: Monitor },
+          ]}
+          triggerStyle={{
             backgroundColor: "var(--world-ui-bg, rgba(11, 18, 32, 0.96))",
             borderColor: "var(--world-ui-border, #263349)",
             color: "var(--world-ui-text, #f1f5f9)",
             textShadow: "var(--world-ui-text-shadow)",
           }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-[14px] font-mono shadow-pixel backdrop-blur-md transition-all ${
-            isInputLocked
-              ? "opacity-50 pointer-events-none cursor-not-allowed"
-              : "hover:scale-105 active:scale-95 group focus-visible:outline focus-visible:outline-2"
+          triggerClassName={`flex items-center gap-2 px-4 py-2.5 rounded-xl border text-[14px] font-mono shadow-pixel backdrop-blur-md transition-transform ${
+            isInputLocked ? "opacity-50 cursor-not-allowed" : "hover:scale-105 active:scale-95 focus-visible:outline focus-visible:outline-2"
           }`}
-          aria-label="Switch to Classic Site"
-        >
-          <Zap className="w-4 h-4 text-[var(--world-ui-warning,#fbbf24)] group-hover:scale-110 transition-transform" />
-          <span className="font-bold tracking-wider hidden sm:inline">Switch to Classic Site</span>
-          <span className="font-bold sm:hidden">Classic</span>
-          <ArrowLeft
-            style={{ color: "var(--world-ui-muted, #aab6cb)" }}
-            className="w-3.5 h-3.5 group-hover:-translate-x-0.5 transition-transform"
-          />
-        </Link>
+          panelStyle={{
+            backgroundColor: "var(--world-ui-bg, rgba(11, 18, 32, 0.96))",
+            borderColor: "var(--world-ui-border, #263349)",
+            color: "var(--world-ui-text, #f1f5f9)",
+          }}
+          panelClassName="overflow-hidden rounded-xl border p-1.5 shadow-pixel backdrop-blur-md antialiased"
+          itemClassName="flex items-center gap-3 rounded-lg px-3 py-3 outline-none transition-colors hover:bg-white/10 focus-visible:bg-white/10"
+        />
       </div>
 
       {/* 2. Interactive Target Info Box (WORLD_RULES.md Rule 8):

@@ -114,13 +114,17 @@ export function CountUp({ value, suffix = "", className, duration = 1.6 }: { val
  * trigger: "view" runs once on scroll-in; "hover" re-runs whenever the closest [data-scramble-host]
  * (or the element itself) is hovered or focused.
  */
+/** texts that have already decrypted during this page load */
+const SCRAMBLED = new Set<string>();
+
 export function Scramble({ text, className, trigger = "view", duration = 0.9, instant = false }: { text: string; className?: string; trigger?: "view" | "hover" | "mount"; duration?: number; instant?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || instant || prefersReducedMotion()) return;
+    // each text decrypts once per page load; after that it simply stays readable
+    if (!el || instant || prefersReducedMotion() || SCRAMBLED.has(text)) return;
     const run = () =>
-      gsap.to(el, { duration, scrambleText: { text, chars: SCRAMBLE_CHARS, revealDelay: 0.15, speed: 0.6 }, ease: "none", overwrite: true });
+      gsap.to(el, { duration, scrambleText: { text, chars: SCRAMBLE_CHARS, revealDelay: 0.15, speed: 0.6 }, ease: "none", overwrite: true, onComplete: () => void SCRAMBLED.add(text) });
     if (trigger === "mount") {
       const tw = run();
       return () => {
@@ -128,20 +132,10 @@ export function Scramble({ text, className, trigger = "view", duration = 0.9, in
         el.textContent = text;
       };
     }
-    if (trigger === "view") {
-      const st = ScrollTrigger.create({ trigger: el, start: "top 90%", once: true, onEnter: () => run() });
-      return () => {
-        st.kill();
-        el.textContent = text;
-      };
-    }
-    const host = (el.closest("[data-scramble-host]") as HTMLElement) ?? el;
-    const on = () => run();
-    host.addEventListener("mouseenter", on);
-    host.addEventListener("focusin", on);
+    // "view" and "hover" both play once, when the text first scrolls into view
+    const st = ScrollTrigger.create({ trigger: el, start: "top 90%", once: true, onEnter: () => run() });
     return () => {
-      host.removeEventListener("mouseenter", on);
-      host.removeEventListener("focusin", on);
+      st.kill();
       el.textContent = text;
     };
   }, [text, trigger, duration, instant]);
@@ -156,7 +150,7 @@ export function Scramble({ text, className, trigger = "view", duration = 0.9, in
  * Endless row whose speed follows the scroll velocity (React Bits "Scroll Velocity").
  * Pauses off-screen; reduced motion shows the items as a static wrapped list.
  */
-export function VelocityMarquee({ items, className, itemClassName, baseSpeed = 40, reverse = false }: { items: string[]; className?: string; itemClassName?: string; baseSpeed?: number; reverse?: boolean }) {
+export function VelocityMarquee({ items, className, itemClassName, baseSpeed = 40, reverse = false, separator = true }: { items: string[]; className?: string; itemClassName?: string; baseSpeed?: number; reverse?: boolean; separator?: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const [still, setStill] = useState(false);
@@ -272,7 +266,7 @@ export function VelocityMarquee({ items, className, itemClassName, baseSpeed = 4
       {items.map((t, i) => (
         <li key={`${t}-${i}`} className={`flex items-center ${itemClassName ?? ""}`}>
           {t}
-          <span aria-hidden className="mx-[0.6em] inline-block h-[0.18em] w-[0.18em] rotate-45 bg-current opacity-50" />
+          {separator && <span aria-hidden className="mx-[0.6em] inline-block h-[0.18em] w-[0.18em] rotate-45 bg-current opacity-50" />}
         </li>
       ))}
     </ul>

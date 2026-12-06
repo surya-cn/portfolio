@@ -6,7 +6,7 @@ import { useState, useEffect, useMemo } from "react";
 import ScrambleText from "@/components/ui/ScrambleText";
 import AnimatedText from "@/components/ui/AnimatedText";
 import MarqueeScroll from "@/components/ui/MarqueeScroll";
-import { getYearsOfExperience, useContent } from "@/lib/content";
+import { getYearsOfExperience, useContent, AAA_TITLE_COUNT } from "@/lib/content";
 import { ROUTES } from "@/lib/routes";
 
 function StatCard({ stat, i }: { stat: { value: string; label: string; color: string }, i: number }) {
@@ -148,7 +148,7 @@ export default function HeroSection() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 w-full">
             {[
               { value: yearsExp, label: "Years Experience", color: "var(--accent-cyan)" },
-              { value: "20", label: "AAA Titles Tested", color: "var(--accent-purple)" },
+              { value: String(AAA_TITLE_COUNT), label: "AAA Titles Tested", color: "var(--accent-purple)" },
               { value: "600+", label: "Bugs Logged", color: "var(--accent-red)" },
               { value: "~80", label: "TRC Blockers Filed", color: "var(--accent-amber)" },
             ].map((stat, i) => (

@@ -40,8 +40,8 @@ export function ScrollWords({ text, className }: { text: string; className?: str
     const ctx = gsap.context(() => {
       gsap.fromTo(
         el.querySelectorAll("[data-w]"),
-        { opacity: 0.16 },
-        { opacity: 1, ease: "none", stagger: 0.05, scrollTrigger: { trigger: el, start: "top 82%", end: "bottom 45%", scrub: 0.4 } }
+        { opacity: 0.32 },
+        { opacity: 1, ease: "none", stagger: 0.05, scrollTrigger: { trigger: el, start: "top 82%", end: "bottom 62%", scrub: 0.4 } }
       );
     }, el);
     return () => ctx.revert();

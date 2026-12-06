@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { Shield, Dog, Target, Gamepad2, Sparkles, Waves, Cpu } from "lucide-react";
 import PageIntro, { SiteSection, StatGrid, CONTAINER } from "@/components/site/PageIntro";
 import { YearsAndMonths, LiveDays } from "@/components/site/LiveExperience";
-import { SplitReveal, ProximityWords, CountUp } from "@/components/site/fx/motion";
+import { SplitReveal, CountUp } from "@/components/site/fx/motion";
 import { RevealList, Redacted, DrawLine } from "@/components/site/fx/reveal";
 import { SpotlightCard, ScrollWords } from "@/components/site/fx/surfaces";
 import CareerTimeline from "@/components/site/about/CareerTimeline";
+import ToolkitBuild from "@/components/site/about/ToolkitBuild";
 import { codename } from "@/components/site/dates";
-import { ABOUT_COPY, HOME_COPY, EXPERIENCES, PROJECTS, SKILL_CATEGORIES, EDUCATION, AWARD, LANGUAGES, INTERESTS, PERSONAL_INFO } from "@/lib/content";
+import { ABOUT_COPY, HOME_COPY, EXPERIENCES, PROJECTS, SKILL_CATEGORIES, EDUCATION, AWARD, LANGUAGES, INTERESTS, PERSONAL_INFO, AAA_TITLE_COUNT } from "@/lib/content";
 import { SITE_ROUTES } from "@/lib/routes";
 
 export const metadata: Metadata = {
@@ -29,7 +30,9 @@ export default function AboutPage() {
   const stats = [
     { key: "years", value: <YearsAndMonths stacked />, label: ABOUT_COPY.yearsLabel, accent: true, wide: true },
     { key: "days", value: <LiveDays />, label: HOME_COPY.daysLabel },
-    ...metrics.slice(0, 2).map((m) => ({ key: m.label, value: <CountUp value={m.value} suffix={m.suffix ?? ""} />, label: m.label })),
+    ...(AAA_TITLE_COUNT > 0 ? [{ key: "aaa", value: <CountUp value={AAA_TITLE_COUNT} />, label: ABOUT_COPY.titlesLabel }] : []),
+    // role-scoped title counts are covered by the total above
+    ...metrics.filter((m) => !/title/i.test(m.label)).slice(0, AAA_TITLE_COUNT > 0 ? 1 : 2).map((m) => ({ key: m.label, value: <CountUp value={m.value} suffix={m.suffix ?? ""} />, label: m.label })),
   ];
   // the award lives with the role it came from; show it under credentials only when no role claims it
   const awardInRole = EXPERIENCES.some((e) => e.awards?.some((a) => a.title === AWARD.title));
@@ -43,7 +46,7 @@ export default function AboutPage() {
       <section className={`${CONTAINER} pb-8 pt-4 lg:pb-16`}>
         <ScrollWords
           text={PERSONAL_INFO.summary}
-          className="max-w-[1100px] font-display text-[clamp(24px,3.2vw,44px)] font-semibold leading-[1.18] tracking-[-0.03em]"
+          className="max-w-[920px] font-display text-[clamp(21px,2.3vw,32px)] font-medium leading-[1.45] tracking-[-0.015em]"
         />
       </section>
 
@@ -141,21 +144,8 @@ export default function AboutPage() {
       )}
 
       {SKILL_CATEGORIES.length > 0 && (
-        <SiteSection title={ABOUT_COPY.skillsTitle} note={ABOUT_COPY.skillsNote}>
-          <div className="divide-y divide-[var(--site-border)]">
-            {SKILL_CATEGORIES.map((c) => (
-              <div key={c.id} className="grid gap-4 py-8 first:pt-0 lg:grid-cols-12 lg:gap-12">
-                <h3 className="pt-2 text-[15px] font-medium text-[var(--site-faint)] lg:col-span-3">
-                  {c.name}
-                </h3>
-                <ProximityWords
-                  words={c.skills}
-                  className="flex flex-wrap gap-x-6 gap-y-1 lg:col-span-9"
-                  wordClassName="font-display text-[clamp(22px,2.8vw,38px)] leading-tight tracking-[-0.03em] text-[var(--site-muted)]"
-                />
-              </div>
-            ))}
-          </div>
+        <SiteSection title={ABOUT_COPY.skillsTitle}>
+          <ToolkitBuild categories={SKILL_CATEGORIES} />
         </SiteSection>
       )}
 

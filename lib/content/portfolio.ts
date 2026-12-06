@@ -52,7 +52,7 @@ export const DEVICE_CHAPTERS: DeviceChapter[] = [
     title: "Kernel-level anti-cheat, validated where it runs.",
     body:
       "Stability and compatibility validation of a Ring 0 anti-cheat across drivers, software and hardware: false-detection checks, VM and overlay behaviour, exit verification and the Javelin move into native Steam Depots.",
-    facts: facts(metric("ea-games", "AAA Titles"), { value: "Ring 0", label: "Kernel scope" }),
+    facts: facts(metric("ea-games", "Live EA Titles"), { value: "Ring 0", label: "Kernel scope" }),
     tools: skills("environment-tools", ["WinDbg", "Cheat Engine", "Process Monitor", "Process Hacker"]),
     accent: "#f59e0b",
   },
@@ -126,18 +126,22 @@ export const LIVE_TITLES: string[] = [
   "F1 25",
 ];
 
+/** Every AAA title worked on: the live EA portfolio plus the client productions (confidential projects). */
+export const AAA_TITLE_COUNT = LIVE_TITLES.length + PROJECTS.filter((p) => p.confidential).length;
+
 // ---- page copy ----------------------------------------------------------------
 export const HOME_COPY = {
   heroLead: "I break games so players never have to.",
   scrollHint: "Scroll to run the inspection",
   storyIntro: "Every platform. Every build. Verified.",
-  titlesTitle: "live AAA titles at EA",
+  titlesTitle: "AAA titles",
+  titlesLive: "live at EA",
   titlesAnd: "and",
   titlesProductions: "client productions",
   recordTitle: "The record",
   recordLead: "Every number below is a real count from my work, drawn one square per item.",
   daysLabel: "days in game QA",
-  toolsTitle: "Tools I build",
+  toolsTitle: "Tools I built",
   toolsLink: "All projects",
   ctaTitle: "Shipping a game? Let's make it bulletproof.",
   ctaBody: "Open to Lead QA, anti-cheat and platform compliance roles.",
@@ -149,10 +153,10 @@ export const ABOUT_COPY = {
   timelineTitle: "Career",
   experienceTitle: "Where the hours went",
   yearsLabel: "in game QA",
+  titlesLabel: "AAA titles",
   projectsLabel: "Client productions",
   awardLabel: "Recognition",
   skillsTitle: "Toolkit",
-  skillsNote: "Move your cursor across the words.",
   credentialsTitle: "Credentials",
   languagesLabel: "Languages",
   interestsTitle: "Off the clock",

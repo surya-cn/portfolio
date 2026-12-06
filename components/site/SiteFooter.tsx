@@ -11,7 +11,7 @@ const SOCIAL_ICON: Record<string, React.ComponentType<{ className?: string }>> =
 
 export default function SiteFooter() {
   return (
-    <footer className="border-t border-[var(--site-border)]">
+    <footer className="relative border-t border-white/[0.08] bg-[rgba(8,10,13,0.62)] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-xl backdrop-saturate-150">
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr]">
         <div>
           <p className="text-[17px] font-semibold tracking-tight">{PERSONAL_INFO.name}</p>

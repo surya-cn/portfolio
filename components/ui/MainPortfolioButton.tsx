@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { ROUTES } from "@/lib/routes";
+import { ROUTES, funSubpath } from "@/lib/routes";
 
 /**
- * Always-available way back to the production portfolio from every /fun page
- * (gate, classic site, 3D world). Fixed top-right: free in the classic site, the gate,
- * and the world HUD (WORLD_RULES rule 9 lists it).
+ * Way back to the production portfolio from the /fun gate. The classic pages and the 3D world
+ * reach it through their "Switch mode" menu instead (ModeSwitcher, WorldHUD), so no second
+ * corner button competes for space there.
  */
 export default function MainPortfolioButton() {
+  const pathname = usePathname();
+  if (funSubpath(pathname) !== "/") return null;
   return (
     <Link
       href={ROUTES.home}

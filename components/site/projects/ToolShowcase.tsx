@@ -66,7 +66,6 @@ export default function ToolShowcase({ products }: { products: Product[] }) {
                     />
                   </div>
                   <p className="mt-5 flex-1 text-[16px] leading-relaxed text-[var(--site-muted)]">{p.description}</p>
-                  <p className="mt-6 font-site-mono text-[14px] text-[var(--signal)]">{p.tags.join("  /  ")}</p>
                   <span className="sr-only">(opens GitHub in a new tab)</span>
                 </div>
               </a>

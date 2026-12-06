@@ -628,3 +628,22 @@ html.site-scroll-dragging * {
   cursor: grabbing !important;
   user-select: none;
 }
+
+/* Toolkit flowing rows (React Bits "Flowing Menu"): the tool stream only runs while its row is open */
+.flow-marquee {
+  animation: flow-marquee var(--flow-dur, 20s) linear infinite;
+  animation-play-state: paused;
+}
+.flow-row[data-open] .flow-marquee {
+  animation-play-state: running;
+}
+@keyframes flow-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow-marquee {
+    animation: none;
+  }
+}

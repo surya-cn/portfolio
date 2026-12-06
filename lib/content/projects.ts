@@ -13,8 +13,8 @@ export const PROJECTS: Project[] = [
     colSpan: 1,
     projectType: "testing",
     confidential: false,
-    tags: ["PC", "Ring 0 Anti-Cheat", "Steam Depots", "20 AAA Titles"],
-    metrics: [{ label: "AAA Titles", value: 20 }],
+    tags: ["PC", "Ring 0 Anti-Cheat", "Steam Depots", "20 Live EA Titles"],
+    metrics: [{ label: "Live EA Titles", value: 20 }],
     description: [
       "Stability and compatibility validation of EA's kernel-level (Ring 0) anti-cheat across drivers, software and hardware, with false-detection investigation and exit verification.",
       "Bypass verification against VMs, overlays and analysis tools, plus validation of the Javelin anti-cheat moving into native Steam Depots across a live portfolio of 20 AAA titles.",

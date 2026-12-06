@@ -144,7 +144,7 @@ function NestedProjects({ projects }: { projects: NonNullable<Experience["projec
         onClick={() => setExpanded(!expanded)}
         className="flex items-center gap-2 text-[var(--accent-yellow)] hover:opacity-80 font-mono text-sm transition-opacity"
       >
-        <span>{projects.length} Client Projects</span>
+        <span>Client Projects</span>
         {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
       </motion.button>
 

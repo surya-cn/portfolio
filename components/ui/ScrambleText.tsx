@@ -11,11 +11,19 @@ interface ScrambleTextProps {
   delay?: number;
 }
 
+/** texts that have already decrypted during this page load; they render plainly afterwards */
+const PLAYED = new Set<string>();
+
 export default function ScrambleText({ text, className = "", delay = 0 }: ScrambleTextProps) {
-  const [displayText, setDisplayText] = useState("");
+  const [displayText, setDisplayText] = useState(() => (PLAYED.has(text) ? text : ""));
   const [isScrambling, setIsScrambling] = useState(false);
 
   useEffect(() => {
+    if (PLAYED.has(text)) {
+      setDisplayText(text);
+      return;
+    }
+    let interval: ReturnType<typeof setInterval> | undefined;
     // Start scrambling after delay
     const timeout = setTimeout(() => {
       setIsScrambling(true);
@@ -23,7 +31,7 @@ export default function ScrambleText({ text, className = "", delay = 0 }: Scramb
       let frame = 0;
       const length = text.length;
       
-      const interval = setInterval(() => {
+      interval = setInterval(() => {
         let result = "";
         for (let i = 0; i < length; i++) {
           if (frame >= i) {
@@ -39,15 +47,17 @@ export default function ScrambleText({ text, className = "", delay = 0 }: Scramb
         
         if (frame >= length) {
           clearInterval(interval);
+          PLAYED.add(text);
           setDisplayText(text);
           setIsScrambling(false);
         }
       }, 20);
-      
-      return () => clearInterval(interval);
     }, delay * 1000);
 
-    return () => clearTimeout(timeout);
+    return () => {
+      clearTimeout(timeout);
+      clearInterval(interval);
+    };
   }, [text, delay]);
 
   return (

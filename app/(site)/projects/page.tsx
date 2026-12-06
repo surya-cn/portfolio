@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 
 export default function ProjectsPage() {
-  // the page's own index: one row per section, with its count, linking down to it
+  // the page's own index: one row per non-empty section, linking down to it
   const index = [
     { id: "productions", title: PROJECTS_COPY.productionsTitle, count: PROJECTS.length },
     { id: "tools", title: PROJECTS_COPY.toolsTitle, count: PRODUCTS.length },
@@ -28,15 +28,12 @@ export default function ProjectsPage() {
       <PageIntro title={PROJECTS_COPY.title} lead={PROJECTS_COPY.lead}>
         {index.length > 0 && (
           <nav aria-label={PROJECTS_COPY.indexLabel} className="mt-14 border-t border-[var(--site-border)] lg:mt-20">
-            <ol>
+            <ul>
               {index.map((r) => (
                 <li key={r.id} className="border-b border-[var(--site-border)]">
-                  <a href={`#${r.id}`} className="row-sweep group grid grid-cols-[1fr_auto] items-center gap-4 py-6 sm:grid-cols-[1fr_auto_auto] sm:gap-8 sm:px-2 lg:py-8">
+                  <a href={`#${r.id}`} className="row-sweep group grid grid-cols-[1fr_auto] items-center gap-4 py-6 sm:gap-8 sm:px-2 lg:py-8">
                     <span className="font-display text-[clamp(24px,3.4vw,44px)] font-semibold leading-none tracking-[-0.035em] transition-transform duration-300 [transition-timing-function:var(--ease-out)] group-hover:translate-x-2">
                       {r.title}
-                    </span>
-                    <span className="font-display text-[clamp(32px,4.4vw,60px)] font-bold leading-none tracking-[-0.05em] tabular-nums">
-                      <CountUp value={r.count} />
                     </span>
                     <ArrowDown
                       className="hidden h-6 w-6 text-[var(--site-faint)] transition-transform duration-300 [transition-timing-function:var(--ease-out)] group-hover:translate-y-1 group-hover:text-[var(--fix)] sm:block"
@@ -45,7 +42,7 @@ export default function ProjectsPage() {
                   </a>
                 </li>
               ))}
-            </ol>
+            </ul>
           </nav>
         )}
       </PageIntro>

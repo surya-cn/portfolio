@@ -8,35 +8,38 @@ import { SplitReveal, Scramble, Magnetic, VelocityMarquee } from "@/components/s
 import MetricWall from "./MetricWall";
 import ToolRows from "@/components/site/ToolRows";
 
-/** The live portfolio as two scroll-velocity rows, the second outlined and running the other way. */
+/**
+ * Every AAA title as two scroll-velocity rows: the full list in large type, and the same list again,
+ * reversed, as smaller glass chips running the other way.
+ */
 export function TitlesBand() {
   // live titles plus the codenamed client productions (confidential projects), all from data
   const productions = PROJECTS.filter((p) => p.confidential).map((p) => codename(p.name));
   const all = [...LIVE_TITLES, ...productions];
   if (all.length === 0) return null;
-  const half = Math.ceil(all.length / 2);
-  // the portfolio size comes from the role metric when there is one
-  const total = EXPERIENCES.flatMap((e) => e.metrics ?? []).find((m) => /title/i.test(m.label))?.value ?? LIVE_TITLES.length;
   return (
     <section aria-labelledby="titles-heading" className="py-24 md:py-32">
       <h2 id="titles-heading" className="mx-auto max-w-6xl px-5 text-[15px] font-medium text-[var(--site-muted)] sm:px-8">
-        <span className="font-site-mono text-[var(--fix)]">{Math.max(total, LIVE_TITLES.length)}</span> {HOME_COPY.titlesTitle}
-        {productions.length > 0 && (
+        <span className="font-site-mono text-[var(--fix)]">{all.length}</span> {HOME_COPY.titlesTitle}
+        {LIVE_TITLES.length > 0 && productions.length > 0 && (
           <>
-            {" "}
-            {HOME_COPY.titlesAnd} <span className="font-site-mono text-[var(--fix)]">{productions.length}</span> {HOME_COPY.titlesProductions}
+            {": "}
+            <span className="font-site-mono text-[var(--fix)]">{LIVE_TITLES.length}</span> {HOME_COPY.titlesLive} {HOME_COPY.titlesAnd}{" "}
+            <span className="font-site-mono text-[var(--fix)]">{productions.length}</span> {HOME_COPY.titlesProductions}
           </>
         )}
       </h2>
-      <div className="mt-8 space-y-2">
+      <div className="mt-8 space-y-5 sm:space-y-7">
         <VelocityMarquee
-          items={all.slice(0, half)}
+          items={all}
           itemClassName="whitespace-nowrap font-display text-[44px] font-bold uppercase leading-[1.1] tracking-[-0.04em] sm:text-[84px]"
         />
         <VelocityMarquee
           reverse
-          items={all.slice(half).length > 0 ? all.slice(half) : all}
-          itemClassName="type-outline whitespace-nowrap font-display text-[44px] font-bold uppercase leading-[1.1] tracking-[-0.04em] sm:text-[84px]"
+          separator={false}
+          baseSpeed={28}
+          items={[...all].reverse()}
+          itemClassName="mr-3 whitespace-nowrap rounded-full border border-[var(--site-border)] bg-white/[0.04] px-5 py-2 font-display text-[17px] font-medium tracking-[-0.01em] text-[var(--site-muted)] sm:mr-4 sm:px-7 sm:py-3 sm:text-[24px]"
         />
       </div>
     </section>

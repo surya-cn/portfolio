@@ -5,7 +5,7 @@ import type { Product } from "@/lib/content";
 import { Scramble } from "@/components/site/fx/motion";
 
 /**
- * Tools as large rows: the name decrypts on hover / focus, a light bar sweeps in from the left,
+ * Tools as large rows: the name decrypts once as it scrolls in, a light bar sweeps in from the left,
  * the arrow lifts. No boxes; rows are separated by hairlines only.
  */
 export default function ToolRows({ products }: { products: Product[] }) {
@@ -29,7 +29,6 @@ export default function ToolRows({ products }: { products: Product[] }) {
             </span>
             <span className="block">
               <span className="block text-[16px] leading-relaxed text-[var(--site-muted)]">{p.description}</span>
-              <span className="mt-3 block font-site-mono text-[14px] text-[var(--signal)]">{p.tags.join("  /  ")}</span>
             </span>
             <ArrowUpRight
               className="hidden h-7 w-7 text-[var(--site-faint)] transition-transform duration-300 [transition-timing-function:var(--ease-out)] group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-[var(--fix)] sm:block"

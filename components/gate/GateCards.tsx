@@ -4,9 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Box, Terminal, Sparkles, Zap, ArrowRight, CheckCircle2 } from "lucide-react";
 import { ROUTES } from "@/lib/routes";
+import { useWorldSupported } from "@/lib/world/deviceSupport";
 
 export default function GateCards() {
   const [lastMode, setLastMode] = useState<string | null>(null);
+  const worldOff = useWorldSupported() === false;
 
   useEffect(() => {
     try {
@@ -29,13 +31,10 @@ export default function GateCards() {
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-5xl mx-auto my-8">
-      {/* Option 1: The 3D World */}
-      <Link
-        href={ROUTES.world}
-        onClick={() => handleSelectMode("world")}
-        className="group relative flex flex-col justify-between p-7 sm:p-8 rounded-xl bg-gradient-to-b from-zinc-900/90 to-black/95 border-2 border-emerald-500/40 hover:border-emerald-400 text-left transition-all duration-300 hover:shadow-[0_0_35px_rgba(16,185,129,0.25)] hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 overflow-hidden"
-        aria-label="Enter the World of Surya - 3D Interactive WebGL Experience"
-      >
+      {/* Option 1: The 3D World (desktop only; phones and touch-only devices get a disabled card) */}
+      {(() => {
+        const body = (
+          <>
         {/* Glow & Backdrop highlights */}
         <div className="absolute -right-16 -top-16 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none group-hover:bg-emerald-500/20 transition-all duration-500" />
         <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-500 opacity-60 group-hover:opacity-100 transition-opacity" />
@@ -82,12 +81,31 @@ export default function GateCards() {
         {/* Action Button Strip */}
         <div className="pt-4 border-t border-zinc-800/80 flex items-center justify-between">
           <span className="text-[15px] font-mono font-bold text-emerald-400 group-hover:text-emerald-300 flex items-center gap-2">
-            Launch 3D World
-            <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform duration-200" />
+            {worldOff ? "Desktop only: needs a mouse and keyboard" : "Launch 3D World"}
+            {!worldOff && <ArrowRight className="w-4 h-4 group-hover:translate-x-1.5 transition-transform duration-200" />}
           </span>
           <Box className="w-6 h-6 text-emerald-400/60 group-hover:text-emerald-400 group-hover:rotate-12 transition-all duration-300" />
         </div>
-      </Link>
+          </>
+        );
+        return worldOff ? (
+          <div
+            aria-disabled="true"
+            className="relative flex flex-col justify-between p-7 sm:p-8 rounded-xl bg-gradient-to-b from-zinc-900/90 to-black/95 border-2 border-zinc-700/60 text-left overflow-hidden opacity-60 cursor-not-allowed"
+          >
+            {body}
+          </div>
+        ) : (
+          <Link
+            href={ROUTES.world}
+            onClick={() => handleSelectMode("world")}
+            className="group relative flex flex-col justify-between p-7 sm:p-8 rounded-xl bg-gradient-to-b from-zinc-900/90 to-black/95 border-2 border-emerald-500/40 hover:border-emerald-400 text-left transition-all duration-300 hover:shadow-[0_0_35px_rgba(16,185,129,0.25)] hover:-translate-y-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400 overflow-hidden"
+            aria-label="Enter the World of Surya - 3D Interactive WebGL Experience"
+          >
+            {body}
+          </Link>
+        );
+      })()}
 
       {/* Option 2: The Classic Site */}
       <Link

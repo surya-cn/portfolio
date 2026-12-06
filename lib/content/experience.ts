@@ -52,7 +52,7 @@ export const EXPERIENCES: Experience[] = [
     location: "Hyderabad",
     themeColor: "green",
     tags: ["Ring 0", "Anti-Cheat", "AdTech", "Charles Proxy", "Network Analysis"],
-    metrics: [{ label: "AAA Titles", value: 20 }],
+    metrics: [{ label: "Live EA Titles", value: 20 }],
     bullets: [
       "Anti-cheat validation: stability testing of the kernel-level (Ring 0) anti-cheat client, driver, software and hardware compatibility checks, false-detection investigation and exit verification.",
       "Bypass verification: VM detection behaviour; compatibility with monitoring and diagnostic tools (CPU-Z, HWiNFO, Process Hacker) to find false positives; overlay conflicts (Discord, Steam, NVIDIA, MSI Afterburner); confirmed enforcement against debugging and analysis tools (Procmon, Cheat Engine, WinDbg), including blocking execution while the anti-cheat is active and detecting pre-existing instances.",

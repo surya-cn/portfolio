@@ -848,7 +848,7 @@ export default function InteractionOverlay({
                 <div className="flex flex-col gap-2.5">
                   <div className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--world-ui-surface,#131c2e)] border border-[var(--world-ui-border,#263349)] text-[14px]">
                     <span className="text-[var(--world-ui-muted,#cbd5e1)] font-medium">
-                      Showing Page {consolePage + 1} of {totalRepoPages} ({allRepoItems.length} Total Repositories)
+                      Showing Page {consolePage + 1} of {totalRepoPages}
                     </span>
                     <div className="flex gap-1.5">
                       <button
