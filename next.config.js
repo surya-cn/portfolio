@@ -33,9 +33,12 @@ const nextConfig = {
       // Everything under /classic except the fixed privacy URL
       temp('/classic/:path((?!privacy(?:/|$)).*)', '/fun/classic/:path'),
       // /about, /projects and /contact are now the production portfolio's own pages.
-      // Old /products links go to the new /projects; the games log lives only in the classic site.
+      // Old /products links go to the new /projects. The games log was retired: its old URLs land on the classic site.
       temp('/products', '/projects'),
-      temp('/games', '/fun/classic/games'),
+      temp('/games', '/fun/classic'),
+      temp('/fun/games', '/fun/classic'),
+      temp('/fun/classic/games', '/fun/classic'),
+      temp('/sys-override/games', '/sys-override/login'),
       // Single canonical privacy URL (no ReflexOS chrome)
       temp('/fun/classic/privacy', '/classic/privacy'),
     ];

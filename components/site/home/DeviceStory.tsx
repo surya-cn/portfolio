@@ -11,6 +11,7 @@ import { SITE_ROUTES } from "@/lib/routes";
 import { YearsDecimal } from "@/components/site/LiveExperience";
 import { Scramble, Magnetic } from "@/components/site/fx/motion";
 import { panelOpacity, captionStep } from "@/components/site/devices/storyMath";
+import { lockScroll } from "@/components/site/fx/scrollLock";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -96,18 +97,8 @@ export default function DeviceStory() {
   useEffect(() => {
     introPlayed = true;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || window.scrollY > 0) return;
-    const html = document.documentElement;
-    const body = document.body;
-    const prev = [html.style.overflow, body.style.overflow, body.style.touchAction];
-    html.style.overflow = "hidden";
-    body.style.overflow = "hidden";
-    body.style.touchAction = "none";
+    const release = lockScroll();
     const id = window.setTimeout(release, INTRO_MS);
-    function release() {
-      html.style.overflow = prev[0];
-      body.style.overflow = prev[1];
-      body.style.touchAction = prev[2];
-    }
     return () => {
       window.clearTimeout(id);
       release();

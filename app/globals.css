@@ -647,3 +647,55 @@ html.site-scroll-dragging * {
     animation: none;
   }
 }
+
+/* Site intro (SiteIntro): a solid screen with the logo; the logo lands on the header logo, then a
+   circle opens from it to reveal the site. Only on the first load of a session. */
+.site-intro {
+  display: none;
+}
+html[data-intro="play"] .site-intro {
+  display: block;
+}
+.site-intro__screen {
+  --intro-r: 0px;
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: var(--site-bg);
+  -webkit-mask-image: radial-gradient(circle at var(--intro-x, 50%) var(--intro-y, 50%), transparent var(--intro-r), #000 calc(var(--intro-r) + 1px));
+  mask-image: radial-gradient(circle at var(--intro-x, 50%) var(--intro-y, 50%), transparent var(--intro-r), #000 calc(var(--intro-r) + 1px));
+}
+.site-intro__stage {
+  position: fixed;
+  inset: 0;
+  z-index: 301;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.site-intro__logo {
+  font-size: clamp(56px, 12vw, 190px);
+  line-height: 1;
+  will-change: transform;
+}
+html[data-intro="play"] [data-intro-ch] {
+  opacity: 0;
+  transform: translateY(110%);
+}
+[data-site-logo] {
+  transition: opacity 0.2s ease;
+}
+html[data-intro="play"] [data-site-logo] {
+  opacity: 0;
+}
+/* the intro screen covers the page, so the page-enter slide is skipped: its transform would make
+   the fixed header and intro position against the wrapper instead of the viewport */
+html[data-intro="play"] .page-transition {
+  transform: none !important;
+  opacity: 1 !important;
+}
+/* the home hero waits for the intro, then plays its own letter rise */
+html[data-intro="play"] .hero-char {
+  animation-play-state: paused;
+}

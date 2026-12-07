@@ -14,6 +14,7 @@ import { interactionManager } from "@/lib/world/interactionManager";
 import { districtStore } from "@/lib/world/districtStore";
 import CommsTransmissionSequence from "./CommsTransmissionSequence";
 import { commsTransmissionStore } from "@/lib/world/commsTransmissionStore";
+import { RESUME_ROUTE } from "@/lib/routes";
 
 // =========================================================================
 // TEXTURE GENERATORS FOR POSTBOX & COMMS PROPS
@@ -450,11 +451,30 @@ const StreetPostbox = forwardRef<THREE.Group, { isPostboxActive?: boolean }>(
 // =========================================================================
 // 3D MODEL: TELEMETRY EQUIPMENT CABINETS
 // =========================================================================
-function TelemetryRack({ position, rotationY = 0 }: { position: [number, number, number]; rotationY?: number }) {
+/** The rooftop server racks; every one of them serves the resume (interact to download). */
+const TELEMETRY_RACKS: { position: [number, number, number]; rotationY: number }[] = [
+  { position: [-8.5, 0, -2], rotationY: 0.35 },
+  { position: [-9.6, 0, -0.6], rotationY: 0.35 },
+  { position: [8.5, 0, -2], rotationY: -0.35 },
+  { position: [9.6, 0, -0.6], rotationY: -0.35 },
+];
+
+/** Opens the resume download (/resume redirects to the current link) without leaving the world. */
+function downloadResume() {
+  // no "noopener" feature here: with it window.open always returns null, hiding a blocked popup
+  const tab = window.open(RESUME_ROUTE, "_blank");
+  if (tab) tab.opener = null;
+  else window.location.assign(RESUME_ROUTE);
+}
+
+const TelemetryRack = forwardRef<THREE.Group, { position: [number, number, number]; rotationY?: number }>(function TelemetryRack(
+  { position, rotationY = 0 },
+  ref
+) {
   const rackTex = useMemo(() => getServerRackTexture(), []);
 
   return (
-    <group position={position} rotation={[0, rotationY, 0]}>
+    <group ref={ref} position={position} rotation={[0, rotationY, 0]}>
       <RigidBody type="fixed" colliders="cuboid">
         <mesh position={[0, 1.25, 0]} castShadow receiveShadow>
           <boxGeometry args={[1.2, 2.5, 0.9]} />
@@ -473,7 +493,7 @@ function TelemetryRack({ position, rotationY = 0 }: { position: [number, number,
       </RigidBody>
     </group>
   );
-}
+});
 
 // =========================================================================
 // 3D MODEL: SATELLITE DISH TERMINAL
@@ -574,6 +594,7 @@ export default function CommsTowerDistrict({
   const rootRef = useRef<THREE.Group>(null);
   const kioskRef = useRef<THREE.Group>(null);
   const postboxRef = useRef<THREE.Group>(null);
+  const rackRefs = useRef<(THREE.Group | null)[]>([]);
 
   // Skyline facade texture and material
   const facadeTex = useMemo(() => getSkylineFacadeTexture(), []);
@@ -684,6 +705,29 @@ export default function CommsTowerDistrict({
       })
     );
 
+    // 3. Server racks: each one downloads the resume
+    TELEMETRY_RACKS.forEach((rack, i) => {
+      const [x, , z] = rack.position;
+      // the rack face points along its rotated +Z; stand the anchor just in front of it
+      const fx = Math.sin(rack.rotationY);
+      const fz = Math.cos(rack.rotationY);
+      unsubs.push(
+        interactionManager.register({
+          id: `comms-resume-rack-${i}`,
+          districtId: "contact",
+          kind: "rack",
+          title: "Resume Server",
+          verb: "Download resume",
+          anchor: [x + fx * 0.5, 1.4, z + fz * 0.5],
+          objectRef: { get current() { return rackRefs.current[i] ?? null; } },
+          radius: 2.6,
+          priority: 3,
+          floatingMarkerOffset: [0, 1.4, 0],
+          onInteract: downloadResume,
+        })
+      );
+    });
+
     return () => {
       districtStore.logUnmount("contact");
       unsubs.forEach((u) => u());
@@ -786,10 +830,16 @@ export default function CommsTowerDistrict({
       {/* =========================================================================
           TELEMETRY RACKS & SATELLITE DISHES
          ========================================================================= */}
-      <TelemetryRack position={[-8.5, 0, -2]} rotationY={0.35} />
-      <TelemetryRack position={[-9.6, 0, -0.6]} rotationY={0.35} />
-      <TelemetryRack position={[8.5, 0, -2]} rotationY={-0.35} />
-      <TelemetryRack position={[9.6, 0, -0.6]} rotationY={-0.35} />
+      {TELEMETRY_RACKS.map((rack, i) => (
+        <TelemetryRack
+          key={i}
+          ref={(el) => {
+            rackRefs.current[i] = el;
+          }}
+          position={rack.position}
+          rotationY={rack.rotationY}
+        />
+      ))}
 
       <SatelliteDishTerminal position={[-14, 0, 4]} />
       <SatelliteDishTerminal position={[14, 0, 4]} />

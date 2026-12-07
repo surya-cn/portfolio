@@ -23,6 +23,12 @@ export const SITE_ROUTES = {
   contact: "/contact",
 } as const;
 
+/**
+ * One stable resume link for every page, the terminal and the 3D world. It redirects to the
+ * current resume file, which is changed from the private admin page (/sys-override/login).
+ */
+export const RESUME_ROUTE = "/resume";
+
 export const SITE_NAV = [
   { href: SITE_ROUTES.home, label: "Home" },
   { href: SITE_ROUTES.about, label: "About" },
@@ -37,11 +43,9 @@ export const ROUTES = {
   classic: fun("/classic"),
   classicAbout: fun("/classic/about"),
   classicProducts: fun("/classic/products"),
-  classicGames: fun("/classic/games"),
   classicContact: fun("/classic/contact"),
   about: fun("/about"),
   products: fun("/products"),
-  games: fun("/games"),
   contact: fun("/contact"),
   // Fixed external-facing URLs (do not move)
   privacy: "/classic/privacy",

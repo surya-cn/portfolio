@@ -16,6 +16,7 @@ export default function Template({ children }: { children: React.ReactNode }) {
 
   return (
     <motion.div
+      className="page-transition"
       initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={

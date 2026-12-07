@@ -46,5 +46,5 @@ public/bgm.mp3
 # private resume files (local only, not in repo)
 public/resume.pdf
 *.pdf
-resume/
-resumes/
+/resume/
+/resumes/

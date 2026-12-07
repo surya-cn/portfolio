@@ -4,6 +4,7 @@ import SiteHeader from "@/components/site/SiteHeader";
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteBackdrop from "@/components/site/fx/SiteBackdrop";
 import SineScrollbar from "@/components/site/fx/SineScrollbar";
+import SiteIntro, { SITE_INTRO_BOOT } from "@/components/site/fx/SiteIntro";
 import FunExperiencePopup from "@/components/portfolio/FunExperiencePopup";
 import { PERSONAL_INFO } from "@/lib/content";
 
@@ -47,6 +48,9 @@ export const metadata: Metadata = {
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className={`site-root ${display.variable} ${text.variable} ${mono.variable} min-h-screen antialiased`}>
+      {/* decides before first paint whether the logo intro covers the page */}
+      <script dangerouslySetInnerHTML={{ __html: SITE_INTRO_BOOT }} />
+      <SiteIntro />
       <SiteBackdrop />
       <SiteHeader />
       <main id="main">{children}</main>

@@ -70,6 +70,7 @@ export const PERSONAL_INFO: PersonalInfo = {
   status: "Currently employed | Open to Lead QA opportunities",
   linkedin: "https://www.linkedin.com/in/surya-c-n/",
   github: "https://github.com/surya-cn",
+  resumeUrl: "https://drive.google.com/file/d/1yUM0PiSKkQItlOwNVWlkkkqvaM5r2d7n/view?usp=sharing",
   education: EDUCATION,
   award: AWARD,
   languages: LANGUAGES,

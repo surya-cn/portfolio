@@ -182,6 +182,7 @@ export const CONTACT_COPY = {
   successBody: "Thanks for reaching out. I'll reply to the email you provided.",
   formTitle: "Write to me",
   homeLabel: "Back to home",
+  resumeLabel: "Download resume",
   againLabel: "Write another",
   emailLabel: "Email",
   copyLabel: "Copy",

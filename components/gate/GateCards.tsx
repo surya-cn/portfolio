@@ -140,7 +140,7 @@ export default function GateCards() {
           </h2>
 
           <p className="text-[15px] sm:text-[16px] text-zinc-300 font-mono leading-relaxed mb-6">
-            Jump straight into the clean, high-speed classic portfolio. Features complete resume timelines, project case studies, the interactive terminal shell, retro Mario runner, and games log with instant zero-overhead loading.
+            Jump straight into the clean, high-speed classic portfolio. Features complete resume timelines, project case studies, the interactive terminal shell, and retro Mario runner with instant zero-overhead loading.
           </p>
 
           {/* Badges / Tech specs */}

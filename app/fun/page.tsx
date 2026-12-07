@@ -63,9 +63,6 @@ export default function GatePage() {
           <Link href={ROUTES.products} className="hover:text-zinc-950 dark:hover:text-white transition-colors underline-offset-4 hover:underline">
             Featured Projects
           </Link>
-          <Link href={ROUTES.games} className="hover:text-zinc-950 dark:hover:text-white transition-colors underline-offset-4 hover:underline">
-            Games Library
-          </Link>
           <Link href={ROUTES.contact} className="hover:text-zinc-950 dark:hover:text-white transition-colors underline-offset-4 hover:underline">
             Contact
           </Link>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { gsap } from "gsap";
 import { ArrowRight } from "lucide-react";
 import { prefersReducedMotion } from "./motion";
+import { lockScroll } from "./scrollLock";
 
 type Pt = [number, number];
 interface Shard {
@@ -97,8 +98,7 @@ export default function GlassShatter({ title, body, homeLabel, againLabel, onClo
     const root = document.querySelector<HTMLElement>(".site-root");
     if (!root) return;
     setHost(root);
-    const html = document.documentElement;
-    const prevOverflow = html.style.overflow;
+    let unlock: (() => void) | null = null;
     let cancelled = false;
     const start = performance.now();
     const reduce = prefersReducedMotion();
@@ -107,7 +107,7 @@ export default function GlassShatter({ title, body, homeLabel, againLabel, onClo
       if (cancelled) return;
       if (window.scrollY > 1 && performance.now() - start < 1600) return void requestAnimationFrame(wait);
       window.scrollTo(0, 0);
-      html.style.overflow = "hidden";
+      unlock = lockScroll();
       if (reduce) return setRevealed(true);
       const w = document.documentElement.clientWidth;
       const h = window.innerHeight;
@@ -126,7 +126,7 @@ export default function GlassShatter({ title, body, homeLabel, againLabel, onClo
     requestAnimationFrame(wait);
     return () => {
       cancelled = true;
-      html.style.overflow = prevOverflow;
+      unlock?.();
       root.classList.remove("site-shattered");
     };
   }, []);

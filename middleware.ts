@@ -19,8 +19,6 @@ export default withAuth(
 
 export const config = {
   matcher: [
-    // Guard the admin dashboard route
-    "/sys-override/games/:path*",
     // Specifically ignore the login page itself to prevent redirect loops
     "/((?!sys-override/login).*sys-override/.*)"
   ]

@@ -130,6 +130,8 @@ export interface PersonalInfo {
   languages: string[];
   socials?: SocialLink[];
   status?: string;
+  /** Default resume link; the live one can be changed from the private admin page */
+  resumeUrl?: string;
   // Note: Phone number is intentionally omitted to protect user privacy.
 }
 

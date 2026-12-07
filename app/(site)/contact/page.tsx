@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Download } from "lucide-react";
 import PageIntro, { CONTAINER } from "@/components/site/PageIntro";
 import ContactForm from "@/components/site/ContactForm";
 import { Scramble } from "@/components/site/fx/motion";
 import { RevealList } from "@/components/site/fx/reveal";
 import { SpotlightCard, LocalTime, CopyButton } from "@/components/site/fx/surfaces";
 import { CONTACT_COPY, HOME_COPY, PERSONAL_INFO, SOCIAL_LINKS } from "@/lib/content";
-import { SITE_ROUTES } from "@/lib/routes";
+import { SITE_ROUTES, RESUME_ROUTE } from "@/lib/routes";
 
 export const metadata: Metadata = {
   title: "Contact",
@@ -43,12 +43,23 @@ export default function ContactPage() {
               >
                 <Scramble text={PERSONAL_INFO.email} trigger="hover" duration={0.6} />
               </a>
-              <CopyButton
-                value={PERSONAL_INFO.email}
-                label={CONTACT_COPY.copyLabel}
-                done={CONTACT_COPY.copiedLabel}
-                className="mt-6 inline-flex min-h-[44px] items-center rounded-full border border-[var(--site-border-strong)] px-5 text-[15px] font-medium transition-colors hover:border-[var(--fix)] hover:text-[var(--fix)]"
-              />
+              <div className="mt-6 flex flex-wrap gap-3">
+                <a
+                  href={RESUME_ROUTE}
+                  target="_blank"
+                  rel="noopener"
+                  className="site-btn inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--site-text)] px-5 text-[15px] font-semibold text-[#08090b] transition-transform duration-300 [transition-timing-function:var(--ease-out)] hover:-translate-y-0.5"
+                >
+                  <Download className="h-4 w-4" aria-hidden />
+                  {CONTACT_COPY.resumeLabel}
+                </a>
+                <CopyButton
+                  value={PERSONAL_INFO.email}
+                  label={CONTACT_COPY.copyLabel}
+                  done={CONTACT_COPY.copiedLabel}
+                  className="inline-flex min-h-[44px] items-center rounded-full border border-[var(--site-border-strong)] px-5 text-[15px] font-medium transition-colors hover:border-[var(--fix)] hover:text-[var(--fix)]"
+                />
+              </div>
             </SpotlightCard>
 
             {SOCIAL_LINKS.length > 0 && (

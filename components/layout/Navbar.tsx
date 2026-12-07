@@ -3,7 +3,7 @@
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Terminal, Mail, User, Gamepad2 } from "lucide-react";
+import { Home, Terminal, Mail, User } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { ROUTES, funSubpath } from "@/lib/routes";
 
@@ -61,7 +61,6 @@ export default function Navbar() {
     { href: ROUTES.classic, icon: Home, label: "Home" },
     { href: isClassicPrefix ? ROUTES.classicAbout : ROUTES.about, icon: User, label: "About" },
     { href: isClassicPrefix ? ROUTES.classicProducts : ROUTES.products, icon: Terminal, label: "Projects" },
-    { href: isClassicPrefix ? ROUTES.classicGames : ROUTES.games, icon: Gamepad2, label: "Games" },
     { href: isClassicPrefix ? ROUTES.classicContact : ROUTES.contact, icon: Mail, label: "Contact" },
   ];
 
