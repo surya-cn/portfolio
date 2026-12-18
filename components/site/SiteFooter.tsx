@@ -19,8 +19,8 @@ export default function SiteFooter() {
           <p className="mt-1 text-[15px] text-[var(--site-faint)]">{PERSONAL_INFO.location}</p>
         </div>
 
-        <nav aria-label="Footer">
-          <p className="text-[14px] font-medium uppercase tracking-[0.14em] text-[var(--site-faint)]">Pages</p>
+        <nav aria-label="Site map">
+          <p className="text-[14px] font-medium uppercase tracking-[0.14em] text-[var(--site-faint)]">Site Map</p>
           <ul className="mt-4 space-y-1">
             {SITE_NAV.map((item) => (
               <li key={item.href}>

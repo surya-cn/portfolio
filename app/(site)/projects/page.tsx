@@ -6,13 +6,26 @@ import { CountUp } from "@/components/site/fx/motion";
 import { Redacted, RevealList } from "@/components/site/fx/reveal";
 import { SpotlightCard } from "@/components/site/fx/surfaces";
 import { codename, parseRange, monthsBetween, formatSpan } from "@/components/site/dates";
-import { PROJECTS, PRODUCTS, PROJECTS_COPY } from "@/lib/content";
+import { PROJECTS, PRODUCTS, PROJECTS_COPY, PERSONAL_INFO } from "@/lib/content";
 import { SITE_ROUTES } from "@/lib/routes";
 
 export const metadata: Metadata = {
   title: "Projects",
   description: PROJECTS_COPY.lead,
   alternates: { canonical: SITE_ROUTES.projects },
+  openGraph: {
+    title: `Projects | ${PERSONAL_INFO.name}`,
+    description: PROJECTS_COPY.lead,
+    url: SITE_ROUTES.projects,
+    siteName: PERSONAL_INFO.name,
+    locale: "en_US",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `Projects | ${PERSONAL_INFO.name}`,
+    description: PROJECTS_COPY.lead,
+  },
 };
 
 

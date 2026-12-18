@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import { gsap } from "gsap";
-import { PERSONAL_INFO } from "@/lib/content";
 import { lockScroll } from "./scrollLock";
 
 const SESSION_KEY = "site-intro-played";
@@ -16,20 +15,24 @@ let RUN = 0;
  */
 export const SITE_INTRO_BOOT = `try{var d=document.documentElement;if(!sessionStorage.getItem("${SESSION_KEY}")&&!matchMedia("(prefers-reduced-motion: reduce)").matches){d.setAttribute("data-intro","play")}}catch(e){}`;
 
+const GREETING = "Hello, I'm";
+const DISPLAY_NAME = "Surya C N";
+
 /**
- * Logo reveal: the name rises in, large, on a solid screen, expands, then glides into the header,
- * landing exactly on the header logo (measured, FLIP-style). Only then does the screen open as a
- * circle from the logo, so the big name never sits over page text. Plays once per session;
- * reduced motion skips it.
+ * Intro reveal: "Hello, I'm" + "Surya C N" rise in cleanly on a solid dark screen.
+ * "Hello, I'm" smoothly fades away while only "Surya C N" swells and glides into
+ * the header SCN logo, followed by a circular screen reveal.
  */
 export default function SiteIntro() {
   const overlay = useRef<HTMLDivElement>(null);
-  const logo = useRef<HTMLDivElement>(null);
+  const greeting = useRef<HTMLParagraphElement>(null);
+  const nameMark = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const html = document.documentElement;
     const ov = overlay.current;
-    const lg = logo.current;
+    const gr = greeting.current;
+    const lg = nameMark.current;
     if (html.getAttribute("data-intro") !== "play" || !ov || !lg) return;
     const run = ++RUN;
 
@@ -44,7 +47,8 @@ export default function SiteIntro() {
     };
 
     const unlock = lockScroll();
-    const chars = lg.querySelectorAll("[data-intro-ch]");
+    const greetChars = gr ? gr.querySelectorAll("[data-intro-ch]") : [];
+    const nameChars = lg.querySelectorAll("[data-intro-ch]");
     const mask = { r: 0, x: window.innerWidth / 2, y: window.innerHeight / 2 };
     const setMask = () => {
       ov.style.setProperty("--intro-r", `${mask.r}px`);
@@ -53,18 +57,44 @@ export default function SiteIntro() {
     };
     setMask();
 
-    // where the header logo sits, measured when the glide starts (fonts are settled by then)
-    const target = () => document.querySelector<HTMLElement>("[data-site-logo]")?.getBoundingClientRect() ?? null;
+    const target = () =>
+      document.querySelector<HTMLElement>("[data-site-logo]")?.getBoundingClientRect() ?? null;
     const centre = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
 
     let safety = 0;
     const ctx = gsap.context(() => {
       const tl = gsap.timeline({ onComplete: finish });
-      // y: 0 clears the pre-paint CSS offset that hides the letters before this runs
-      tl.fromTo(chars, { y: 0, yPercent: 110, opacity: 0 }, { y: 0, yPercent: 0, opacity: 1, duration: 0.7, ease: "expo.out", stagger: 0.04 });
-      // expand: the logo swells on the solid screen
-      tl.to(lg, { scale: 1.14, duration: 0.6, ease: "power2.out" }, "+=0.1");
-      // glide into the header logo while the screen still covers the page, so it never crosses text
+
+      // 1. "Hello, I'm" and "Surya C N" rise in cleanly
+      if (greetChars.length) {
+        tl.fromTo(
+          greetChars,
+          { y: 0, yPercent: 110, opacity: 0 },
+          { y: 0, yPercent: 0, opacity: 1, duration: 0.55, ease: "expo.out", stagger: 0.028 },
+        );
+      }
+      tl.fromTo(
+        nameChars,
+        { y: 0, yPercent: 110, opacity: 0 },
+        { y: 0, yPercent: 0, opacity: 1, duration: 0.65, ease: "expo.out", stagger: 0.038 },
+        greetChars.length ? "-=0.35" : 0,
+      );
+
+      // 2. Pause briefly, smoothly dissolve "Hello, I'm", and swell only "Surya C N"
+      if (gr) {
+        tl.to(
+          gr,
+          { y: -14, opacity: 0, filter: "blur(6px)", duration: 0.45, ease: "power2.inOut" },
+          "+=0.22",
+        );
+      }
+      tl.to(
+        lg,
+        { scale: 1.12, duration: 0.5, ease: "power2.out" },
+        gr ? "<0.1" : "+=0.1",
+      );
+
+      // 3. Glide ONLY "Surya C N" directly onto the top-left header logo
       tl.to(
         lg,
         {
@@ -78,7 +108,8 @@ export default function SiteIntro() {
           },
           scale: () => {
             const to = target();
-            const base = lg.getBoundingClientRect().width / (Number(gsap.getProperty(lg, "scale")) || 1);
+            const base =
+              lg.getBoundingClientRect().width / (Number(gsap.getProperty(lg, "scale")) || 1);
             return to && base ? to.width / base : 1;
           },
           duration: 0.9,
@@ -86,50 +117,72 @@ export default function SiteIntro() {
         },
         "-=0.1",
       );
-      // reveal: the screen opens as a circle from the logo, now sitting in the header
+
+      // 4. Screen opens radially from the header logo
       tl.add(() => {
         const to = target();
         if (to) Object.assign(mask, centre(to));
         setMask();
       });
       tl.to(mask, {
-        r: () => Math.hypot(Math.max(mask.x, window.innerWidth - mask.x), Math.max(mask.y, window.innerHeight - mask.y)),
+        r: () =>
+          Math.hypot(
+            Math.max(mask.x, window.innerWidth - mask.x),
+            Math.max(mask.y, window.innerHeight - mask.y),
+          ),
         duration: 1,
         ease: "power3.inOut",
         onUpdate: setMask,
       });
       tl.set(lg, { opacity: 0 });
-      // safety net on the wall clock (GSAP's own clock stalls when frames are throttled, e.g. a
-      // background tab): the page is never left covered or unscrollable
-      safety = window.setTimeout(() => void (tl.progress() < 1 && tl.progress(1)), 5000);
+      safety = window.setTimeout(() => void (tl.progress() < 1 && tl.progress(1)), 5500);
     });
 
     return () => {
       window.clearTimeout(safety);
       ctx.revert();
       unlock();
-      // a remount (dev Strict Mode) replays from the start; a real unmount ends the intro
       window.setTimeout(() => {
         if (RUN === run) finish();
       }, 0);
     };
   }, []);
 
-  const words = PERSONAL_INFO.name.split(" ");
+  const greetWords = GREETING.split(" ");
+  const nameWords = DISPLAY_NAME.split(" ");
 
   return (
     <div aria-hidden className="site-intro">
       <div ref={overlay} className="site-intro__screen" />
-      <div className="site-intro__stage">
-        <div ref={logo} className="site-intro__logo font-display font-semibold tracking-tight text-[var(--site-text)]">
-          {words.map((w, wi) => (
+      <div className="site-intro__stage flex-col gap-3 px-4 text-center">
+        <p
+          ref={greeting}
+          className="font-display text-[clamp(22px,3vw,38px)] font-medium tracking-[-0.02em] text-[var(--site-muted)]"
+        >
+          {greetWords.map((w, wi) => (
+            <span key={wi} className="inline-block overflow-hidden whitespace-nowrap pb-[0.06em] align-top">
+              {Array.from(w).map((ch, ci) => (
+                <span key={ci} data-intro-ch className="inline-block">
+                  {ch}
+                </span>
+              ))}
+              {wi < greetWords.length - 1 && <span className="inline-block">&nbsp;</span>}
+            </span>
+          ))}
+        </p>
+
+        <div
+          ref={nameMark}
+          className="site-intro__logo font-display font-semibold tracking-tight text-[var(--site-text)]"
+        >
+          {nameWords.map((w, wi) => (
             <span key={wi} className="inline-block overflow-hidden whitespace-nowrap pb-[0.08em] align-top">
               {Array.from(w).map((ch, ci) => (
                 <span key={ci} data-intro-ch className="inline-block">
                   {ch}
                 </span>
               ))}
-              {wi < words.length - 1 && <span className="inline-block">&nbsp;</span>}
+              {wi < nameWords.length - 1 && <span className="inline-block">&nbsp;</span>}
             </span>
           ))}
         </div>

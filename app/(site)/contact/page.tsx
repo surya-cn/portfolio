@@ -12,6 +12,19 @@ export const metadata: Metadata = {
   title: "Contact",
   description: CONTACT_COPY.lead,
   alternates: { canonical: SITE_ROUTES.contact },
+  openGraph: {
+    title: `Contact | ${PERSONAL_INFO.name}`,
+    description: CONTACT_COPY.lead,
+    url: SITE_ROUTES.contact,
+    siteName: PERSONAL_INFO.name,
+    locale: "en_US",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `Contact | ${PERSONAL_INFO.name}`,
+    description: CONTACT_COPY.lead,
+  },
 };
 
 export default function ContactPage() {

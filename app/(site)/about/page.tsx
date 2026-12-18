@@ -13,8 +13,21 @@ import { SITE_ROUTES } from "@/lib/routes";
 
 export const metadata: Metadata = {
   title: "About",
-  description: PERSONAL_INFO.summary,
+  description: ABOUT_COPY.lead,
   alternates: { canonical: SITE_ROUTES.about },
+  openGraph: {
+    title: `About | ${PERSONAL_INFO.name}`,
+    description: ABOUT_COPY.lead,
+    url: SITE_ROUTES.about,
+    siteName: PERSONAL_INFO.name,
+    locale: "en_US",
+    type: "profile",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `About | ${PERSONAL_INFO.name}`,
+    description: ABOUT_COPY.lead,
+  },
 };
 
 /** "Anti-cheat validation: stability..." -> ["Anti-cheat validation", "stability..."] */

@@ -13,16 +13,29 @@ gsap.registerPlugin(ScrollTrigger);
  */
 export function SpotlightCard({ children, className, as: As = "div" }: { children: React.ReactNode; className?: string; as?: "div" | "article" | "li" }) {
   const ref = useRef<HTMLDivElement>(null);
-  const onMove = (e: React.PointerEvent) => {
+  const updateSpot = (e: React.PointerEvent) => {
     const el = ref.current;
     if (!el || e.pointerType !== "mouse") return;
     const r = el.getBoundingClientRect();
     el.style.setProperty("--mx", `${e.clientX - r.left}px`);
     el.style.setProperty("--my", `${e.clientY - r.top}px`);
+    el.dataset.spot = "on";
+  };
+  const clearSpot = () => {
+    const el = ref.current;
+    if (!el) return;
+    delete el.dataset.spot;
   };
   const Comp = As as "div";
   return (
-    <Comp ref={ref} onPointerMove={onMove} className={`spotlight-card ${className ?? ""}`}>
+    <Comp
+      ref={ref}
+      onPointerEnter={updateSpot}
+      onPointerMove={updateSpot}
+      onPointerLeave={clearSpot}
+      onPointerCancel={clearSpot}
+      className={`spotlight-card ${className ?? ""}`}
+    >
       {children}
     </Comp>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { CONTACT_FORM_CONFIG, CONTACT_COPY } from "@/lib/content";
 import { Magnetic } from "@/components/site/fx/motion";
@@ -20,10 +20,12 @@ const AUTOCOMPLETE: Record<Field, string> = {
   message: "off",
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const COOLDOWN_STORAGE_KEY = "lgxd_contact_cooldown_until";
 
 /**
  * Contact form posting to the existing /api/contact (Resend). Visible labels, errors next to
- * their field, limits from CONTACT_FORM_CONFIG, the shared honeypot, and live status for screen readers.
+ * their field, limits from CONTACT_FORM_CONFIG, rate-limit cooldown handling, the shared honeypot,
+ * and live status for screen readers.
  */
 export default function ContactForm() {
   const cfg = CONTACT_FORM_CONFIG.fields;
@@ -40,6 +42,55 @@ export default function ContactForm() {
     "idle",
   );
   const [serverError, setServerError] = useState("");
+  const [cooldownUntil, setCooldownUntil] = useState<number>(0);
+  const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);
+
+  const applyCooldown = (seconds: number) => {
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
+    const until = Date.now() + Math.ceil(seconds) * 1000;
+    setCooldownUntil(until);
+    setCooldownSeconds(Math.ceil(seconds));
+    try {
+      window.localStorage.setItem(COOLDOWN_STORAGE_KEY, String(until));
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  useEffect(() => {
+    try {
+      const saved = Number(window.localStorage.getItem(COOLDOWN_STORAGE_KEY) || "0");
+      if (saved > Date.now()) {
+        setCooldownUntil(saved);
+        setCooldownSeconds(Math.ceil((saved - Date.now()) / 1000));
+      } else if (saved > 0) {
+        window.localStorage.removeItem(COOLDOWN_STORAGE_KEY);
+      }
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!cooldownUntil) return;
+    const tick = () => {
+      const remaining = Math.ceil((cooldownUntil - Date.now()) / 1000);
+      if (remaining <= 0) {
+        setCooldownUntil(0);
+        setCooldownSeconds(0);
+        try {
+          window.localStorage.removeItem(COOLDOWN_STORAGE_KEY);
+        } catch {
+          /* storage unavailable */
+        }
+      } else {
+        setCooldownSeconds(remaining);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [cooldownUntil]);
 
   const validate = () => {
     const e: Partial<Record<Field, string>> = {};
@@ -54,7 +105,7 @@ export default function ContactForm() {
 
   const submit = async (ev: React.FormEvent) => {
     ev.preventDefault();
-    if (status === "sending") return;
+    if (status === "sending" || cooldownSeconds > 0) return;
     if (!validate()) return;
     if (trap) {
       setStatus("sent"); // bot filled the hidden field: pretend success, send nothing
@@ -69,12 +120,22 @@ export default function ContactForm() {
         body: JSON.stringify({
           ...values,
           subject: values.subject.trim() || "Portfolio enquiry",
+          [hp]: trap,
         }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
+        if (res.status === 429) {
+          const retryHeader = Number(res.headers.get("Retry-After") || "0");
+          const waitSec =
+            typeof data.retryAfter === "number" && data.retryAfter > 0
+              ? data.retryAfter
+              : retryHeader;
+          if (waitSec > 0) applyCooldown(waitSec);
+        }
         throw new Error(data.error || "Something went wrong.");
       }
+      applyCooldown(typeof data.cooldownSeconds === "number" ? data.cooldownSeconds : 60);
       setStatus("sent");
     } catch (err) {
       setStatus("error");
@@ -187,13 +248,15 @@ export default function ContactForm() {
           <Magnetic>
             <button
               type="submit"
-              disabled={status === "sending"}
+              disabled={status === "sending" || cooldownSeconds > 0}
               className="site-btn site-btn--solid inline-flex min-h-[60px] items-center gap-3 rounded-full bg-[var(--site-accent)] px-9 text-[17px] font-semibold text-[#0b0c0e] disabled:opacity-60"
             >
               {status === "sending"
                 ? `${CONTACT_COPY.sending}…`
-                : CONTACT_COPY.submit}{" "}
-              {status !== "sending" && (
+                : cooldownSeconds > 0
+                  ? `Wait ${cooldownSeconds}s`
+                  : CONTACT_COPY.submit}{" "}
+              {status !== "sending" && cooldownSeconds === 0 && (
                 <ArrowRight className="h-5 w-5" aria-hidden />
               )}
             </button>
@@ -205,7 +268,9 @@ export default function ContactForm() {
           >
             {status === "error"
               ? `${serverError} Your message is still here; please try again.`
-              : ""}
+              : cooldownSeconds > 0
+                ? `Cooldown active (${cooldownSeconds}s remaining before next dispatch).`
+                : ""}
           </p>
         </div>
       </form>

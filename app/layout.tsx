@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Press_Start_2P, VT323 } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
+import { PERSONAL_INFO } from "@/lib/content/personal";
+import { getSiteUrl } from "@/lib/seo";
 
 const pressStart = Press_Start_2P({ 
   weight: "400",
@@ -16,28 +18,31 @@ const vt323 = VT323({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#050505",
+  themeColor: "#0b0c0e",
 };
 
+const defaultTitle = `${PERSONAL_INFO.name} | ${PERSONAL_INFO.title}`;
+const siteUrl = getSiteUrl();
+
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://www.thelazygeniusxd.com'),
-  title: "Surya CN | The Lazy Genius XD — QA Engineer & Anti-Cheat Specialist",
-  description: "Surya CN, also known as The Lazy Genius (XD), is a QA Engineer specializing in functionality and stability testing for Javelin, EA's anti-cheat software, currently working in anti-cheat validation at EA. Experience includes PlayStation compliance testing for major gaming franchises.",
+  metadataBase: new URL(siteUrl),
+  title: defaultTitle,
+  description: PERSONAL_INFO.summary,
   alternates: {
-    canonical: '/',
+    canonical: "/",
   },
   openGraph: {
-    title: "Surya CN | The Lazy Genius XD — QA Engineer & Anti-Cheat Specialist",
-    description: "Surya CN, also known as The Lazy Genius (XD), is a QA Engineer specializing in functionality and stability testing for Javelin, EA's anti-cheat software, currently working in anti-cheat validation at EA. Experience includes PlayStation compliance testing for major gaming franchises.",
-    url: '/',
-    siteName: "Surya CN | The Lazy Genius XD",
+    title: defaultTitle,
+    description: PERSONAL_INFO.summary,
+    url: "/",
+    siteName: PERSONAL_INFO.name,
     locale: "en_US",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Surya CN | The Lazy Genius XD — QA Engineer & Anti-Cheat Specialist",
-    description: "Surya CN, also known as The Lazy Genius (XD), is a QA Engineer specializing in functionality and stability testing for Javelin, EA's anti-cheat software, currently working in anti-cheat validation at EA. Experience includes PlayStation compliance testing for major gaming franchises.",
+    title: defaultTitle,
+    description: PERSONAL_INFO.summary,
   },
   robots: {
     index: true,
@@ -45,38 +50,13 @@ export const metadata: Metadata = {
     googleBot: {
       index: true,
       follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
     },
   },
   icons: {
     icon: "/assets/favicon.ico",
-  }
-};
-
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Person",
-  "name": "Surya CN",
-  "alternateName": "The Lazy Genius XD",
-  "url": "https://www.thelazygeniusxd.com/",
-  "jobTitle": "Anti-Cheat Validation Tester",
-  "worksFor": {
-    "@type": "Organization",
-    "name": "Electronic Arts"
   },
-  "knowsAbout": [
-    "QA Methodology",
-    "Javelin Anti-Cheat Testing",
-    "Anti-Cheat Functionality Testing",
-    "Stability Testing",
-    "Regression Testing",
-    "PlayStation Compliance Testing"
-  ],
-  "sameAs": [
-    "https://www.linkedin.com/in/surya-c-n/",
-    "https://github.com/surya-cn",
-    "https://www.instagram.com/thelazygeniusxd/",
-    "https://steamcommunity.com/id/thelazygeniusxd/"
-  ]
 };
 
 export default function RootLayout({
@@ -89,10 +69,6 @@ export default function RootLayout({
       <body
         className={`${pressStart.variable} ${vt323.variable} bg-[var(--bg-primary)] text-[var(--text-primary)] font-mono text-xl leading-loose antialiased overflow-x-hidden selection:bg-[var(--accent-yellow)] selection:text-black`}
       >
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
         {/* ReflexOS chrome (terminal, retro background, dock, cursor, eggs) lives in app/fun/layout.tsx */}
         <ThemeProvider>{children}</ThemeProvider>
       </body>

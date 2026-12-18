@@ -1,15 +1,18 @@
-import { MetadataRoute } from 'next'
- 
+import type { MetadataRoute } from "next";
+import { getSiteUrl } from "@/lib/seo";
+
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.thelazygeniusxd.com';
+  const baseUrl = getSiteUrl();
 
   return {
-    rules: {
-      userAgent: '*',
-      allow: ['/', '/*/opengraph-image'],
-      disallow: ['/api/', '/sys-override/'],
-    },
+    rules: [
+      {
+        userAgent: "*",
+        allow: ["/", "/opengraph-image", "/*/opengraph-image"],
+        disallow: ["/api/", "/sys-override/"],
+      },
+    ],
     sitemap: `${baseUrl}/sitemap.xml`,
     host: baseUrl,
-  }
+  };
 }

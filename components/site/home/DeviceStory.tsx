@@ -5,13 +5,14 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { DEVICE_CHAPTERS, HOME_COPY, PERSONAL_INFO } from "@/lib/content";
-import { SITE_ROUTES } from "@/lib/routes";
+import { SITE_ROUTES, RESUME_ROUTE } from "@/lib/routes";
 import { YearsDecimal } from "@/components/site/LiveExperience";
 import { Scramble, Magnetic } from "@/components/site/fx/motion";
 import { panelOpacity, captionStep } from "@/components/site/devices/storyMath";
 import { lockScroll } from "@/components/site/fx/scrollLock";
+import HeroGamer from "@/components/site/home/HeroGamer";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -223,33 +224,49 @@ export default function DeviceStory() {
         )}
 
         {/* Hero */}
-        <div ref={hero} className="absolute inset-x-0 top-0 z-10 mx-auto max-w-6xl px-5 pt-28 sm:px-8 sm:pt-36">
-          <HeroName text={PERSONAL_INFO.name} className="max-w-4xl text-[52px] font-bold leading-[0.95] tracking-[-0.045em] sm:text-[104px]" />
-          <p className="mt-6 max-w-2xl font-display text-[22px] font-medium leading-snug sm:text-[32px]">
-            <Scramble text={HOME_COPY.heroLead} trigger="mount" duration={0.9} instant={instantIntro} />
-          </p>
-          <p className="mt-4 max-w-2xl text-[16px] text-[var(--site-muted)] sm:text-[18px]">
-            {PERSONAL_INFO.title} · <span className="font-site-mono text-[var(--fix)]"><YearsDecimal /></span> years in game QA
-          </p>
-          <div className="mt-9 flex flex-wrap items-center gap-3">
-            <Magnetic>
-              <Link href={SITE_ROUTES.projects} className="site-btn site-btn--solid inline-flex min-h-[52px] items-center gap-2 rounded-full bg-[var(--site-accent)] px-7 text-[16px] font-semibold text-[#0b0c0e]">
-                View projects <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-            </Magnetic>
-            <Magnetic>
-              <Link href={SITE_ROUTES.contact} className="site-btn site-btn--line inline-flex min-h-[52px] items-center rounded-full border border-[var(--site-border-strong)] px-7 text-[16px] font-medium">
-                Get in touch
-              </Link>
-            </Magnetic>
+        <div ref={hero} className="absolute inset-x-0 top-0 z-10 mx-auto max-w-6xl px-5 pt-24 sm:px-8 sm:pt-28 lg:pr-24 lg:pt-32 xl:pr-14">
+          <div className="grid items-center gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-8">
+            <div>
+              <HeroName text={PERSONAL_INFO.name} className="max-w-4xl text-[46px] font-bold leading-[0.95] tracking-[-0.045em] sm:text-[76px] lg:text-[92px]" />
+              <p className="mt-5 max-w-2xl font-display text-[20px] font-medium leading-snug sm:text-[28px] lg:mt-6 lg:text-[32px]">
+                <Scramble text={HOME_COPY.heroLead} trigger="mount" duration={0.9} instant={instantIntro} />
+              </p>
+              <p className="mt-3 max-w-xl text-[15px] text-[var(--site-muted)] sm:mt-4 sm:text-[17px]">
+                {PERSONAL_INFO.title} · <span className="font-site-mono text-[var(--fix)]"><YearsDecimal /></span> years in game QA
+              </p>
+              <div className="mt-7 flex flex-wrap items-center gap-4 lg:mt-9">
+                <Magnetic>
+                  <Link href={SITE_ROUTES.projects} className="site-btn site-btn--solid inline-flex min-h-[50px] items-center gap-2 rounded-full bg-[var(--site-accent)] px-6 text-[15px] font-semibold text-[#0b0c0e] sm:min-h-[52px] sm:text-[16px]">
+                    View projects <ArrowRight className="h-4 w-4" aria-hidden />
+                  </Link>
+                </Magnetic>
+                <Magnetic>
+                  <Link href={SITE_ROUTES.contact} className="site-btn site-btn--line inline-flex min-h-[50px] items-center rounded-full border border-[var(--site-border-strong)] px-6 text-[15px] font-medium sm:min-h-[52px] sm:text-[16px]">
+                    Get in touch
+                  </Link>
+                </Magnetic>
+                <a
+                  href={RESUME_ROUTE}
+                  target="_blank"
+                  rel="noopener"
+                  className="group inline-flex min-h-[44px] items-center gap-1.5 px-1 text-[15px] font-medium text-[var(--site-muted)] transition-colors duration-200 hover:text-[var(--site-text)] sm:text-[16px]"
+                >
+                  <span>Résumé</span>
+                  <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden />
+                </a>
+              </div>
+              <p className="mt-7 flex items-center gap-3 text-[14px] text-[var(--site-faint)] sm:mt-10 lg:mt-12">
+                <svg aria-hidden viewBox="0 0 12 48" className="h-10 w-3 overflow-visible sm:h-12">
+                  <path d="M6 0 Q10 6 6 12 T6 24 T6 36 T6 48" fill="none" stroke="var(--site-border-strong)" strokeWidth="1.2" />
+                  <path className="cue-sine" d="M6 0 Q10 6 6 12 T6 24 T6 36 T6 48" fill="none" stroke="var(--fix)" strokeWidth="1.6" strokeLinecap="round" pathLength={1} />
+                </svg>
+                {HOME_COPY.scrollHint}
+              </p>
+            </div>
+            <div className="mx-auto w-full max-w-[300px] sm:max-w-[380px] lg:max-w-none">
+              <HeroGamer />
+            </div>
           </div>
-          <p className="mt-10 flex items-center gap-3 text-[14px] text-[var(--site-faint)] sm:mt-14">
-            <svg aria-hidden viewBox="0 0 12 48" className="h-12 w-3 overflow-visible">
-              <path d="M6 0 Q10 6 6 12 T6 24 T6 36 T6 48" fill="none" stroke="var(--site-border-strong)" strokeWidth="1.2" />
-              <path className="cue-sine" d="M6 0 Q10 6 6 12 T6 24 T6 36 T6 48" fill="none" stroke="var(--fix)" strokeWidth="1.6" strokeLinecap="round" pathLength={1} />
-            </svg>
-            {HOME_COPY.scrollHint}
-          </p>
         </div>
 
         {/* Chapter captions: left column on wide screens, bottom on phones */}

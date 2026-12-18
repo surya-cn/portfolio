@@ -38,6 +38,18 @@ export const metadata: Metadata = {
     template: `%s | ${PERSONAL_INFO.name}`,
   },
   description: PERSONAL_INFO.summary,
+  openGraph: {
+    title: `${PERSONAL_INFO.name} | ${PERSONAL_INFO.title}`,
+    description: PERSONAL_INFO.summary,
+    siteName: PERSONAL_INFO.name,
+    locale: "en_US",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${PERSONAL_INFO.name} | ${PERSONAL_INFO.title}`,
+    description: PERSONAL_INFO.summary,
+  },
 };
 
 /**
@@ -47,7 +59,7 @@ export const metadata: Metadata = {
  */
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className={`site-root ${display.variable} ${text.variable} ${mono.variable} min-h-screen antialiased`}>
+    <div className={`site-root ${display.variable} ${text.variable} ${mono.variable} min-h-screen antialiased selection:bg-[#34d399] selection:text-[#0b0c0e]`}>
       {/* decides before first paint whether the logo intro covers the page */}
       <script dangerouslySetInnerHTML={{ __html: SITE_INTRO_BOOT }} />
       <SiteIntro />

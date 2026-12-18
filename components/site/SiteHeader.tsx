@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { SITE_NAV, ROUTES } from "@/lib/routes";
-import { PERSONAL_INFO } from "@/lib/content";
+import HeaderSignatureLogo from "./HeaderSignatureLogo";
 
 export default function SiteHeader() {
   const pathname = usePathname();
@@ -37,8 +37,8 @@ export default function SiteHeader() {
         Skip to content
       </a>
       <nav aria-label="Main" className="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-        <Link href="/" data-site-logo className="font-display text-[16px] font-semibold tracking-tight text-[var(--site-text)]">
-          {PERSONAL_INFO.name}
+        <Link href="/" data-site-logo className="group inline-flex items-center py-1 text-[var(--site-text)] transition-opacity hover:opacity-95">
+          <HeaderSignatureLogo />
         </Link>
 
         <ul className="hidden items-center gap-1 md:flex">
